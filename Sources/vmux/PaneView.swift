@@ -80,7 +80,7 @@ final class PaneView: NSView {
         dim.backgroundColor = Theme.background.withAlphaComponent(0.35).cgColor
         dim.isHidden = true
         layer?.addSublayer(dim)
-        ring.cornerRadius = 7
+        ring.cornerRadius = 8
         layer?.addSublayer(ring)
     }
     required init?(coder: NSCoder) { fatalError() }

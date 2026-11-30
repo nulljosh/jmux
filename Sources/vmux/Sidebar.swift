@@ -62,7 +62,7 @@ private struct Row: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(badgeFill)
                 Text(index < 9 ? "\(index + 1)" : "·")
                     .font(.system(size: 10, weight: .bold, design: .rounded))

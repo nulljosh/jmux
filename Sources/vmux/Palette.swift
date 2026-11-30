@@ -127,7 +127,7 @@ struct PaletteView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: item.subtitle == nil ? 32 : 40)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? Color.accentColor : Color.clear))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Color.accentColor : Color.clear))
     }
 }
 

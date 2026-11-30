@@ -2,58 +2,70 @@
 
 # vmux
 
-A vertical-tab terminal for running coding agents side by side — built for **macOS 13 Ventura**, where cmux doesn't run.
+A vertical-tab terminal for running coding agents side by side. Built for **macOS 13 Ventura** and later, native AppKit + SwiftUI on [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), no Electron.
 
-- **Vertical workspaces** — sidebar shows each workspace's name, git branch and directory
-- **Splits** — ⌘D right, ⇧⌘D down, ⌘[ / ⌘] to move between panes
-- **Attention rings** — a pane that rings (bell, OSC 9 / 99 / 777, or `vmux notify`) gets a blue ring, the sidebar row lights up, the Dock gets a badge, and you get a macOS notification when vmux is in the background
-- **⇧⌘U** jumps to the most recent unread pane
-- **CLI over a Unix socket** — script workspaces, splits and keystrokes
-- Restores your workspaces and their directories on relaunch
-- Native AppKit + SwiftUI on [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm); no Electron
+**[vmux.jaybulb.com](https://vmux.jaybulb.com)**
+
+## What it does
+
+- **Workspaces in a sidebar.** Each row shows the name, git branch (with `*` when the tree is dirty), the pull request number, the folder, listening ports, and one status line: the latest notification, or what's running.
+- **Splits that remember.** ⌘D / ⇧⌘D split, drag dividers, ⇧⌘↩ zooms one pane. Layout, sizes and folders come back on relaunch.
+- **Attention rings.** A pane that rings the bell, prints an OSC 9 / 99 / 777 notification, or calls `vmux notify` gets a blue ring. Its workspace lights up, the Dock gets a badge, and macOS notifies you when vmux is in the background. A command that ran 15 s or more rings when it finishes.
+- **Notifications panel** (⇧⌘I) and **jump to latest unread** (⇧⌘U).
+- **Command palette** (⇧⌘P): fuzzy search over every action and workspace.
+- **Find** (⌘F) in scrollback.
+- **CLI over a Unix socket** to script workspaces, splits and keystrokes.
+- **Reads your Ghostty config**: font, colours, palette and `theme`.
 
 ## Install
 
 ```sh
+git clone https://github.com/nulljosh/vmux && cd vmux
 ./build.sh install   # → ~/Applications/vmux.app and ~/.local/bin/vmux
 ```
 
-Needs Xcode 15+ (Swift 5.9). Runs on macOS 13 and later.
+Needs Xcode 15+ (Swift 5.9).
 
 ## Keys
 
 | | |
 |---|---|
-| ⌘N / ⌘T | New workspace |
+| ⌘N | New workspace |
 | ⌘D / ⇧⌘D | Split right / down |
+| ⇧⌘↩ | Zoom pane |
 | ⌘W / ⇧⌘W | Close pane / workspace |
 | ⌘1…⌘9 | Go to workspace |
 | ⇧⌘] / ⇧⌘[ | Next / previous workspace |
 | ⌘] / ⌘[ | Next / previous pane |
+| ⇧⌘P | Command palette |
 | ⇧⌘U | Jump to latest unread |
+| ⇧⌘I | Notifications |
 | ⇧⌘K | Mark all read |
 | ⇧⌘R | Rename workspace |
+| ⌘F | Find |
 | ⌘B | Toggle sidebar |
-| ⌘= / ⌘- / ⌘0 | Font size |
+| ⌘= / ⌘- / ⌘0 | Text size |
 
 ## CLI
 
 Inside a vmux pane, `vmux` is on your `PATH`:
 
 ```sh
-vmux notify "Build" "Tests passed"   # ring this pane
-vmux new ~/code/api api              # new workspace
+vmux notify "Build" "Tests passed"          # ring this pane
+vmux new ~/code/api api --cmd "npm run dev" # workspace that starts a command
+vmux ssh build-box --cmd "htop"             # workspace on a remote machine
 vmux list
 vmux split down
-vmux send 'npm test\n'               # type into the focused pane
+vmux send 'npm test\n'                      # type into the focused pane
 vmux rename "api server"
+vmux notes                                  # list notifications
 ```
 
 Outside vmux every command is a silent no-op, so it's safe in hooks and scripts.
 
-## Claude Code notifications
+## Claude Code
 
-Add to `~/.claude/settings.json` so a Claude Code session rings its pane when it needs you or finishes:
+Add to `~/.claude/settings.json` so a session rings its pane when it needs you or finishes:
 
 ```json
 "hooks": {
@@ -62,14 +74,20 @@ Add to `~/.claude/settings.json` so a Claude Code session rings its pane when it
 }
 ```
 
-Any tool that prints OSC 9 / 777 notifications (or just rings the bell) works without setup.
+Any tool that prints OSC 9 / 777 notifications, or just rings the bell, works with no setup.
 
 ## Shell integration
 
-zsh panes get a small `ZDOTDIR` shim that loads your normal config, then reports the working directory (OSC 7) and the running command as the pane title. Nothing in your dotfiles changes.
+zsh panes get a small `ZDOTDIR` shim that loads your normal config, then reports the folder (OSC 7) and the running command. Nothing in your dotfiles changes.
 
 ## QA
 
 ```sh
 ./qa.sh   # launches vmux off-screen on its own socket, drives it through the CLI, prints PASS/FAIL
 ```
+
+44 checks: splits, restore after relaunch, real key events and menu shortcuts, notifications, ports, git dirty state, pull requests, the palette, and workspaces that run commands.
+
+## Roadmap
+
+See [roadmap.md](roadmap.md).
