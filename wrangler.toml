@@ -1,11 +1,11 @@
-name = "vmux"
+name = "jmux"
 compatibility_date = "2025-01-01"
 
 [assets]
 directory = "./site"
 
 [[routes]]
-pattern = "vmux.jaybulb.com"
+pattern = "jmux.jaybulb.com"
 custom_domain = true
 
 [observability]

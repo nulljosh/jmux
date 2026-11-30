@@ -1,16 +1,16 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="vmux icon"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="jmux icon"></p>
 
-# vmux
+# jmux
 
 A vertical-tab terminal for running coding agents side by side. Built for **macOS 13 Ventura** and later, native AppKit + SwiftUI on [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), no Electron.
 
-**[vmux.jaybulb.com](https://vmux.jaybulb.com)**
+**[jmux.jaybulb.com](https://jmux.jaybulb.com)**
 
 ## What it does
 
 - **Workspaces in a sidebar.** Each row shows the name, git branch (with `*` when the tree is dirty), the pull request number, the folder, listening ports, and one status line: the latest notification, or what's running.
 - **Splits that remember.** ⌘D / ⇧⌘D split, drag dividers, ⇧⌘↩ zooms one pane. Layout, sizes and folders come back on relaunch.
-- **Attention rings.** A pane that rings the bell, prints an OSC 9 / 99 / 777 notification, or calls `vmux notify` gets a blue ring. Its workspace lights up, the Dock gets a badge, and macOS notifies you when vmux is in the background. A command that ran 15 s or more rings when it finishes.
+- **Attention rings.** A pane that rings the bell, prints an OSC 9 / 99 / 777 notification, or calls `jmux notify` gets a blue ring. Its workspace lights up, the Dock gets a badge, and macOS notifies you when jmux is in the background. A command that ran 15 s or more rings when it finishes.
 - **Notifications panel** (⇧⌘I) and **jump to latest unread** (⇧⌘U).
 - **Command palette** (⇧⌘P): fuzzy search over every action and workspace.
 - **Find** (⌘F) in scrollback.
@@ -20,8 +20,8 @@ A vertical-tab terminal for running coding agents side by side. Built for **macO
 ## Install
 
 ```sh
-git clone https://github.com/nulljosh/vmux && cd vmux
-./build.sh install   # → ~/Applications/vmux.app and ~/.local/bin/vmux
+git clone https://github.com/nulljosh/jmux && cd jmux
+./build.sh install   # → ~/Applications/jmux.app and ~/.local/bin/jmux
 ```
 
 Needs Xcode 15+ (Swift 5.9).
@@ -48,20 +48,20 @@ Needs Xcode 15+ (Swift 5.9).
 
 ## CLI
 
-Inside a vmux pane, `vmux` is on your `PATH`:
+Inside a jmux pane, `jmux` is on your `PATH`:
 
 ```sh
-vmux notify "Build" "Tests passed"          # ring this pane
-vmux new ~/code/api api --cmd "npm run dev" # workspace that starts a command
-vmux ssh build-box --cmd "htop"             # workspace on a remote machine
-vmux list
-vmux split down
-vmux send 'npm test\n'                      # type into the focused pane
-vmux rename "api server"
-vmux notes                                  # list notifications
+jmux notify "Build" "Tests passed"          # ring this pane
+jmux new ~/code/api api --cmd "npm run dev" # workspace that starts a command
+jmux ssh build-box --cmd "htop"             # workspace on a remote machine
+jmux list
+jmux split down
+jmux send 'npm test\n'                      # type into the focused pane
+jmux rename "api server"
+jmux notes                                  # list notifications
 ```
 
-Outside vmux every command is a silent no-op, so it's safe in hooks and scripts.
+Outside jmux every command is a silent no-op, so it's safe in hooks and scripts.
 
 ## Claude Code
 
@@ -69,8 +69,8 @@ Add to `~/.claude/settings.json` so a session rings its pane when it needs you o
 
 ```json
 "hooks": {
-  "Notification": [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/vmux claude-hook || true" }] }],
-  "Stop":         [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/vmux claude-hook stop || true" }] }]
+  "Notification": [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
+  "Stop":         [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook stop || true" }] }]
 }
 ```
 
@@ -83,7 +83,7 @@ zsh panes get a small `ZDOTDIR` shim that loads your normal config, then reports
 ## QA
 
 ```sh
-./qa.sh   # launches vmux off-screen on its own socket, drives it through the CLI, prints PASS/FAIL
+./qa.sh   # launches jmux off-screen on its own socket, drives it through the CLI, prints PASS/FAIL
 ```
 
 44 checks: splits, restore after relaunch, real key events and menu shortcuts, notifications, ports, git dirty state, pull requests, the palette, and workspaces that run commands.

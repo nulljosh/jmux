@@ -168,11 +168,11 @@ struct PullRequest: Equatable {
     let state: String   // OPEN, MERGED, CLOSED, DRAFT
 }
 
-/// The user's home. QA runs may point it at a throwaway folder (VMUX_HOME) for clean screenshots.
+/// The user's home. QA runs may point it at a throwaway folder (JMUX_HOME) for clean screenshots.
 enum Home {
     static let path: String = {
         let env = ProcessInfo.processInfo.environment
-        if env["VMUX_QA"] != nil, let h = env["VMUX_HOME"], !h.isEmpty { return h }
+        if env["JMUX_QA"] != nil, let h = env["JMUX_HOME"], !h.isEmpty { return h }
         return NSHomeDirectory()
     }()
 }

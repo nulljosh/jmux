@@ -48,13 +48,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         split.addSplitViewItem(sidebarItem)
         split.addSplitViewItem(contentItem)
         split.splitView.dividerStyle = .thin
-        if !AppState.qa { split.splitView.autosaveName = "vmux.split" }
+        if !AppState.qa { split.splitView.autosaveName = "jmux.split" }
         w.contentViewController = split
-        if AppState.qa || !w.setFrameUsingName("vmux.main") {
+        if AppState.qa || !w.setFrameUsingName("jmux.main") {
             w.setContentSize(NSSize(width: 1200, height: 760)); w.center()
         }
-        if !AppState.qa { w.setFrameAutosaveName("vmux.main") }
-        if UserDefaults.standard.object(forKey: "NSSplitView Subview Frames vmux.split") == nil || AppState.qa {
+        if !AppState.qa { w.setFrameAutosaveName("jmux.main") }
+        if UserDefaults.standard.object(forKey: "NSSplitView Subview Frames jmux.split") == nil || AppState.qa {
             split.splitView.setPosition(252, ofDividerAt: 0)
         }
 

@@ -9,10 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
-        Theme.loadGhostty()
+        Theme.loadConfig()
         buildMenu()
         window = MainWindowController(state: state)
-        if ProcessInfo.processInfo.environment["VMUX_QA"] != nil {
+        if ProcessInfo.processInfo.environment["JMUX_QA"] != nil {
             window.window?.setFrameOrigin(NSPoint(x: -4000, y: -4000)); window.window?.orderBack(nil)
         } else { window.showWindow(nil) }
         state.restore()
@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let c = UNUserNotificationCenter.current()
         c.delegate = self
         if !AppState.qa { c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } }
-        if ProcessInfo.processInfo.environment["VMUX_QA"] == nil { NSApp.activate(ignoringOtherApps: true) }
+        if ProcessInfo.processInfo.environment["JMUX_QA"] == nil { NSApp.activate(ignoringOtherApps: true) }
     }
 
     func applicationWillTerminate(_ n: Notification) { state.save(); server.stop() }
@@ -215,13 +215,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         func item(_ t: String, _ a: Selector?, _ k: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = mods; return i
         }
-        sub("vmux", [
-            item("About vmux", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        sub("jmux", [
+            item("About jmux", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("Hide vmux", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide jmux", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
-            item("Quit vmux", #selector(NSApplication.terminate(_:)), "q"),
+            item("Quit jmux", #selector(NSApplication.terminate(_:)), "q"),
         ])
         sub("File", [
             item("New Workspace", #selector(newWorkspace(_:)), "n"),

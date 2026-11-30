@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="jmux">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2E36"/><stop offset="1" stop-color="#121418"/></linearGradient>
+    <clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
+  <rect x="100" y="100" width="236" height="824" fill="#fff" fill-opacity=".06" clip-path="url(#c)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="4"/>
+  <rect x="160" y="300" width="116" height="50" rx="25" fill="#fff" fill-opacity=".55"/>
+  <rect x="160" y="410" width="116" height="50" rx="25" fill="#fff" fill-opacity=".26"/>
+  <rect x="160" y="520" width="116" height="50" rx="25" fill="#fff" fill-opacity=".26"/>
+  <path d="M640 450V700C640 780 560 800 470 790" fill="none" stroke="#F5F5F5" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="640" cy="300" r="96" fill="none" stroke="#3B8BFF" stroke-opacity=".32" stroke-width="20"/>
+  <circle cx="640" cy="300" r="60" fill="#3B8BFF"/>
+</svg>

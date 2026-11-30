@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "vmux",
+    name: "jmux",
     platforms: [.macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.18.0")
     ],
     targets: [
         .executableTarget(
-            name: "vmux",
+            name: "jmux",
             dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
-            path: "Sources/vmux"
+            path: "Sources/jmux"
         )
     ]
 )

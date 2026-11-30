@@ -328,6 +328,6 @@ private struct ReorderDrop: DropDelegate {
 }
 
 extension Notification.Name {
-    static let renameWorkspace = Notification.Name("vmux.rename")
-    static let showNotes = Notification.Name("vmux.notes")
+    static let renameWorkspace = Notification.Name("jmux.rename")
+    static let showNotes = Notification.Name("jmux.notes")
 }

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>vmux: every agent, one window</title>
+<title>jmux: every agent, one window</title>
 <meta name="description" content="A vertical-tab terminal that tells you which coding agent needs you. Workspaces, splits, attention rings and a CLI. Native on macOS Ventura and later.">
-<link rel="canonical" href="https://vmux.jaybulb.com/">
+<link rel="canonical" href="https://jmux.jaybulb.com/">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta property="og:title" content="vmux: every agent, one window">
+<meta property="og:title" content="jmux: every agent, one window">
 <meta property="og:description" content="A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.">
-<meta property="og:image" content="https://vmux.jaybulb.com/og.png">
-<meta property="og:url" content="https://vmux.jaybulb.com/">
+<meta property="og:image" content="https://jmux.jaybulb.com/og.png">
+<meta property="og:url" content="https://jmux.jaybulb.com/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -189,13 +189,13 @@ footer a{color:var(--text-2)}
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="vmux home"><img src="icon.png" alt="" width="24" height="24">vmux</a>
+    <a class="brand" href="#top" aria-label="jmux home"><img src="icon.png" alt="" width="24" height="24">jmux</a>
     <nav aria-label="Sections">
       <a href="#attention">Features</a>
       <a href="#cli">CLI</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/nulljosh/vmux">GitHub</a>
-      <a class="pill-sm" href="#install">Get vmux</a>
+      <a href="https://github.com/nulljosh/jmux">GitHub</a>
+      <a class="pill-sm" href="#install">Get jmux</a>
     </nav>
   </div>
 </header>
@@ -203,17 +203,17 @@ footer a{color:var(--text-2)}
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <p class="eyebrow">vmux</p>
+      <p class="eyebrow">jmux</p>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
-        <a class="btn" href="#install">Get vmux</a>
-        <a class="btn secondary" href="https://github.com/nulljosh/vmux">View on GitHub</a>
+        <a class="btn" href="#install">Get jmux</a>
+        <a class="btn secondary" href="https://github.com/nulljosh/jmux">View on GitHub</a>
       </div>
       <p class="note">Free and open source. MIT licence.</p>
     </div>
     <div class="shot reveal">
-      <img src="img/hero.png" width="2400" height="1520" alt="vmux with four workspaces in the sidebar and an agent, a git diff and a test watcher split side by side. One pane has a blue attention ring.">
+      <img src="img/hero.png" width="2400" height="1520" alt="jmux with four workspaces in the sidebar and an agent, a git diff and a test watcher split side by side. One pane has a blue attention ring.">
     </div>
   </section>
 
@@ -230,7 +230,7 @@ footer a{color:var(--text-2)}
         </div>
         <div class="tile reveal">
           <h3>A ring where it matters.</h3>
-          <p>Bell, OSC 9 / 777 notifications, Claude Code hooks or <code>vmux notify</code>. Long commands ring when they finish.</p>
+          <p>Bell, OSC 9 / 777 notifications, Claude Code hooks or <code>jmux notify</code>. Long commands ring when they finish.</p>
           <div class="crop ring" role="img" aria-label="A split pane with a blue ring and an unread dot in its header"></div>
         </div>
       </div>
@@ -267,15 +267,15 @@ footer a{color:var(--text-2)}
     <div class="wrap">
       <p class="label reveal">Scriptable</p>
       <h2 class="reveal">Drive it from anywhere.</h2>
-      <p class="intro reveal">A small CLI talks to vmux over a Unix socket. Outside vmux every command is a silent no-op, so it's safe in hooks and scripts.</p>
+      <p class="intro reveal">A small CLI talks to jmux over a Unix socket. Outside jmux every command is a silent no-op, so it's safe in hooks and scripts.</p>
       <div class="code-grid">
         <div class="reveal">
-          <pre><span class="p">$ </span>vmux new ~/code/api api --cmd "npm run dev"
-<span class="p">$ </span>vmux ssh build-box --cmd "htop"
-<span class="p">$ </span>vmux split down
-<span class="p">$ </span>vmux send 'npm test\n'
-<span class="p">$ </span>vmux notify "Build" "Tests passed"
-<span class="p">$ </span>vmux list
+          <pre><span class="p">$ </span>jmux new ~/code/api api --cmd "npm run dev"
+<span class="p">$ </span>jmux ssh build-box --cmd "htop"
+<span class="p">$ </span>jmux split down
+<span class="p">$ </span>jmux send 'npm test\n'
+<span class="p">$ </span>jmux notify "Build" "Tests passed"
+<span class="p">$ </span>jmux list
 <span class="c">1 * api        ~/code/api     ● 1
 2   build-box  ~</span></pre>
         </div>
@@ -285,14 +285,14 @@ footer a{color:var(--text-2)}
           <pre>"hooks": {
   "Notification": [{ "hooks": [{
     "type": "command",
-    "command": "~/.local/bin/vmux claude-hook || true"
+    "command": "~/.local/bin/jmux claude-hook || true"
   }] }],
   "Stop": [{ "hooks": [{
     "type": "command",
-    "command": "~/.local/bin/vmux claude-hook stop || true"
+    "command": "~/.local/bin/jmux claude-hook stop || true"
   }] }]
 }</pre>
-          <p class="note">Outside vmux the hook does nothing, so it's safe to leave on.</p>
+          <p class="note">Outside jmux the hook does nothing, so it's safe to leave on.</p>
         </div>
       </div>
     </div>
@@ -335,13 +335,13 @@ footer a{color:var(--text-2)}
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
-      <p class="intro reveal">Builds with Xcode 15 or later. Installs to <code>~/Applications</code> and puts <code>vmux</code> in <code>~/.local/bin</code>.</p>
+      <p class="intro reveal">Builds with Xcode 15 or later. Installs to <code>~/Applications</code> and puts <code>jmux</code> in <code>~/.local/bin</code>.</p>
       <div class="install reveal">
-        <pre id="cmd"><span class="p">$ </span>git clone https://github.com/nulljosh/vmux
-<span class="p">$ </span>cd vmux &amp;&amp; ./build.sh install</pre>
+        <pre id="cmd"><span class="p">$ </span>git clone https://github.com/nulljosh/jmux
+<span class="p">$ </span>cd jmux &amp;&amp; ./build.sh install</pre>
         <div class="ctas">
-          <button class="btn" type="button" data-copy="git clone https://github.com/nulljosh/vmux && cd vmux && ./build.sh install">Copy command</button>
-          <a class="btn secondary" href="https://github.com/nulljosh/vmux">View on GitHub</a>
+          <button class="btn" type="button" data-copy="git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install">Copy command</button>
+          <a class="btn secondary" href="https://github.com/nulljosh/jmux">View on GitHub</a>
         </div>
       </div>
     </div>
@@ -351,16 +351,16 @@ footer a{color:var(--text-2)}
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
-        <summary>Why vmux and not cmux?</summary>
-        <p>cmux is great and inspired this, but it needs macOS 14 Sonoma. vmux brings the same workflow (vertical workspaces, rings, a socket CLI) to macOS 13 Ventura, and runs on newer versions too.</p>
+        <summary>Why jmux and not cmux?</summary>
+        <p>cmux is great and inspired this, but it needs macOS 14 Sonoma. jmux brings the same workflow (vertical workspaces, rings, a socket CLI) to macOS 13 Ventura, and runs on newer versions too.</p>
       </details>
       <details>
         <summary>Which agents does it work with?</summary>
-        <p>Anything that runs in a terminal: Claude Code, Codex, Aider, Gemini CLI, or a plain build. Rings come from the bell, OSC 9, 99 and 777 notifications, Claude Code hooks, or <code>vmux notify</code>.</p>
+        <p>Anything that runs in a terminal: Claude Code, Codex, Aider, Gemini CLI, or a plain build. Rings come from the bell, OSC 9, 99 and 777 notifications, Claude Code hooks, or <code>jmux notify</code>.</p>
       </details>
       <details>
         <summary>Do I need Ghostty?</summary>
-        <p>No. vmux has its own terminal (SwiftTerm). If you do use Ghostty, vmux reads your font, colours and theme from its config.</p>
+        <p>No. jmux has its own terminal (SwiftTerm). If you do use Ghostty, jmux reads your font, colours and theme from its config.</p>
       </details>
       <details>
         <summary>Does it change my shell setup?</summary>
@@ -376,8 +376,8 @@ footer a{color:var(--text-2)}
 
 <footer>
   <div class="wrap">
-    <span>© 2026 <a href="https://jaybulb.com">Jaybulb</a>. vmux is not affiliated with cmux or Ghostty.</span>
-    <span><a href="https://github.com/nulljosh/vmux">GitHub</a> · <a href="https://github.com/nulljosh/vmux/blob/main/LICENSE">MIT licence</a></span>
+    <span>© 2026 <a href="https://jaybulb.com">Jaybulb</a>. jmux is not affiliated with cmux or Ghostty.</span>
+    <span><a href="https://github.com/nulljosh/jmux">GitHub</a> · <a href="https://github.com/nulljosh/jmux/blob/main/LICENSE">MIT licence</a></span>
   </div>
 </footer>
 

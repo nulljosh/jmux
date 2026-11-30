@@ -1,15 +1,15 @@
 #!/bin/sh
-# Headless QA: launches vmux off-screen with its own socket + config, drives it via the CLI, prints PASS/FAIL.
+# Headless QA: launches jmux off-screen with its own socket + config, drives it via the CLI, prints PASS/FAIL.
 # Usage: ./qa.sh [shots-dir]   (screenshots land there; default: a temp dir)
 cd "$(dirname "$0")"
-APP=build/vmux.app/Contents/MacOS/vmux
-DIR=$(mktemp -d /tmp/vmuxqa.XXXX)
+APP=build/jmux.app/Contents/MacOS/jmux
+DIR=$(mktemp -d /tmp/jmuxqa.XXXX)
 SHOTS=${1:-$DIR}
 mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
-export VMUX_LONG_RUN=2 VMUX_QA=1 VMUX_QA_DIR="$DIR" VMUX_SOCKET="$DIR/vmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
+export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
-printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$DIR/gh"; chmod +x "$DIR/gh"; export VMUX_GH="$DIR/gh"
-CLI=bin/vmux
+printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$DIR/gh"; chmod +x "$DIR/gh"; export JMUX_GH="$DIR/gh"
+CLI=bin/jmux
 fails=0; PID=
 check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
 field() { $CLI state | cut -f"$1"; }
@@ -63,7 +63,7 @@ $CLI send "printf '\\033]777;notify;Claude;Needs input\\007'\\n" "$P" >/dev/null
 check "OSC 777 marks unread" "$($CLI list | sed -n 2p)" "● 1"
 $CLI send "printf '\\033]9;Build finished\\007'\\n" "$P" >/dev/null; sleep 1
 check "OSC 9 recorded" "$($CLI notes | head -1)" "Build finished"
-echo '{"message":"Claude needs your permission"}' | VMUX_PANE_ID=$P $CLI claude-hook
+echo '{"message":"Claude needs your permission"}' | JMUX_PANE_ID=$P $CLI claude-hook
 check "claude-hook" "$($CLI notes | head -1)" "Claude needs your permission"
 check "notes list has 4 (nc listener finished too)" "$($CLI notes | wc -l | tr -d ' ')" 4
 $CLI send "sleep 3\\n" "$P" >/dev/null; sleep 4.5
@@ -110,8 +110,8 @@ $CLI select 2 >/dev/null; $CLI key w cmd >/dev/null
 check "⌘W closes one pane" "$(field 2)" 3
 
 # Workspaces that run a command
-$CLI new /tmp cmdtest --cmd "echo started-by-vmux" >/dev/null; sleep 1.5
-check "new --cmd runs the command" "$($CLI screen)" "^started-by-vmux"
+$CLI new /tmp cmdtest --cmd "echo started-by-jmux" >/dev/null; sleep 1.5
+check "new --cmd runs the command" "$($CLI screen)" "^started-by-jmux"
 $CLI key w cmd,shift >/dev/null
 $CLI ssh qa-host.invalid >/dev/null; sleep 1.5
 check "ssh workspace named for the host" "$($CLI list)" "qa-host.invalid"
@@ -122,7 +122,7 @@ $CLI select 2 >/dev/null
 
 # Screenshots with a neutral prompt
 $CLI list >/dev/null
-for id in $(printf 'panes\n' | nc -U "$VMUX_SOCKET" 2>/dev/null); do clean_prompt "$id"; done
+for id in $(printf 'panes\n' | nc -U "$JMUX_SOCKET" 2>/dev/null); do clean_prompt "$id"; done
 sleep 1
 $CLI snapshot "$SHOTS/main.png" >/dev/null
 check "snapshot" "$(test -s "$SHOTS/main.png" && echo yes)" yes

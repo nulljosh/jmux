@@ -6,7 +6,7 @@ final class SocketServer {
     private var fd: Int32 = -1
     private var source: DispatchSourceRead?
     private let handler: ([String]) -> String
-    private let queue = DispatchQueue(label: "vmux.socket")
+    private let queue = DispatchQueue(label: "jmux.socket")
 
     init(path: String, handler: @escaping ([String]) -> String) {
         self.path = path

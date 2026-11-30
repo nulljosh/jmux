@@ -10,9 +10,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var onLayoutChange: (() -> Void)?
     private var portTimer: Timer?
 
-    static let qa = ProcessInfo.processInfo.environment["VMUX_QA"] != nil
+    static let qa = ProcessInfo.processInfo.environment["JMUX_QA"] != nil
     /// Seconds a command must run before its completion rings the pane.
-    static let longRun = Int(ProcessInfo.processInfo.environment["VMUX_LONG_RUN"] ?? "") ?? 15
+    static let longRun = Int(ProcessInfo.processInfo.environment["JMUX_LONG_RUN"] ?? "") ?? 15
 
     static func duration(_ s: Int) -> String {
         s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m \(s % 60)s" : "\(s / 3600)h \(s % 3600 / 60)m"
@@ -20,11 +20,17 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     let supportDir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let u = ProcessInfo.processInfo.environment["VMUX_QA_DIR"].map { URL(fileURLWithPath: $0) } ?? base.appendingPathComponent("vmux")
-        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        let u = ProcessInfo.processInfo.environment["JMUX_QA_DIR"].map { URL(fileURLWithPath: $0) } ?? base.appendingPathComponent("jmux")
+        let fm = FileManager.default
+        let old = base.appendingPathComponent("vmux/session.json")
+        if !fm.fileExists(atPath: u.path), fm.fileExists(atPath: old.path), ProcessInfo.processInfo.environment["JMUX_QA"] == nil {
+            try? fm.createDirectory(at: u, withIntermediateDirectories: true)
+            try? fm.copyItem(at: old, to: u.appendingPathComponent("session.json"))   // carried over from the vmux name
+        }
+        try? fm.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }()
-    var socketPath: String { supportDir.appendingPathComponent("vmux.sock").path }
+    var socketPath: String { supportDir.appendingPathComponent("jmux.sock").path }
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -159,13 +165,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let userZdot = base["ZDOTDIR"] ?? Home.path
         let binDir = Bundle.main.resourceURL?.appendingPathComponent("bin").path ?? ""
         env += [
-            "TERM_PROGRAM=vmux",
+            "TERM_PROGRAM=jmux",
             "COLORTERM=truecolor",
-            "VMUX_SOCKET=\(socketPath)",
-            "VMUX_PANE_ID=\(p.id.uuidString)",
-            "VMUX_WORKSPACE_ID=\(p.workspace?.id.uuidString ?? "")",
-            "VMUX_USER_ZDOTDIR=\(userZdot)",
+            "JMUX_SOCKET=\(socketPath)",
+            "JMUX_PANE_ID=\(p.id.uuidString)",
+            "JMUX_WORKSPACE_ID=\(p.workspace?.id.uuidString ?? "")",
+            "JMUX_USER_ZDOTDIR=\(userZdot)",
             "ZDOTDIR=\(ShellIntegration.install(in: supportDir))",
+            "XDG_DATA_DIRS=\(supportDir.appendingPathComponent("shell").path):\(base["XDG_DATA_DIRS"] ?? "/usr/local/share:/usr/share")",
             "PATH=\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
         ]
         for k in ["SSH_AUTH_SOCK", "TMPDIR", "SHELL"] { if let v = base[k] { env.append("\(k)=\(v)") } }
@@ -221,7 +228,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     private var prCache: [String: (Date, PullRequest?)] = [:]
     private static let gh: String? = {
         let env = ProcessInfo.processInfo.environment
-        let candidates = [env["VMUX_GH"], "/opt/homebrew/bin/gh", "/usr/local/bin/gh", Home.path + "/.local/bin/gh"]
+        let candidates = [env["JMUX_GH"], "/opt/homebrew/bin/gh", "/usr/local/bin/gh", Home.path + "/.local/bin/gh"]
         return candidates.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }()
 
@@ -373,7 +380,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     // MARK: LocalProcessTerminalViewDelegate
 
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {
-        if ProcessInfo.processInfo.environment["VMUX_DEBUG_SIZES"] != nil { FileHandle.standardError.write("size \(pane(for: source)?.id.uuidString.prefix(4) ?? "?") \(newCols)x\(newRows)\n".data(using: .utf8)!) }
+        if ProcessInfo.processInfo.environment["JMUX_DEBUG_SIZES"] != nil { FileHandle.standardError.write("size \(pane(for: source)?.id.uuidString.prefix(4) ?? "?") \(newCols)x\(newRows)\n".data(using: .utf8)!) }
     }
 
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
@@ -459,18 +466,36 @@ enum ShellIntegration {
         let z = dir.appendingPathComponent("zsh")
         try? FileManager.default.createDirectory(at: z, withIntermediateDirectories: true)
         let zshenv = """
-        # vmux shell integration (auto-generated)
-        if [[ -n "$VMUX_USER_ZDOTDIR" ]]; then ZDOTDIR="$VMUX_USER_ZDOTDIR"; else unset ZDOTDIR; fi
+        # jmux shell integration (auto-generated)
+        if [[ -n "$JMUX_USER_ZDOTDIR" ]]; then ZDOTDIR="$JMUX_USER_ZDOTDIR"; else unset ZDOTDIR; fi
         [[ -f "${ZDOTDIR:-$HOME}/.zshenv" ]] && source "${ZDOTDIR:-$HOME}/.zshenv"
         if [[ -o interactive ]]; then
           autoload -Uz add-zsh-hook
-          _vmux_precmd() { printf '\\e]7;file://%s%s\\a' "${HOST}" "${PWD// /%20}"; printf '\\e]2;\\a'; }
-          _vmux_preexec() { printf '\\e]2;%s\\a' "${1%% *}"; }
-          add-zsh-hook precmd _vmux_precmd
-          add-zsh-hook preexec _vmux_preexec
+          _jmux_precmd() { printf '\\e]7;file://%s%s\\a' "${HOST}" "${PWD// /%20}"; printf '\\e]2;\\a'; }
+          _jmux_preexec() { printf '\\e]2;%s\\a' "${1%% *}"; }
+          add-zsh-hook precmd _jmux_precmd
+          add-zsh-hook preexec _jmux_preexec
         fi
         """
         try? zshenv.write(to: z.appendingPathComponent(".zshenv"), atomically: true, encoding: .utf8)
+        // fish reads $XDG_DATA_DIRS/fish/vendor_conf.d/*.fish before the user's config.
+        let f = dir.appendingPathComponent("shell/fish/vendor_conf.d")
+        try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+        let fish = """
+        # jmux shell integration (auto-generated)
+        status is-interactive; or exit
+        function __jmux_prompt --on-event fish_prompt
+            printf '\\e]7;file://%s%s\\a' $hostname (string replace -a ' ' '%20' -- $PWD)
+            printf '\\e]2;\\a'
+        end
+        # Title is the running command and stays empty at the prompt; jmux shows the folder itself.
+        function fish_title
+            if set -q argv[1]; and test -n "$argv[1]"
+                echo (string split -m1 ' ' -- $argv[1])[1]
+            end
+        end
+        """
+        try? fish.write(to: f.appendingPathComponent("jmux.fish"), atomically: true, encoding: .utf8)
         return z.path
     }
 }

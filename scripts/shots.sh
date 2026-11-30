@@ -1,18 +1,18 @@
 #!/bin/sh
-# Marketing screenshots: stages a realistic scene in an off-screen vmux with a throwaway home, then captures it.
+# Marketing screenshots: stages a realistic scene in an off-screen jmux with a throwaway home, then captures it.
 # Usage: scripts/shots.sh <out-dir>
 set -e
 cd "$(dirname "$0")/.."
 OUT=$(cd "${1:?out dir}" && pwd)
-APP=build/vmux.app/Contents/MacOS/vmux
-H=$(cd "$(mktemp -d /tmp/vmuxdemo.XXXX)" && pwd -P)   # resolved, so prompts report the same path
+APP=build/jmux.app/Contents/MacOS/jmux
+H=$(cd "$(mktemp -d /tmp/jmuxdemo.XXXX)" && pwd -P)   # resolved, so prompts report the same path
 mkdir -p "$H/qa" "$H/code" "$H/.config/ghostty"
-export VMUX_QA=1 VMUX_HOME="$H" VMUX_QA_DIR="$H/qa" VMUX_SOCKET="$H/qa/vmux.sock" XDG_CONFIG_HOME="$H/.config"
-printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$H/gh"; chmod +x "$H/gh"; export VMUX_GH="$H/gh"
+export JMUX_QA=1 JMUX_HOME="$H" JMUX_QA_DIR="$H/qa" JMUX_SOCKET="$H/qa/jmux.sock" XDG_CONFIG_HOME="$H/.config"
+printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$H/gh"; chmod +x "$H/gh"; export JMUX_GH="$H/gh"
 cat > "$H/.zshrc" <<'Z'
 PROMPT='%F{8}%1~%f %F{blue}❯%f '
 Z
-CLI=bin/vmux
+CLI=bin/jmux
 mkrepo() { git init -q -b main "$H/code/$1"; git -C "$H/code/$1" -c user.name=demo -c user.email=demo@example.invalid commit -q --allow-empty -m init; }
 for r in acme-api acme-web docs; do mkrepo $r; done
 git -C "$H/code/acme-api" checkout -q -b feat/token-refresh; touch "$H/code/acme-api/refresh.ts"
@@ -74,23 +74,23 @@ $CLI split right >/dev/null
 $CLI send "sh ~/diff.sh\n" >/dev/null
 $CLI split down >/dev/null
 $CLI send "sh ~/tests.sh\n" >/dev/null
-TOPRIGHT=$(printf 'panes\n' | nc -U "$VMUX_SOCKET" | sed -n 2p)
+TOPRIGHT=$(printf 'panes\n' | nc -U "$JMUX_SOCKET" | sed -n 2p)
 # Workspace 2: a dev server with a listening port
 $CLI new "$H/code/acme-web" "web" --cmd "sh ~/server.sh" >/dev/null
 # Workspace 3: an agent that wants permission
 $CLI new "$H/code/docs" "docs agent" --cmd "clear" >/dev/null
-DOCS=$(printf 'panes\n' | nc -U "$VMUX_SOCKET" | head -1)
+DOCS=$(printf 'panes\n' | nc -U "$JMUX_SOCKET" | head -1)
 # Workspace 4: a finished build
 $CLI new "$H/code/acme-web" "storybook" --cmd "sh ~/vite.sh" >/dev/null
-SB=$(printf 'panes\n' | nc -U "$VMUX_SOCKET" | head -1)
+SB=$(printf 'panes\n' | nc -U "$JMUX_SOCKET" | head -1)
 
 $CLI select 1 >/dev/null
 $CLI key '[' cmd >/dev/null; $CLI key '[' cmd >/dev/null   # focus the agent pane
 sleep 5.5   # ports scan + git
-VMUX_PANE_ID=$SB $CLI notify "storybook" "Build finished in 42s" >/dev/null
+JMUX_PANE_ID=$SB $CLI notify "storybook" "Build finished in 42s" >/dev/null
 $CLI clear >/dev/null    # read: shows as a grey status line
-VMUX_PANE_ID=$DOCS $CLI notify "Claude Code" "Claude needs your permission to run ./scripts/publish.sh" >/dev/null
-VMUX_PANE_ID=$TOPRIGHT $CLI notify "git" "2 files changed" >/dev/null
+JMUX_PANE_ID=$DOCS $CLI notify "Claude Code" "Claude needs your permission to run ./scripts/publish.sh" >/dev/null
+JMUX_PANE_ID=$TOPRIGHT $CLI notify "git" "2 files changed" >/dev/null
 sleep 1
 $CLI snapshot "$OUT/hero.png" >/dev/null
 

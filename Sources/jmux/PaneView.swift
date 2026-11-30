@@ -108,9 +108,28 @@ final class PaneView: NSView {
         guard !started else { return }
         started = true
         term.installOscHandlers()
+        if let cmd = Theme.command, !cmd.isEmpty {
+            if cmd.contains(" ") {
+                // A command line (like Ghostty's): let sh parse it.
+                term.startProcess(executable: "/bin/sh", args: ["-c", cmd], environment: env, execName: "sh", currentDirectory: cwd)
+                return
+            }
+            if let exe = Self.resolve(cmd, env: env) {
+                term.startProcess(executable: exe, args: [], environment: env, execName: "-" + (exe as NSString).lastPathComponent, currentDirectory: cwd)
+                return
+            }
+        }
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let login = "-" + (shell as NSString).lastPathComponent
         term.startProcess(executable: shell, args: [], environment: env, execName: login, currentDirectory: cwd)
+    }
+
+    /// Find a bare command name on the pane's PATH (plus ~/.local/bin, where user installs live).
+    static func resolve(_ cmd: String, env: [String]) -> String? {
+        if cmd.hasPrefix("/") { return FileManager.default.isExecutableFile(atPath: cmd) ? cmd : nil }
+        let path = env.first { $0.hasPrefix("PATH=") }.map { String($0.dropFirst(5)) } ?? "/usr/bin:/bin"
+        let dirs = path.split(separator: ":").map(String.init) + [Home.path + "/.local/bin"]
+        return dirs.map { "\($0)/\(cmd)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     func setRing(unread: Bool, focused: Bool, multi: Bool) {
@@ -205,7 +224,7 @@ final class PaneHeader: NSView {
     override func mouseDown(with event: NSEvent) { onAction?(.focus) }
 }
 
-/// Colours and font. Defaults are vmux's own; a Ghostty config (and its `theme`) overrides them.
+/// Colours and font. Defaults are jmux's own; a Ghostty config (and its `theme`) overrides them.
 enum Theme {
     static var background = NSColor(srgbRed: 0.075, green: 0.082, blue: 0.098, alpha: 1)
     static var foreground = NSColor(srgbRed: 0.86, green: 0.88, blue: 0.91, alpha: 1)
@@ -216,7 +235,9 @@ enum Theme {
     static var fontFamily: String?
     static var sidebar: NSColor { background.blended(withFraction: 0.045, of: .white) ?? background }
     static let accent = NSColor.controlAccentColor
-    static var configSource: String?
+    static var configSources: [String] = []
+    /// Ghostty-style `command`: what each pane runs instead of the login shell.
+    static var command: String?
 
     static var fontSize: CGFloat = {
         let v = UserDefaults.standard.double(forKey: "fontSize"); return v > 0 ? v : 13
@@ -245,29 +266,34 @@ enum Theme {
 
     // MARK: Ghostty config
 
-    static func loadGhostty() {
-        let home = NSHomeDirectory()
+    /// Ghostty's config first (font, colours, theme, `command`), then jmux's own file on top.
+    static func loadConfig() {
+        let home = Home.path
         let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? "\(home)/.config"
-        let paths = ["\(xdg)/ghostty/config", "\(home)/Library/Application Support/com.mitchellh.ghostty/config"]
-        guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
-              let text = try? String(contentsOfFile: path) else { return }
-        let pairs = parse(text)
-        if let theme = pairs.last(where: { $0.0 == "theme" })?.1 {
-            // "theme = dark:X,light:Y" → use the dark one (vmux is a dark app).
-            var name = theme
-            if theme.contains(":") {
-                name = theme.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                    .first(where: { $0.hasPrefix("dark:") }).map { String($0.dropFirst(5)) } ?? name
-            }
-            let dirs = ["\(xdg)/ghostty/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
-                        "\(home)/Applications/Ghostty.app/Contents/Resources/ghostty/themes"]
-            if let tp = dirs.map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }),
-               let tt = try? String(contentsOfFile: tp) {
-                apply(parse(tt))
-            }
+        let ghostty = ["\(xdg)/ghostty/config", "\(home)/Library/Application Support/com.mitchellh.ghostty/config"]
+            .first { FileManager.default.fileExists(atPath: $0) }
+        for path in [ghostty, "\(xdg)/jmux/config"].compactMap({ $0 }) {
+            guard let text = try? String(contentsOfFile: path) else { continue }
+            let pairs = parse(text)
+            if let theme = pairs.last(where: { $0.0 == "theme" })?.1 { applyTheme(theme, xdg: xdg, home: home) }
+            apply(pairs)
+            configSources.append(path)
         }
-        apply(pairs)
-        configSource = path
+    }
+
+    private static func applyTheme(_ theme: String, xdg: String, home: String) {
+        // "theme = dark:X,light:Y" → use the dark one (jmux is a dark app).
+        var name = theme
+        if theme.contains(":") {
+            name = theme.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                .first(where: { $0.hasPrefix("dark:") }).map { String($0.dropFirst(5)) } ?? name
+        }
+        let dirs = ["\(xdg)/ghostty/themes", "\(xdg)/jmux/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
+                    "\(home)/Applications/Ghostty.app/Contents/Resources/ghostty/themes", Bundle.main.resourceURL?.appendingPathComponent("themes").path ?? ""]
+        if let tp = dirs.map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }),
+           let tt = try? String(contentsOfFile: tp) {
+            apply(parse(tt))
+        }
     }
 
     private static func parse(_ text: String) -> [(String, String)] {
@@ -289,6 +315,7 @@ enum Theme {
             case "cursor-color": if let c = color(v) { cursor = c }
             case "selection-background": if let c = color(v) { selection = c.withAlphaComponent(0.6) }
             case "font-family": if !v.isEmpty { fontFamily = v }
+            case "command": command = v.isEmpty ? nil : v
             case "font-size":
                 if let s = Double(v), UserDefaults.standard.double(forKey: "fontSize") == 0 { fontSize = CGFloat(s) }
             case "palette":
