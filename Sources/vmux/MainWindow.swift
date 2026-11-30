@@ -38,6 +38,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         vc.view = content
         let contentItem = NSSplitViewItem(viewController: vc)
 
+        let toolbar = NSTitlebarAccessoryViewController()
+        let buttons = NSHostingView(rootView: TitleButtons(state: state, toggleSidebar: { [weak self] in self?.toggleSidebar() }))
+        buttons.frame = NSRect(x: 0, y: 0, width: 112, height: 28)
+        toolbar.view = buttons
+        toolbar.layoutAttribute = .left
+        w.addTitlebarAccessoryViewController(toolbar)
+
         split.addSplitViewItem(sidebarItem)
         split.addSplitViewItem(contentItem)
         split.splitView.dividerStyle = .thin

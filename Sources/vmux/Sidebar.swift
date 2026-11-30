@@ -5,12 +5,11 @@ struct Sidebar: View {
     @ObservedObject var state: AppState
     @State private var renaming: Workspace?
     @State private var draft = ""
-    @State private var showNotes = false
     @State private var dragging: Workspace?
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 34) // titlebar space for the traffic lights
+            Color.clear.frame(height: 34) // titlebar: traffic lights + toolbar
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(Array(state.workspaces.enumerated()), id: \.element.id) { i, ws in
@@ -39,41 +38,11 @@ struct Sidebar: View {
                 .padding(.bottom, 8)
             }
 
-            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
-            HStack(spacing: 10) {
-                Button { state.newWorkspace() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
-                        Text("New Workspace")
-                    }
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .help("New workspace (⌘N)")
-                Spacer()
-                let unread = state.workspaces.reduce(0) { $0 + $1.unreadCount }
-                Button { showNotes.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
-                        if unread > 0 { Text("\(unread)").monospacedDigit() }
-                    }
-                    .foregroundStyle(unread > 0 ? Color.accentColor : Color.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Notifications (⇧⌘I)")
-                .popover(isPresented: $showNotes, arrowEdge: .top) {
-                    NotesPanel(state: state) { showNotes = false }
-                }
-            }
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 16)
-            .frame(height: 40)
         }
         .background(Color(nsColor: Theme.sidebar))
         .onReceive(NotificationCenter.default.publisher(for: .renameWorkspace)) { _ in
             if let s = state.selected { draft = s.displayName; renaming = s }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .showNotes)) { _ in showNotes.toggle() }
     }
 }
 
@@ -165,7 +134,7 @@ private struct Row: View {
 }
 
 @MainActor
-private struct NotesPanel: View {
+struct NotesPanel: View {
     @ObservedObject var state: AppState
     let close: () -> Void
 
@@ -222,6 +191,65 @@ private struct NotesPanel: View {
             }
         }
         .frame(width: 320)
+    }
+}
+
+/// Buttons that sit next to the traffic lights (a titlebar accessory, so they stay when the sidebar is hidden).
+@MainActor
+struct TitleButtons: View {
+    @ObservedObject var state: AppState
+    let toggleSidebar: () -> Void
+    @State private var showNotes = false
+
+    var body: some View {
+        let unread = state.workspaces.reduce(0) { $0 + $1.unreadCount }
+        HStack(spacing: 4) {
+            ToolButton(symbol: "sidebar.left", help: "Toggle Sidebar (⌘B)", action: toggleSidebar)
+            ToolButton(symbol: unread > 0 ? "bell.fill" : "bell", help: "Notifications (⇧⌘I)", tint: unread > 0 ? .accentColor : nil) {
+                showNotes.toggle()
+            }
+            .overlay(alignment: .topTrailing) {
+                if unread > 0 {
+                    Text("\(unread)")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: 15, minHeight: 15)
+                        .background(Capsule().fill(Color.accentColor))
+                        .offset(x: 3, y: -1)
+                        .allowsHitTesting(false)
+                }
+            }
+            .popover(isPresented: $showNotes, arrowEdge: .bottom) {
+                NotesPanel(state: state) { showNotes = false }
+            }
+            ToolButton(symbol: "plus", help: "New Workspace (⌘N)") { state.newWorkspace() }
+        }
+        .padding(.leading, 10)
+        .padding(.top, 1)
+        .onReceive(NotificationCenter.default.publisher(for: .showNotes)) { _ in showNotes.toggle() }
+    }
+}
+
+private struct ToolButton: View {
+    let symbol: String
+    let help: String
+    var tint: Color? = nil
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(tint ?? (hover ? Color.primary : Color.secondary))
+                .frame(width: 28, height: 24)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hover ? 0.08 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .onHover { hover = $0 }
     }
 }
 
