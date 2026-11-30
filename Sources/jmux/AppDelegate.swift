@@ -143,6 +143,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let shown = m.contains(.shift) ? c.uppercased() : c
             guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: m, timestamp: 0, windowNumber: window.window?.windowNumber ?? 0, context: nil, characters: shown, charactersIgnoringModifiers: c, isARepeat: false, keyCode: 0) else { return "error" }
             return NSApp.mainMenu?.performKeyEquivalent(with: e) == true ? "ok" : "unhandled"
+        case "browse": // browse <url|port>: open it in a browser pane
+            guard let a = arg(1), !a.isEmpty else { return "error: browse <url|port>" }
+            let s = Int(a).map { "http://localhost:\($0)" } ?? (a.contains("://") ? a : "http://" + a)
+            guard let u = URL(string: s) else { return "error: bad url" }
+            state.openBrowser(u)
+            return state.selected?.focused.id.uuidString ?? "ok"
+        case "web": // debug: browser panes in the selected workspace, url and page title
+            return state.selected?.panes.compactMap { p in p.url.map { "\($0.absoluteString)\t\(p.webTitle)" } }.joined(separator: "\n") ?? ""
         case "panes": return state.selected?.panes.map { $0.id.uuidString }.joined(separator: "\n") ?? ""
         case "fractions": // debug: top-level split fractions of the selected workspace
             return state.selected?.root.fractions.map { String(format: "%.3f", Double($0)) }.joined(separator: ",") ?? ""

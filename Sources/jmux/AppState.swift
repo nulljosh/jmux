@@ -82,9 +82,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     // MARK: panes
 
-    func split(vertical: Bool) {
+    func split(vertical: Bool, url: URL? = nil) {
         guard let ws = selected else { return }
-        let p = Pane(cwd: ws.focused.cwd)
+        let p = Pane(cwd: ws.focused.cwd, url: url)
         p.workspace = ws
         wire(p)
         ws.zoomed = nil
@@ -94,6 +94,24 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         focus(p)
         save()
         objectWillChange.send()
+    }
+
+    /// Open a page in a browser pane to the right, or focus the one already showing it.
+    func openBrowser(_ url: URL) {
+        guard let ws = selected else { return }
+        if let p = ws.panes.first(where: { $0.url == url }) {
+            p.view.browser?.reload()
+            ws.focused = p
+            focus(p)
+            return
+        }
+        if ws.focused.url != nil, let t = ws.panes.first(where: { $0.url == nil }) { ws.focused = t }
+        split(vertical: false, url: url)
+    }
+
+    func openPort(_ port: Int, in ws: Workspace) {
+        select(ws)
+        if let u = URL(string: "http://localhost:\(port)") { openBrowser(u) }
     }
 
     func closePane(_ p: Pane) {
@@ -178,7 +196,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func focus(_ p: Pane) {
         ensureVisible(p)
-        DispatchQueue.main.async { p.view.window?.makeFirstResponder(p.view.term) }
+        DispatchQueue.main.async { p.view.window?.makeFirstResponder(p.view.focusTarget) }
     }
 
     /// Move focus to the neighbouring pane in reading order.
@@ -202,7 +220,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
                 self.split(vertical: action == .splitDown)
             }
         }
-        t.onFocus = { [weak self, weak p] in
+        let onFocus = { [weak self, weak p] in
             guard let self, let p, let ws = p.workspace else { return }
             let moved = ws.focused !== p
             ws.focused = p
@@ -210,6 +228,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             self.refreshRings(ws)
             if moved { self.refreshBranch(ws) }
             self.objectWillChange.send()
+        }
+        t.onFocus = onFocus
+        p.view.browser?.onFocus = onFocus
+        p.view.browser?.onTitle = { [weak self, weak p] title in
+            guard let self, let p, let ws = p.workspace else { return }
+            p.webTitle = title
+            self.refreshRings(ws)
+            NotificationCenter.default.post(name: .tabsChanged, object: nil)
         }
         t.onBell = { [weak self, weak p] in
             guard let self, let p else { return }

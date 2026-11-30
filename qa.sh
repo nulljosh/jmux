@@ -129,6 +129,24 @@ check "⌃⇥ wraps to the first tab" "$($CLI key '\t' ctrl >/dev/null; $CLI tab
 $CLI key w cmd >/dev/null; $CLI key w cmd >/dev/null
 check "closing tabs collapses the stack" "$($CLI tabs)" "0"
 
+# Browser pane (port chips open in it)
+mkdir -p "$DIR/www"; printf '<title>jmuxqa</title><h1>ok</h1>' > "$DIR/www/index.html"
+WPORT=$((40000 + $$ % 20000))
+(cd "$DIR/www" && exec python3 -m http.server $WPORT >/dev/null 2>&1) & WPID=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do curl -s "localhost:$WPORT" >/dev/null && break; sleep 0.3; done
+$CLI select 1 >/dev/null
+before=$($CLI panes | wc -l | tr -d ' ')
+$CLI browse $WPORT >/dev/null
+for i in 1 2 3 4 5 6 7 8 9 10; do $CLI web | grep -q jmuxqa && break; sleep 0.5; done
+check "browse opens a browser pane" "$($CLI panes | wc -l | tr -d ' ')" "$((before + 1))"
+check "browser pane loads the page" "$($CLI web)" "localhost:$WPORT	jmuxqa"
+$CLI browse $WPORT >/dev/null
+check "browsing the same port reuses the pane" "$($CLI panes | wc -l | tr -d ' ')" "$((before + 1))"
+$CLI snapshot "$SHOTS/browser.png" >/dev/null
+$CLI key w cmd >/dev/null
+check "⌘W closes the browser pane" "$($CLI web | grep -c localhost)" "0"
+kill $WPID 2>/dev/null
+
 # Config reload (Settings writes ~/.config/jmux/config)
 mkdir -p "$DIR/cfg/jmux"; printf 'font-family = Menlo\n' > "$DIR/cfg/jmux/config"
 check "reload reads the jmux config" "$($CLI reload)" "Menlo"

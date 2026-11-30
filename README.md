@@ -14,6 +14,7 @@
 
 - **Sidebar workspaces.** Name, git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status.
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
+- **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **Splits that remember.** Layout, sizes and folders restore on relaunch. Zoom any pane.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F).
 - **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
@@ -33,6 +34,7 @@ Installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. Needs Xcode 15+.
 jmux new ~/code/api api --cmd "npm run dev"   # workspace that runs a command
 jmux ssh build-box                            # workspace on a remote machine
 jmux split down
+jmux browse 3000                              # open localhost:3000 in a browser pane
 jmux send 'npm test\n'                        # type into the focused pane
 jmux notify "Build" "Tests passed"            # ring this pane
 ```

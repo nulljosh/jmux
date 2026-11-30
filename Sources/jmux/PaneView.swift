@@ -1,5 +1,49 @@
 import AppKit
 import SwiftTerm
+import WebKit
+
+/// The page in a browser pane. Reports focus like TermView does.
+final class BrowserView: WKWebView, WKNavigationDelegate {
+    var onFocus: (() -> Void)?
+    var onTitle: ((String) -> Void)?
+    private var titleObs: NSKeyValueObservation?
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 400), configuration: WKWebViewConfiguration())
+        navigationDelegate = self
+        titleObs = observe(\.title) { [weak self] v, _ in self?.onTitle?(v.title ?? "") }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        super.mouseDown(with: event)
+    }
+
+    // ⌘R reloads, like Safari.
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        if e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.charactersIgnoringModifiers == "r",
+           window?.firstResponder === self {
+            reload(); return true
+        }
+        return super.performKeyEquivalent(with: e)
+    }
+
+    /// The page this pane shows; a dev server that isn't up yet is retried quietly for a minute.
+    var target: URL?
+    private var retries = 0
+    func open(_ u: URL) { target = u; retries = 0; load(URLRequest(url: u)) }
+
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { retries = 0 }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError err: Error) {
+        guard let u = target, retries < 30, (err as NSError).code != NSURLErrorCancelled else { return }
+        retries += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, self.window != nil, self.target == u else { return }
+            self.load(URLRequest(url: u))
+        }
+    }
+}
 
 /// Terminal subclass: catches bell, OSC 9/99/777 notifications and focus.
 final class TermView: LocalProcessTerminalView {
@@ -50,6 +94,9 @@ final class TermView: LocalProcessTerminalView {
 final class PaneView: NSView {
     unowned let pane: Pane
     let term: TermView
+    /// Present only in a browser pane; it covers the (never started) terminal.
+    private(set) var browser: BrowserView?
+    var focusTarget: NSView { browser ?? term }
     private let ring = CALayer()
     private let dim = CALayer()
     private var started = false
@@ -81,6 +128,19 @@ final class PaneView: NSView {
             header.topAnchor.constraint(equalTo: topAnchor),
             header.heightAnchor.constraint(equalToConstant: PaneHeader.height),
         ])
+        if pane.url != nil {
+            let b = BrowserView()
+            b.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(b)
+            NSLayoutConstraint.activate([
+                b.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+                b.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+                b.topAnchor.constraint(equalTo: term.topAnchor),
+                b.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+            ])
+            term.isHidden = true
+            browser = b
+        }
         Theme.apply(to: term)
         term.wantsLayer = true
         term.layer?.backgroundColor = Theme.background.cgColor
@@ -107,6 +167,7 @@ final class PaneView: NSView {
     func start(env: [String], cwd: String) {
         guard !started else { return }
         started = true
+        if let b = browser, let u = pane.url { b.open(u); return }
         term.installOscHandlers()
         if let cmd = Theme.command, !cmd.isEmpty {
             if cmd.contains(" ") {
@@ -145,6 +206,11 @@ final class PaneView: NSView {
         // Split panes get a header naming what runs in each; a lone pane doesn't need one.
         header.isHidden = !multi
         termTop.constant = multi ? PaneHeader.height + 4 : 6
+        if pane.url != nil {
+            header.update(title: pane.webLabel, detail: pane.webTitle.isEmpty ? nil : pane.url?.host.map { $0 + (pane.url?.port.map { ":\($0)" } ?? "") },
+                          focused: focused, unread: unread, web: true)
+            return
+        }
         let t = pane.title.trimmingCharacters(in: .whitespaces)
         let dir = pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent
         header.update(title: t.isEmpty ? dir : t, detail: t.isEmpty ? nil : dir, focused: focused, unread: unread)
@@ -210,7 +276,13 @@ final class PaneHeader: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(title: String, detail d: String?, focused: Bool, unread: Bool) {
+    private var isWeb = false
+    func update(title: String, detail d: String?, focused: Bool, unread: Bool, web: Bool = false) {
+        if web != isWeb {
+            isWeb = web
+            icon.image = NSImage(systemSymbolName: web ? "globe" : "terminal", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        }
         label.stringValue = title
         label.textColor = focused ? .labelColor : .secondaryLabelColor
         detail.stringValue = d ?? ""

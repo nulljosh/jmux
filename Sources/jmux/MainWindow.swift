@@ -166,6 +166,7 @@ final class FocusWindow: NSWindow {
     override func makeFirstResponder(_ r: NSResponder?) -> Bool {
         let ok = super.makeFirstResponder(r)
         if ok, let t = r as? TermView { t.onFocus?() }
+        if ok, let b = r as? BrowserView { b.onFocus?() }
         return ok
     }
 }
@@ -253,7 +254,7 @@ final class TabButton: NSView {
         layer?.cornerRadius = 6
         layer?.backgroundColor = selected ? NSColor(white: 1, alpha: 0.10).cgColor : NSColor.clear.cgColor
         let t = pane.title.trimmingCharacters(in: .whitespaces)
-        let name = t.isEmpty ? (pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent) : t
+        let name = pane.url != nil ? pane.webLabel : t.isEmpty ? (pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent) : t
         let label = NSTextField(labelWithString: name)
         label.font = .systemFont(ofSize: 11, weight: selected ? .semibold : .regular)
         label.textColor = selected ? .labelColor : .secondaryLabelColor

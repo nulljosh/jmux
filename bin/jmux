@@ -36,6 +36,7 @@ case "$cmd" in
   split)   req split "${1:-right}" ;;
   send)    req send "$1" "$2" ;;
   rename)  req rename "$1" "$JMUX_WORKSPACE_ID" ;;
+  browse|open) req browse "${1:?usage: jmux browse <url|port>}" ;;
   jump)    req jump ;;
   clear)   req clear ;;
   ping)    req ping ;;
@@ -56,6 +57,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux list                    list workspaces
   jmux select <n|id>           switch workspace
   jmux split [right|down]      split focused pane
+  jmux browse <url|port>       open a page in a browser pane (3000 = localhost:3000)
   jmux send <text> [pane-id]   type into a pane (\n for Enter)
   jmux rename <name>           rename this workspace
   jmux jump                    jump to latest unread

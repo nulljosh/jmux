@@ -11,9 +11,19 @@ final class Pane: ObservableObject, Identifiable {
     var ports: [Int] = []
     var runStart: Date?
     var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// Set for a browser pane: it shows this page instead of a shell.
+    var url: URL?
+    @Published var webTitle = ""
     lazy var view: PaneView = PaneView(pane: self)
 
-    init(cwd: String) { self.cwd = cwd }
+    init(cwd: String, url: URL? = nil) { self.cwd = cwd; self.url = url }
+
+    /// What a browser pane is called: the page title, else host:port.
+    var webLabel: String {
+        if !webTitle.isEmpty { return webTitle }
+        guard let u = url else { return "" }
+        return (u.host ?? u.absoluteString) + (u.port.map { ":\($0)" } ?? "")
+    }
 
     var shellPid: pid_t { view.term.process?.shellPid ?? 0 }
 }
@@ -137,7 +147,7 @@ final class Node {
     // MARK: persistence
 
     func dict() -> [String: Any] {
-        if let p = pane { return ["cwd": p.cwd] }
+        if let p = pane { return p.url.map { ["cwd": p.cwd, "url": $0.absoluteString] } ?? ["cwd": p.cwd] }
         if tabbed { return ["tabs": children.map { $0.dict() }, "selected": selected] }
         return ["vertical": vertical, "fractions": fractions.map(Double.init), "children": children.map { $0.dict() }]
     }
@@ -145,7 +155,7 @@ final class Node {
     static func from(_ d: [String: Any]) -> Node? {
         if let cwd = d["cwd"] as? String {
             let ok = FileManager.default.fileExists(atPath: cwd)
-            return Node(pane: Pane(cwd: ok ? cwd : Home.path))
+            return Node(pane: Pane(cwd: ok ? cwd : Home.path, url: (d["url"] as? String).flatMap(URL.init(string:))))
         }
         if let tabs = d["tabs"] as? [[String: Any]] {
             let kids = tabs.compactMap(Node.from).filter { $0.pane != nil }

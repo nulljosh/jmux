@@ -13,7 +13,8 @@ struct Sidebar: View {
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(Array(state.workspaces.enumerated()), id: \.element.id) { i, ws in
-                        Row(ws: ws, index: i, selected: state.selected === ws, renaming: renaming === ws, draft: $draft) {
+                        Row(ws: ws, index: i, selected: state.selected === ws, renaming: renaming === ws, draft: $draft,
+                            openPort: { state.openPort($0, in: ws) }) {
                             ws.customName = draft.trimmingCharacters(in: .whitespaces).isEmpty ? nil : draft
                             renaming = nil
                             state.save(); state.objectWillChange.send()
@@ -53,6 +54,7 @@ private struct Row: View {
     let selected: Bool
     let renaming: Bool
     @Binding var draft: String
+    let openPort: (Int) -> Void
     let commit: () -> Void
 
     // Selected rows are a solid accent card; everything inside switches to white.
@@ -116,15 +118,18 @@ private struct Row: View {
                 if !ws.ports.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(ws.ports.prefix(4), id: \.self) { port in
-                            Text(":" + String(port))
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .padding(.horizontal, 5).padding(.vertical, 1)
-                                .background(Capsule().fill(selected ? Color.white.opacity(0.2) : Color.green.opacity(0.16)))
-                                .foregroundStyle(selected ? Color.white : Color.green.opacity(0.9))
+                            Button { openPort(port) } label: {
+                                Text(":" + String(port))
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(Capsule().fill(selected ? Color.white.opacity(0.2) : Color.green.opacity(0.16)))
+                                    .foregroundStyle(selected ? Color.white : Color.green.opacity(0.9))
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open localhost:\(String(port)) in a browser pane")
                         }
                         if ws.ports.count > 4 { Text("+\(ws.ports.count - 4)").font(.system(size: 10)).foregroundStyle(secondary) }
                     }
-                    .help("Listening ports")
                 }
                 status
             }
