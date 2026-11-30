@@ -1,0 +1,23 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
+      - run: ./build.sh
+      - run: sh -n bin/jmux && sh -n qa.sh && sh -n build.sh
+  qa:
+    runs-on: macos-14
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
+      - run: ./build.sh
+      - run: ./qa.sh | tee qa.log; ! grep -q '^FAIL' qa.log

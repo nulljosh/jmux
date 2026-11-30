@@ -1,33 +1,52 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="jmux icon"></p>
+<p align="center"><img src="docs/icon.png" width="80" alt="jmux icon"></p>
 
-# jmux
+<p align="center">
+<a href="https://github.com/nulljosh/jmux/actions/workflows/ci.yml"><img src="https://github.com/nulljosh/jmux/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS 13+">
+<img src="https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift 5.9">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+<a href="https://github.com/nulljosh/jmux/stargazers"><img src="https://img.shields.io/github/stars/nulljosh/jmux?logo=github" alt="Stars"></a>
+</p>
 
-A vertical-tab terminal for running coding agents side by side. Built for **macOS 13 Ventura** and later, native AppKit + SwiftUI on [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), no Electron.
+<p align="center"><b>Every agent. One window.</b> A vertical-tab terminal that tells you which coding agent needs you.<br>Native AppKit + SwiftUI on <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. No Electron. <a href="https://jmux.jaybulb.com">jmux.jaybulb.com</a></p>
 
-**[jmux.jaybulb.com](https://jmux.jaybulb.com)**
+## Features
 
-## What it does
-
-- **Workspaces in a sidebar.** Each row shows the name, git branch (with `*` when the tree is dirty), the pull request number, the folder, listening ports, and one status line: the latest notification, or what's running.
-- **Splits that remember.** ⌘D / ⇧⌘D split, drag dividers, ⇧⌘↩ zooms one pane. Layout, sizes and folders come back on relaunch.
-- **Attention rings.** A pane that rings the bell, prints an OSC 9 / 99 / 777 notification, or calls `jmux notify` gets a blue ring. Its workspace lights up, the Dock gets a badge, and macOS notifies you when jmux is in the background. A command that ran 15 s or more rings when it finishes.
-- **Notifications panel** (⇧⌘I) and **jump to latest unread** (⇧⌘U).
-- **Command palette** (⇧⌘P): fuzzy search over every action and workspace.
-- **Find** (⌘F) in scrollback.
-- **CLI over a Unix socket** to script workspaces, splits and keystrokes.
-- **Reads your Ghostty config**: font, colours, palette and `theme`.
+- **Sidebar workspaces.** Name, git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status.
+- **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
+- **Splits that remember.** Layout, sizes and folders restore on relaunch. Zoom any pane.
+- **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F).
+- **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
+- **Runs what you run.** Claude Code, Codex, Aider, Gemini CLI, a plain build. Reads your Ghostty config. No account, no telemetry.
 
 ## Install
 
 ```sh
-git clone https://github.com/nulljosh/jmux && cd jmux
-./build.sh install   # → ~/Applications/jmux.app and ~/.local/bin/jmux
+git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install
 ```
 
-Needs Xcode 15+ (Swift 5.9).
+Installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. Needs Xcode 15+.
 
-## Keys
+## Use
 
+```sh
+jmux new ~/code/api api --cmd "npm run dev"   # workspace that runs a command
+jmux ssh build-box                            # workspace on a remote machine
+jmux split down
+jmux send 'npm test\n'                        # type into the focused pane
+jmux notify "Build" "Tests passed"            # ring this pane
+```
+
+Claude Code, in `~/.claude/settings.json`:
+
+```json
+"hooks": {
+  "Notification": [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
+  "Stop":         [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook stop || true" }] }]
+}
+```
+
+<details><summary>Keyboard shortcuts</summary>
 | | |
 |---|---|
 | ⌘N | New workspace |
@@ -46,48 +65,15 @@ Needs Xcode 15+ (Swift 5.9).
 | ⌘B | Toggle sidebar |
 | ⌘= / ⌘- / ⌘0 | Text size |
 
-## CLI
+</details>
 
-Inside a jmux pane, `jmux` is on your `PATH`:
-
-```sh
-jmux notify "Build" "Tests passed"          # ring this pane
-jmux new ~/code/api api --cmd "npm run dev" # workspace that starts a command
-jmux ssh build-box --cmd "htop"             # workspace on a remote machine
-jmux list
-jmux split down
-jmux send 'npm test\n'                      # type into the focused pane
-jmux rename "api server"
-jmux notes                                  # list notifications
-```
-
-Outside jmux every command is a silent no-op, so it's safe in hooks and scripts.
-
-## Claude Code
-
-Add to `~/.claude/settings.json` so a session rings its pane when it needs you or finishes:
-
-```json
-"hooks": {
-  "Notification": [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
-  "Stop":         [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook stop || true" }] }]
-}
-```
-
-Any tool that prints OSC 9 / 777 notifications, or just rings the bell, works with no setup.
-
-## Shell integration
-
-zsh panes get a small `ZDOTDIR` shim that loads your normal config, then reports the folder (OSC 7) and the running command. Nothing in your dotfiles changes.
-
-## QA
+## Develop
 
 ```sh
-./qa.sh   # launches jmux off-screen on its own socket, drives it through the CLI, prints PASS/FAIL
+./build.sh   # build build/jmux.app
+./qa.sh      # 46 headless checks on a private socket, prints PASS/FAIL (also runs in CI)
 ```
 
-44 checks: splits, restore after relaunch, real key events and menu shortcuts, notifications, ports, git dirty state, pull requests, the palette, and workspaces that run commands.
+zsh panes get a small `ZDOTDIR` shim that reports the folder and running command. Your dotfiles are untouched.
 
-## Roadmap
-
-See [roadmap.md](roadmap.md).
+Next up is in [roadmap.md](roadmap.md). MIT licence.
