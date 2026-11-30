@@ -63,6 +63,15 @@ $CLI jump >/dev/null
 check "jump to unread selects ws 2" "$($CLI list | sed -n 2p | cut -c3)" "*"
 check "jump focused the ringing pane" "$(field 1)" "$P"
 
+# Command palette (⇧⌘P)
+check "palette fuzzy match" "$($CLI palette "splt rght")" "^Split Right"
+check "palette finds workspaces" "$($CLI palette "agents")" "^agents"
+$CLI palette "split down" >/dev/null; $CLI palette-snapshot "$SHOTS/palette.png" >/dev/null
+BEFORE=$(field 2); $CLI palette-run >/dev/null; sleep 0.3
+check "palette runs the action" "$(field 2)" "$((BEFORE + 1))"
+$CLI key w cmd >/dev/null
+check "⇧⌘P opens it" "$($CLI key p cmd,shift >/dev/null; $CLI palette-close)" ok
+
 # Layout + names survive a relaunch
 $CLI rename "api server" >/dev/null
 $CLI quit >/dev/null; sleep 1; kill $PID 2>/dev/null; sleep 0.3

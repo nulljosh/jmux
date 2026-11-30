@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let state = AppState()
     var window: MainWindowController!
     var server: SocketServer!
+    let palette = PaletteController()
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -15,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             window.window?.setFrameOrigin(NSPoint(x: -4000, y: -4000)); window.window?.orderBack(nil)
         } else { window.showWindow(nil) }
         state.restore()
+        palette.parent = window.window
+        palette.onClosed = { [weak self] in if let p = self?.state.selected?.focused { self?.state.focus(p) } }
         server = SocketServer(path: state.socketPath) { [weak self] f in self?.handle(f) ?? "error" }
         server.start()
         state.startPortScan()
@@ -92,6 +95,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")\t\(ws.ports.map(String.init).joined(separator: ","))\t\(ws.zoomed != nil)\t\(state.notes.count)\t\(ws.dirty)\t\(ws.pr.map { "#\($0.number) \($0.state)" } ?? "")"
         case "quit": DispatchQueue.main.async { NSApp.terminate(nil) }; return "ok"
         case "jump": state.jumpToLatestUnread(); return "ok"
+        case "palette": // QA: open the palette with a query, return the top matches
+            if palette.isOpen { palette.close() }
+            palette.open(items: paletteItems(), query: arg(1) ?? "")
+            return palette.model?.filtered.prefix(3).map(\.title).joined(separator: "|") ?? ""
+        case "palette-run": palette.model?.runSelected(); return "ok"
+        case "palette-close": palette.close(); return "ok"
+        case "palette-snapshot":
+            guard let path = arg(1), let n = palette.windowNumber,
+                  let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(n), [.bestResolution]) else { return "error" }
+            try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            return "ok"
         case "zoom": state.toggleZoom(); return "ok"
         case "screen": // QA: visible text of the focused pane
             guard let t = state.selected?.focused.view.term.getTerminal() else { return "" }
@@ -143,6 +157,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func toggleSidebar(_ s: Any?) { window.toggleSidebar() }
     @objc func rename(_ s: Any?) { NotificationCenter.default.post(name: .renameWorkspace, object: nil) }
     @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
+    @objc func togglePalette(_ s: Any?) { palette.isOpen ? palette.close() : palette.open(items: paletteItems()) }
+
+    /// Everything the palette can do: actions first, then every workspace to jump to.
+    func paletteItems() -> [PaletteItem] {
+        var items: [PaletteItem] = [
+            PaletteItem(title: "New Workspace", symbol: "plus", shortcut: "⌘N") { [weak self] in self?.state.newWorkspace() },
+            PaletteItem(title: "Split Right", symbol: "square.split.2x1", shortcut: "⌘D") { [weak self] in self?.state.split(vertical: false) },
+            PaletteItem(title: "Split Down", symbol: "square.split.1x2", shortcut: "⇧⌘D") { [weak self] in self?.state.split(vertical: true) },
+            PaletteItem(title: "Zoom Pane", symbol: "arrow.up.left.and.arrow.down.right", shortcut: "⇧⌘↩") { [weak self] in self?.state.toggleZoom() },
+            PaletteItem(title: "Jump to Latest Unread", symbol: "bell.badge", shortcut: "⇧⌘U") { [weak self] in self?.state.jumpToLatestUnread() },
+            PaletteItem(title: "Show Notifications", symbol: "bell", shortcut: "⇧⌘I") { [weak self] in self?.showNotes(nil) },
+            PaletteItem(title: "Mark All Read", symbol: "checkmark.circle", shortcut: "⇧⌘K") { [weak self] in self?.state.clearNotes() },
+            PaletteItem(title: "Rename Workspace…", symbol: "pencil", shortcut: "⇧⌘R") { [weak self] in self?.rename(nil) },
+            PaletteItem(title: "Toggle Sidebar", symbol: "sidebar.left", shortcut: "⌘B") { [weak self] in self?.window.toggleSidebar() },
+            PaletteItem(title: "Find…", symbol: "magnifyingglass", shortcut: "⌘F") { [weak self] in
+                let i = NSMenuItem(); i.tag = 1
+                self?.state.selected?.focused.view.term.performFindPanelAction(i)
+            },
+            PaletteItem(title: "Bigger Text", symbol: "textformat.size.larger", shortcut: "⌘=") { [weak self] in self?.biggerFont(nil) },
+            PaletteItem(title: "Smaller Text", symbol: "textformat.size.smaller", shortcut: "⌘-") { [weak self] in self?.smallerFont(nil) },
+            PaletteItem(title: "Close Pane", symbol: "xmark", shortcut: "⌘W") { [weak self] in self?.closePane(nil) },
+            PaletteItem(title: "Close Workspace", symbol: "xmark.square", shortcut: "⇧⌘W") { [weak self] in self?.closeWorkspace(nil) },
+        ]
+        for (i, ws) in state.workspaces.enumerated() {
+            items.append(PaletteItem(title: ws.displayName, subtitle: ws.branch.map { "\($0) · \(ws.shortCwd)" } ?? ws.shortCwd,
+                                     symbol: "rectangle.stack", shortcut: i < 9 ? "⌘\(i + 1)" : nil) { [weak self] in self?.state.select(ws) })
+        }
+        return items
+    }
     @objc func showNotes(_ s: Any?) { NotificationCenter.default.post(name: .showNotes, object: nil) }
     @objc func selectNumbered(_ s: NSMenuItem) { state.selectIndex(s.tag) }
     @objc func biggerFont(_ s: Any?) { setFont(Theme.fontSize + 1) }
@@ -212,6 +255,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Previous Workspace", #selector(prevWorkspace(_:)), "[", [.command, .shift]),
             item("Next Pane", #selector(nextPane(_:)), "]"),
             item("Previous Pane", #selector(prevPane(_:)), "["),
+            .separator(),
+            item("Command Palette…", #selector(togglePalette(_:)), "p", [.command, .shift]),
             .separator(),
             item("Jump to Latest Unread", #selector(jumpUnread(_:)), "u", [.command, .shift]),
             item("Show Notifications", #selector(showNotes(_:)), "i", [.command, .shift]),
