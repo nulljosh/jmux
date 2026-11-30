@@ -46,6 +46,11 @@ final class PaneView: NSView {
     private let ring = CALayer()
     private let dim = CALayer()
     private var started = false
+    private let header = PaneHeader()
+    private var termTop: NSLayoutConstraint!
+    var onAction: ((PaneHeader.Action) -> Void)? {
+        get { header.onAction } set { header.onAction = newValue }
+    }
 
     init(pane: Pane) {
         self.pane = pane
@@ -55,11 +60,19 @@ final class PaneView: NSView {
         layer?.backgroundColor = Theme.background.cgColor
         term.translatesAutoresizingMaskIntoConstraints = false
         addSubview(term)
+        header.translatesAutoresizingMaskIntoConstraints = false
+        header.isHidden = true
+        addSubview(header)
+        termTop = term.topAnchor.constraint(equalTo: topAnchor, constant: 6)
         NSLayoutConstraint.activate([
             term.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             term.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            term.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            termTop,
             term.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
+            header.leadingAnchor.constraint(equalTo: leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: trailingAnchor),
+            header.topAnchor.constraint(equalTo: topAnchor),
+            header.heightAnchor.constraint(equalToConstant: PaneHeader.height),
         ])
         Theme.apply(to: term)
         term.wantsLayer = true
@@ -103,7 +116,86 @@ final class PaneView: NSView {
         }
         dim.isHidden = !(multi && !focused)
         CATransaction.commit()
+        // Split panes get a header naming what runs in each; a lone pane doesn't need one.
+        header.isHidden = !multi
+        termTop.constant = multi ? PaneHeader.height + 4 : 6
+        let t = pane.title.trimmingCharacters(in: .whitespaces)
+        let dir = pane.cwd == NSHomeDirectory() ? "~" : (pane.cwd as NSString).lastPathComponent
+        header.update(title: t.isEmpty ? dir : t, detail: t.isEmpty ? nil : dir, focused: focused, unread: unread)
     }
+}
+
+/// Slim bar on top of a split pane: what's running, an unread dot, split and close buttons.
+final class PaneHeader: NSView {
+    enum Action { case splitRight, splitDown, close, focus }
+    static let height: CGFloat = 26
+    var onAction: ((Action) -> Void)?
+    private let icon = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+    private let detail = NSTextField(labelWithString: "")
+    private let dot = NSView()
+    private var buttons: [NSButton] = []
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = Theme.sidebar.cgColor
+        icon.image = NSImage(systemSymbolName: "terminal", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        icon.contentTintColor = .tertiaryLabelColor
+        label.font = .systemFont(ofSize: 11, weight: .semibold)
+        label.lineBreakMode = .byTruncatingTail
+        detail.font = .systemFont(ofSize: 11)
+        detail.textColor = .tertiaryLabelColor
+        detail.lineBreakMode = .byTruncatingMiddle
+        dot.wantsLayer = true
+        dot.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+        dot.layer?.cornerRadius = 3
+        dot.widthAnchor.constraint(equalToConstant: 6).isActive = true
+        dot.heightAnchor.constraint(equalToConstant: 6).isActive = true
+        for (sym, tip, act) in [("square.split.2x1", "Split Right (⌘D)", Action.splitRight),
+                                ("square.split.1x2", "Split Down (⇧⌘D)", Action.splitDown),
+                                ("xmark", "Close Pane (⌘W)", Action.close)] {
+            let b = NSButton(image: NSImage(systemSymbolName: sym, accessibilityDescription: tip)!
+                                .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))!,
+                             target: self, action: #selector(tap(_:)))
+            b.isBordered = false
+            b.contentTintColor = .tertiaryLabelColor
+            b.toolTip = tip
+            b.tag = [Action.splitRight, .splitDown, .close].firstIndex(of: act)!
+            b.widthAnchor.constraint(equalToConstant: 22).isActive = true
+            buttons.append(b)
+        }
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        detail.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let row = NSStackView(views: [icon, label, detail, dot, spacer] + buttons)
+        row.spacing = 6
+        row.setCustomSpacing(2, after: buttons[0])
+        row.setCustomSpacing(2, after: buttons[1])
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 6)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(title: String, detail d: String?, focused: Bool, unread: Bool) {
+        label.stringValue = title
+        label.textColor = focused ? .labelColor : .secondaryLabelColor
+        detail.stringValue = d ?? ""
+        detail.isHidden = d == nil
+        dot.isHidden = !unread
+        icon.contentTintColor = focused ? .controlAccentColor : .tertiaryLabelColor
+    }
+
+    @objc private func tap(_ b: NSButton) { onAction?([Action.splitRight, .splitDown, .close][b.tag]) }
+
+    override func mouseDown(with event: NSEvent) { onAction?(.focus) }
 }
 
 /// Colours and font. Defaults are vmux's own; a Ghostty config (and its `theme`) overrides them.

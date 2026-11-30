@@ -124,6 +124,16 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     private func wire(_ p: Pane) {
         let t = p.view.term
         t.processDelegate = self
+        p.view.onAction = { [weak self, weak p] action in
+            guard let self, let p, let ws = p.workspace else { return }
+            switch action {
+            case .focus: self.focus(p)
+            case .close: self.closePane(p)
+            case .splitRight, .splitDown:
+                ws.focused = p
+                self.split(vertical: action == .splitDown)
+            }
+        }
         t.onFocus = { [weak self, weak p] in
             guard let self, let p, let ws = p.workspace else { return }
             let moved = ws.focused !== p
@@ -344,6 +354,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             }
         }
         p.title = title
+        if let ws = p.workspace { refreshRings(ws) }
         objectWillChange.send()
     }
 
@@ -353,7 +364,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         guard !path.isEmpty else { return }
         // Every prompt reports its directory, so this doubles as "a command just finished": re-read git.
         let changed = path != p.cwd
-        if changed { p.cwd = path }
+        if changed { p.cwd = path; if let ws = p.workspace { refreshRings(ws) } }
         if let ws = p.workspace, ws.focused === p { refreshBranch(ws) }
         guard changed else { return }
         objectWillChange.send()
