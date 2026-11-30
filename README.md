@@ -67,6 +67,17 @@ Claude Code, in `~/.claude/settings.json`:
 
 </details>
 
+## Config
+
+jmux reads `~/.config/ghostty/config`, then `~/.config/jmux/config` on top. Same `key = value` syntax:
+
+```ini
+command = fish               # what each pane runs; a line with spaces runs via /bin/sh -c
+theme = Catppuccin Mocha     # any Ghostty theme (Catppuccin Mocha ships with jmux)
+font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
+font-size = 14
+```
+
 ## Develop
 
 ```sh
@@ -74,6 +85,6 @@ Claude Code, in `~/.claude/settings.json`:
 ./qa.sh      # 42 headless checks on a private socket, prints PASS/FAIL (also runs in CI)
 ```
 
-zsh panes get a small `ZDOTDIR` shim that reports the folder and running command. Your dotfiles are untouched.
+zsh (a `ZDOTDIR` shim) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
 
 Next up is in [roadmap.md](roadmap.md). MIT licence.
