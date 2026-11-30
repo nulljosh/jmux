@@ -139,7 +139,7 @@ final class Workspace: ObservableObject, Identifiable {
         if let n = customName, !n.isEmpty { return n }
         let t = focused.title.trimmingCharacters(in: .whitespaces)
         if !t.isEmpty { return t }
-        if focused.cwd == NSHomeDirectory() { return "~" }
+        if focused.cwd == NSHomeDirectory() { return "Home" }
         return (focused.cwd as NSString).lastPathComponent
     }
 

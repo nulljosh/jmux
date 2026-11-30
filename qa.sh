@@ -23,7 +23,7 @@ check "socket ping" "$($CLI ping)" pong
 check "one workspace at launch" "$($CLI list | wc -l | tr -d ' ')" 1
 $CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5
 check "OSC 7 cwd tracking" "$(field 4)" /tmp
-check "home dir label is ~ before cd" "$($CLI list | head -1)" tmp
+check "cwd label follows cd" "$($CLI list | head -1)" tmp
 $CLI new "$PWD" agents >/dev/null
 check "new workspace" "$($CLI list | wc -l | tr -d ' ')" 2
 sleep 1.5
