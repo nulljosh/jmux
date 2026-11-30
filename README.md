@@ -71,7 +71,7 @@ Claude Code, in `~/.claude/settings.json`:
 
 ```sh
 ./build.sh   # build build/jmux.app
-./qa.sh      # 46 headless checks on a private socket, prints PASS/FAIL (also runs in CI)
+./qa.sh      # 42 headless checks on a private socket, prints PASS/FAIL (also runs in CI)
 ```
 
 zsh panes get a small `ZDOTDIR` shim that reports the folder and running command. Your dotfiles are untouched.
