@@ -1,0 +1,12 @@
+name = "vmux"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./site"
+
+[[routes]]
+pattern = "vmux.jaybulb.com"
+custom_domain = true
+
+[observability]
+enabled = true

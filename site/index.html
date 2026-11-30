@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vmux: every agent, one window</title>
+<meta name="description" content="A vertical-tab terminal that tells you which coding agent needs you. Workspaces, splits, attention rings and a CLI. Native on macOS Ventura and later.">
+<link rel="canonical" href="https://vmux.jaybulb.com/">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:title" content="vmux: every agent, one window">
+<meta property="og:description" content="A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.">
+<meta property="og:image" content="https://vmux.jaybulb.com/og.png">
+<meta property="og:url" content="https://vmux.jaybulb.com/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<style>
+:root{
+  --font-display:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --font-text:"SF Pro Text",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Monaco,monospace;
+  --text:#1d1d1f; --text-2:#6e6e73; --text-3:#86868b;
+  --bg:#fff; --bg-alt:#f5f5f7; --card:#f5f5f7; --hairline:#d2d2d7;
+  --accent:#0071e3; --accent-hover:#0076df; --link:#0066cc;
+  --nav:rgba(255,255,255,.72);
+  --code-bg:#1d1d1f; --code-text:#f5f5f7;
+  --card-on-alt:#fff; --kbd:rgba(0,0,0,.06);
+  --radius-card:28px; --radius-pill:980px; --radius-label:8px;
+  --content:980px; --text-col:692px;
+  --s4:4px; --s8:8px; --s12:12px; --s16:16px; --s24:24px; --s32:32px; --s48:48px; --s64:64px; --s96:96px; --s128:128px;
+  --ease:cubic-bezier(.4,0,.6,1); --ease-out:cubic-bezier(0,0,.2,1);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --text:#f5f5f7; --text-2:#a1a1a6; --text-3:#86868b;
+    --bg:#000; --bg-alt:#0b0b0c; --card:#1c1c1e; --hairline:#424245;
+    --link:#2997ff; --nav:rgba(22,22,23,.72);
+    --code-bg:#1c1c1e;
+    --card-on-alt:#1c1c1e; --kbd:rgba(255,255,255,.14);
+  }
+}
+@media (max-width:1068px){:root{--content:692px}}
+@media (max-width:734px){:root{--content:87.5%}}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:var(--s64)}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.47 var(--font-text);letter-spacing:-.022em;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{width:var(--content);margin-inline:auto}
+.center{text-align:center}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:10;height:52px;background:var(--nav);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid color-mix(in srgb,var(--hairline) 60%,transparent)}
+.nav .wrap{height:100%;display:flex;align-items:center;gap:var(--s24)}
+.brand{display:flex;align-items:center;gap:var(--s8);color:var(--text);font:600 21px/1 var(--font-display);letter-spacing:.011em}
+.brand:hover{text-decoration:none}
+.brand img{width:24px;height:24px;border-radius:22%}
+.nav nav{margin-left:auto;display:flex;align-items:center;gap:var(--s24);font-size:12px;letter-spacing:-.01em}
+.nav nav a{color:var(--text);opacity:.8}
+.nav nav a:hover{opacity:1;text-decoration:none}
+.nav nav a.pill-sm{opacity:1;color:#fff;background:var(--accent);padding:var(--s4) var(--s12);border-radius:var(--radius-pill)}
+.nav nav a.pill-sm:hover{background:var(--accent-hover)}
+
+/* buttons */
+.ctas{display:flex;gap:var(--s16);justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font:400 17px/1.18 var(--font-text);letter-spacing:-.022em;
+  padding:var(--s12) 22px;border-radius:var(--radius-pill);background:var(--accent);color:#fff;border:1px solid transparent;transition:background .24s var(--ease)}
+.btn:hover{background:var(--accent-hover);text-decoration:none}
+.btn.secondary{background:transparent;color:var(--accent);border-color:var(--accent)}
+@media (prefers-color-scheme:dark){.btn.secondary{color:#2997ff;border-color:#2997ff}}
+.btn.secondary:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.more{font-size:17px}
+.more::after{content:"";display:inline-block;width:.42em;height:.42em;margin-left:.3em;border:solid currentColor;border-width:0 .1em .1em 0;transform:translateY(-.08em) rotate(-45deg)}
+
+/* hero */
+.hero{padding:var(--s96) 0 var(--s64);overflow:hidden}
+.eyebrow{font:600 28px/1.14 var(--font-display);letter-spacing:.007em;margin:0 0 var(--s8);color:var(--text)}
+.hero h1{font:600 80px/1.05 var(--font-display);letter-spacing:-.015em;margin:0 auto var(--s24)}
+.lede{font:400 21px/1.38 var(--font-text);letter-spacing:.011em;color:var(--text-2);max-width:var(--text-col);margin:0 auto var(--s32)}
+.note{font-size:12px;line-height:1.33;letter-spacing:-.01em;color:var(--text-3);margin-top:var(--s16)}
+.shot{width:min(1180px,94vw);margin:var(--s64) auto 0;position:relative}
+.shot img{width:100%;height:auto;filter:drop-shadow(0 30px 60px rgba(0,0,0,.28))}
+@media (prefers-color-scheme:dark){.shot img{filter:drop-shadow(0 30px 80px rgba(41,151,255,.14))}}
+
+/* chapters */
+.chapter{padding:var(--s128) 0}
+.chapter.alt{background:var(--bg-alt)}
+.label{font:600 24px/1.17 var(--font-display);letter-spacing:.009em;color:var(--text-2);margin:0 0 var(--s8)}
+.chapter h2{font:600 64px/1.0625 var(--font-display);letter-spacing:-.009em;margin:0 0 var(--s24)}
+.intro{font:400 21px/1.38 var(--font-text);letter-spacing:.011em;color:var(--text-2);max-width:var(--text-col);margin:0 0 var(--s64)}
+.center .intro{margin-inline:auto}
+.intro strong{color:var(--text);font-weight:600}
+kbd{font:500 .86em var(--font-text);padding:2px 6px;border-radius:6px;background:var(--kbd);color:var(--text);white-space:nowrap}
+
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:var(--s24)}
+.tile{background:var(--card);border-radius:var(--radius-card);overflow:hidden;padding:var(--s32);display:flex;flex-direction:column;gap:var(--s24)}
+.chapter.alt .tile{background:var(--card-on-alt)}
+.tile h3{font:600 21px/1.19 var(--font-display);letter-spacing:.011em;margin:0}
+.tile p{margin:0;color:var(--text-2);font-size:17px}
+.crop{height:400px;border-radius:14px;background:#141619 url(img/hero.png) no-repeat;background-size:1200px auto;margin-top:auto}
+.crop.sidebar{background-position:left 0 top -48px;-webkit-mask-image:linear-gradient(to right,#000 72%,transparent);mask-image:linear-gradient(to right,#000 72%,transparent)}
+.crop.ring{background-size:1000px auto;background-position:right 0 top -18px;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent);mask-image:linear-gradient(to bottom,#000 80%,transparent)}
+
+.wide{border-radius:var(--radius-card);overflow:hidden;background:#000;padding:var(--s48) var(--s48) 0}
+.wide img{width:100%;border-radius:12px 12px 0 0}
+
+.palette-stage{position:relative;border-radius:var(--radius-card);overflow:hidden;background:#000}
+.palette-stage .bg{width:100%;opacity:.45}
+.palette-stage .fg{position:absolute;left:50%;top:14%;width:56%;transform:translateX(-50%)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s24);margin-top:var(--s64)}
+.stat b{display:block;font:600 48px/1.08 var(--font-display);letter-spacing:-.003em}
+.stat span{display:block;color:var(--text-2);font-size:14px;line-height:1.43;margin-top:var(--s8)}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s24)}
+.card{background:var(--card);border-radius:var(--radius-card);padding:var(--s32)}
+.chapter.alt .card{background:var(--card-on-alt)}
+.card svg{width:32px;height:32px;color:var(--accent);margin-bottom:var(--s16)}
+@media (prefers-color-scheme:dark){.card svg{color:#2997ff}}
+.card h3{font:600 21px/1.19 var(--font-display);letter-spacing:.011em;margin:0 0 var(--s8)}
+.card p{margin:0;color:var(--text-2)}
+
+/* code */
+pre{margin:0;background:var(--code-bg);color:var(--code-text);border-radius:20px;padding:var(--s24) var(--s32);overflow-x:auto;
+  font:400 13px/1.85 var(--font-mono);letter-spacing:0;tab-size:2}
+pre .c{color:#86868b}
+pre .p{color:#2997ff;user-select:none}
+.code-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:var(--s24);align-items:start}
+.code-grid>div{min-width:0}
+.code-grid h3{font:600 21px/1.19 var(--font-display);margin:0 0 var(--s12)}
+.code-grid p{margin:0 0 var(--s16);color:var(--text-2)}
+.code-grid .note{margin:var(--s12) 0 0}
+
+.install{max-width:var(--text-col);margin:0 auto}
+.install pre{text-align:left;margin-bottom:var(--s24)}
+button.btn{cursor:pointer;font-family:var(--font-text)}
+
+/* faq */
+.faq{max-width:var(--text-col);margin:0 auto}
+.faq details{border-bottom:1px solid var(--hairline);padding:var(--s24) 0}
+.faq details:first-of-type{border-top:1px solid var(--hairline)}
+.faq summary{font:600 19px/1.21 var(--font-display);cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:var(--s16)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-weight:300;font-size:24px;line-height:1;color:var(--text-2);transition:transform .24s var(--ease)}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{margin:var(--s12) 0 0;color:var(--text-2)}
+
+footer{padding:var(--s48) 0 calc(var(--s48) + env(safe-area-inset-bottom));font-size:12px;line-height:1.33;color:var(--text-3);border-top:1px solid var(--hairline)}
+footer .wrap{display:flex;gap:var(--s16);flex-wrap:wrap;justify-content:space-between}
+footer a{color:var(--text-2)}
+
+/* reveal */
+.reveal{opacity:0;transform:translateY(32px);transition:opacity .8s var(--ease-out),transform .8s var(--ease-out)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+
+@media (max-width:1068px){
+  .hero h1{font-size:64px}
+  .chapter h2{font-size:48px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .cards{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:734px){
+  .crop{height:320px}
+  .crop.ring{background-size:680px auto;background-position:right 0 top -12px}
+  .hero{padding:var(--s64) 0 var(--s48)}
+  .eyebrow{font-size:24px}
+  .hero h1{font-size:48px}
+  .lede,.intro{font-size:19px}
+  .chapter{padding:var(--s96) 0}
+  .chapter h2{font-size:40px}
+  .tiles,.cards,.code-grid{grid-template-columns:1fr}
+  .wide{padding:var(--s24) var(--s24) 0}
+  .stat b{font-size:40px}
+  .nav nav a:not(.pill-sm){display:none}
+  pre{padding:var(--s16) var(--s16);font-size:13px}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="vmux home"><img src="icon.png" alt="" width="24" height="24">vmux</a>
+    <nav aria-label="Sections">
+      <a href="#attention">Features</a>
+      <a href="#cli">CLI</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/nulljosh/vmux">GitHub</a>
+      <a class="pill-sm" href="#install">Get vmux</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero center">
+    <div class="wrap">
+      <p class="eyebrow">vmux</p>
+      <h1>Every agent.<br>One window.</h1>
+      <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
+      <div class="ctas">
+        <a class="btn" href="#install">Get vmux</a>
+        <a class="btn secondary" href="https://github.com/nulljosh/vmux">View on GitHub</a>
+      </div>
+      <p class="note">Free and open source. MIT licence.</p>
+    </div>
+    <div class="shot reveal">
+      <img src="img/hero.png" width="2400" height="1520" alt="vmux with four workspaces in the sidebar and an agent, a git diff and a test watcher split side by side. One pane has a blue attention ring.">
+    </div>
+  </section>
+
+  <section class="chapter alt" id="attention">
+    <div class="wrap">
+      <p class="label reveal">Attention</p>
+      <h2 class="reveal">It taps you on the shoulder.</h2>
+      <p class="intro reveal">When Claude Code, Codex or a long build needs you, its pane gets a blue ring, its workspace lights up and the Dock shows a badge. <kbd>⇧⌘U</kbd> jumps straight there.</p>
+      <div class="tiles">
+        <div class="tile reveal">
+          <h3>Everything at a glance.</h3>
+          <p>Branch, dirty tree, pull request, folder, listening ports and the last thing each agent said.</p>
+          <div class="crop sidebar" role="img" aria-label="The sidebar: four workspaces with branches, a pull request chip, ports and status lines"></div>
+        </div>
+        <div class="tile reveal">
+          <h3>A ring where it matters.</h3>
+          <p>Bell, OSC 9 / 777 notifications, Claude Code hooks or <code>vmux notify</code>. Long commands ring when they finish.</p>
+          <div class="crop ring" role="img" aria-label="A split pane with a blue ring and an unread dot in its header"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="splits">
+    <div class="wrap">
+      <p class="label reveal">Splits</p>
+      <h2 class="reveal">Splits that remember.</h2>
+      <p class="intro reveal">Split right with <kbd>⌘D</kbd> or down with <kbd>⇧⌘D</kbd>, drag the dividers, zoom one pane with <kbd>⇧⌘↩</kbd>. Quit and reopen: the layout, sizes and folders come back.</p>
+      <div class="stats">
+        <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
+        <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
+        <div class="stat reveal"><b>46</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter alt center" id="palette">
+    <div class="wrap">
+      <p class="label reveal">Command palette</p>
+      <h2 class="reveal">Type what you want.</h2>
+      <p class="intro reveal">Every action and every workspace, fuzzy-matched as you type. Arrow keys, Return, done.</p>
+      <div class="palette-stage reveal">
+        <img class="bg" src="img/hero.png" width="2400" height="1520" alt="" loading="lazy">
+        <img class="fg" src="img/palette.png" width="1280" height="340" alt="The command palette filtering for “split”" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="cli">
+    <div class="wrap">
+      <p class="label reveal">Scriptable</p>
+      <h2 class="reveal">Drive it from anywhere.</h2>
+      <p class="intro reveal">A small CLI talks to vmux over a Unix socket. Outside vmux every command is a silent no-op, so it's safe in hooks and scripts.</p>
+      <div class="code-grid">
+        <div class="reveal">
+          <pre><span class="p">$ </span>vmux new ~/code/api api --cmd "npm run dev"
+<span class="p">$ </span>vmux ssh build-box --cmd "htop"
+<span class="p">$ </span>vmux split down
+<span class="p">$ </span>vmux send 'npm test\n'
+<span class="p">$ </span>vmux notify "Build" "Tests passed"
+<span class="p">$ </span>vmux list
+<span class="c">1 * api        ~/code/api     ● 1
+2   build-box  ~</span></pre>
+        </div>
+        <div class="reveal">
+          <h3>Claude Code, wired in.</h3>
+          <p>Two hooks in <code>~/.claude/settings.json</code> and each session rings its own pane when it needs you or finishes.</p>
+          <pre>"hooks": {
+  "Notification": [{ "hooks": [{
+    "type": "command",
+    "command": "~/.local/bin/vmux claude-hook || true"
+  }] }],
+  "Stop": [{ "hooks": [{
+    "type": "command",
+    "command": "~/.local/bin/vmux claude-hook stop || true"
+  }] }]
+}</pre>
+          <p class="note">Outside vmux the hook does nothing, so it's safe to leave on.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter alt" id="more">
+    <div class="wrap">
+      <p class="label reveal">And the rest</p>
+      <h2 class="reveal">Small things, done right.</h2>
+      <div class="cards">
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4a7 7 0 0 0-7 7v5l-3 5h20l-3-5v-5a7 7 0 0 0-7-7z"/><path d="M13 25a3 3 0 0 0 6 0"/></svg>
+          <h3>Notifications panel.</h3><p>Every ping in one list, newest first. Click one to land in its pane. <kbd>⇧⌘I</kbd></p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="8"/><path d="m20 20 7 7"/></svg>
+          <h3>Find in scrollback.</h3><p>Search the focused pane with case, regex and whole-word options. <kbd>⌘F</kbd></p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="4"/><path d="m9 13 4 3-4 3M16 20h7"/></svg>
+          <h3>Your Ghostty config.</h3><p>Font, colours, palette and <code>theme</code> are read from Ghostty's config if you have one.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="12" r="3"/><path d="M9 11v10M23 15c0 5-6 4-12 7"/></svg>
+          <h3>Git, live.</h3><p>Branch and dirty state refresh at every prompt. With <code>gh</code> installed, the pull request shows too.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h4l3-7 5 14 3-7h7"/></svg>
+          <h3>Ports, found.</h3><p>Anything listening under a workspace's shells appears as a chip, like <code>:3000</code>.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8z"/><path d="m12 16 3 3 6-6"/></svg>
+          <h3>Stays on your Mac.</h3><p>No account, no telemetry. The only network call is <code>gh</code>, if you use it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
+    <div class="wrap">
+      <p class="label reveal">Install</p>
+      <h2 class="reveal">Up in a minute.</h2>
+      <p class="intro reveal">Builds with Xcode 15 or later. Installs to <code>~/Applications</code> and puts <code>vmux</code> in <code>~/.local/bin</code>.</p>
+      <div class="install reveal">
+        <pre id="cmd"><span class="p">$ </span>git clone https://github.com/nulljosh/vmux
+<span class="p">$ </span>cd vmux &amp;&amp; ./build.sh install</pre>
+        <div class="ctas">
+          <button class="btn" type="button" data-copy="git clone https://github.com/nulljosh/vmux && cd vmux && ./build.sh install">Copy command</button>
+          <a class="btn secondary" href="https://github.com/nulljosh/vmux">View on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter alt" id="faq">
+    <div class="wrap faq">
+      <h2 class="center reveal">Questions.</h2>
+      <details>
+        <summary>Why vmux and not cmux?</summary>
+        <p>cmux is great and inspired this, but it needs macOS 14 Sonoma. vmux brings the same workflow (vertical workspaces, rings, a socket CLI) to macOS 13 Ventura, and runs on newer versions too.</p>
+      </details>
+      <details>
+        <summary>Which agents does it work with?</summary>
+        <p>Anything that runs in a terminal: Claude Code, Codex, Aider, Gemini CLI, or a plain build. Rings come from the bell, OSC 9, 99 and 777 notifications, Claude Code hooks, or <code>vmux notify</code>.</p>
+      </details>
+      <details>
+        <summary>Do I need Ghostty?</summary>
+        <p>No. vmux has its own terminal (SwiftTerm). If you do use Ghostty, vmux reads your font, colours and theme from its config.</p>
+      </details>
+      <details>
+        <summary>Does it change my shell setup?</summary>
+        <p>No. zsh panes load your normal config through a small <code>ZDOTDIR</code> shim that adds two hooks: one reports the folder, one reports the running command. Your dotfiles are untouched.</p>
+      </details>
+      <details>
+        <summary>What does it cost?</summary>
+        <p>Nothing. It's MIT licensed and the source is on GitHub.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 <a href="https://jaybulb.com">Jaybulb</a>. vmux is not affiliated with cmux or Ghostty.</span>
+    <span><a href="https://github.com/nulljosh/vmux">GitHub</a> · <a href="https://github.com/nulljosh/vmux/blob/main/LICENSE">MIT licence</a></span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.forEach(e => e.classList.add('in')); return;
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(e => io.observe(e));
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select the text to copy'; }
+    setTimeout(() => (b.textContent = 'Copy command'), 1800);
+  }));
+})();
+</script>
+</body>
+</html>
