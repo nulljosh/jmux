@@ -55,14 +55,18 @@ private struct Row: View {
     @Binding var draft: String
     let commit: () -> Void
 
+    // Selected rows are a solid accent card; everything inside switches to white.
+    private var primary: Color { selected ? .white : Color.primary.opacity(0.88) }
+    private var secondary: Color { selected ? Color.white.opacity(0.72) : .secondary }
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(ws.unreadCount > 0 ? Color.accentColor : Color.white.opacity(selected ? 0.14 : 0.07))
+                    .fill(badgeFill)
                 Text(index < 9 ? "\(index + 1)" : "·")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundStyle(ws.unreadCount > 0 ? Color.white : Color.secondary)
+                    .foregroundStyle(badgeText)
             }
             .frame(width: 18, height: 18)
             .padding(.top, 1)
@@ -76,7 +80,7 @@ private struct Row: View {
                     HStack(spacing: 6) {
                         Text(ws.displayName)
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.85))
+                            .foregroundStyle(primary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
                         if ws.panes.count > 1 {
@@ -85,7 +89,7 @@ private struct Row: View {
                                 Text("\(ws.panes.count)")
                             }
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(secondary.opacity(0.8))
                             .help(ws.zoomed != nil ? "Zoomed" : "Panes")
                         }
                     }
@@ -93,34 +97,27 @@ private struct Row: View {
                 HStack(spacing: 4) {
                     if let b = ws.branch {
                         Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold))
-                        Text(b).lineLimit(1)
+                        Text(b + (ws.dirty ? "*" : "")).lineLimit(1)
                         Text("·")
                     }
                     Text(ws.shortCwd).lineLimit(1).truncationMode(.middle)
                 }
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(secondary)
                 if !ws.ports.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(ws.ports.prefix(4), id: \.self) { port in
                             Text(":" + String(port))
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                                 .padding(.horizontal, 5).padding(.vertical, 1)
-                                .background(Capsule().fill(Color.green.opacity(0.16)))
-                                .foregroundStyle(Color.green.opacity(0.9))
+                                .background(Capsule().fill(selected ? Color.white.opacity(0.2) : Color.green.opacity(0.16)))
+                                .foregroundStyle(selected ? Color.white : Color.green.opacity(0.9))
                         }
-                        if ws.ports.count > 4 { Text("+\(ws.ports.count - 4)").font(.system(size: 10)).foregroundStyle(.secondary) }
+                        if ws.ports.count > 4 { Text("+\(ws.ports.count - 4)").font(.system(size: 10)).foregroundStyle(secondary) }
                     }
                     .help("Listening ports")
                 }
-                if let n = ws.lastNote, ws.unreadCount > 0 {
-                    Text(n.body.isEmpty ? n.title : n.body)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                status
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -128,8 +125,43 @@ private struct Row: View {
         .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(selected ? Color.white.opacity(0.08) : Color.clear)
+                .fill(selected ? Color.accentColor : Color.clear)
         )
+    }
+
+    private var badgeFill: Color {
+        if selected { return Color.white.opacity(ws.unreadCount > 0 ? 1 : 0.22) }
+        return ws.unreadCount > 0 ? Color.accentColor : Color.white.opacity(0.07)
+    }
+    private var badgeText: Color {
+        if selected { return ws.unreadCount > 0 ? Color.accentColor : .white }
+        return ws.unreadCount > 0 ? .white : .secondary
+    }
+
+    /// One line under the path: unread note › running command › last (read) note.
+    @ViewBuilder private var status: some View {
+        if let n = ws.lastNote, ws.unreadCount > 0 {
+            statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,
+                       color: selected ? .white : .accentColor, weight: .medium)
+        } else if ws.focused.running {
+            let cmd = ws.focused.title.trimmingCharacters(in: .whitespaces)
+            statusText(cmd.isEmpty || cmd == ws.displayName ? "Running" : "Running · \(cmd)",
+                       dot: selected ? .white : .green, color: secondary, weight: .regular)
+        } else if let n = ws.lastNote {
+            statusText(n.body.isEmpty ? n.title : n.body, dot: nil, color: secondary.opacity(0.85), weight: .regular)
+        }
+    }
+
+    private func statusText(_ text: String, dot: Color?, color: Color, weight: Font.Weight) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if let dot { Circle().fill(dot).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
+            Text(text)
+                .font(.system(size: 11, weight: weight))
+                .foregroundStyle(color)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

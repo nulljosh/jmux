@@ -9,6 +9,8 @@ final class Pane: ObservableObject, Identifiable {
     @Published var cwd: String
     @Published var unread = false
     var ports: [Int] = []
+    var runStart: Date?
+    var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
     lazy var view: PaneView = PaneView(pane: self)
 
     init(cwd: String) { self.cwd = cwd }
@@ -121,6 +123,7 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var focused: Pane
     @Published var zoomed: Pane?
     @Published var branch: String?
+    @Published var dirty = false
     @Published var lastNote: Note?
     @Published var unreadCount = 0
     var ports: [Int] = []

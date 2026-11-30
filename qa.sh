@@ -6,7 +6,7 @@ APP=build/vmux.app/Contents/MacOS/vmux
 DIR=$(mktemp -d /tmp/vmuxqa.XXXX)
 SHOTS=${1:-$DIR}
 mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
-export VMUX_QA=1 VMUX_QA_DIR="$DIR" VMUX_SOCKET="$DIR/vmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
+export VMUX_LONG_RUN=2 VMUX_QA=1 VMUX_QA_DIR="$DIR" VMUX_SOCKET="$DIR/vmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
 CLI=bin/vmux
 fails=0; PID=
@@ -50,7 +50,9 @@ $CLI send "printf '\\033]9;Build finished\\007'\\n" "$P" >/dev/null; sleep 1
 check "OSC 9 recorded" "$($CLI notes | head -1)" "Build finished"
 echo '{"message":"Claude needs your permission"}' | VMUX_PANE_ID=$P $CLI claude-hook
 check "claude-hook" "$($CLI notes | head -1)" "Claude needs your permission"
-check "notes list has 3" "$($CLI notes | wc -l | tr -d ' ')" 3
+check "notes list has 4 (nc listener finished too)" "$($CLI notes | wc -l | tr -d ' ')" 4
+$CLI send "sleep 3\\n" "$P" >/dev/null; sleep 4.5
+check "long command finishing rings" "$($CLI notes | head -1)" "Finished in 3s"
 $CLI snapshot "$SHOTS/notify.png" >/dev/null
 $CLI jump >/dev/null
 check "jump to unread selects ws 2" "$($CLI list | sed -n 2p | cut -c3)" "*"

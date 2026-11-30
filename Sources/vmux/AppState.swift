@@ -11,6 +11,12 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     private var portTimer: Timer?
 
     static let qa = ProcessInfo.processInfo.environment["VMUX_QA"] != nil
+    /// Seconds a command must run before its completion rings the pane.
+    static let longRun = Int(ProcessInfo.processInfo.environment["VMUX_LONG_RUN"] ?? "") ?? 15
+
+    static func duration(_ s: Int) -> String {
+        s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m \(s % 60)s" : "\(s / 3600)h \(s % 3600 / 60)m"
+    }
 
     let supportDir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -300,6 +306,19 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
         guard let p = pane(for: source) else { return }
+        let was = p.title.trimmingCharacters(in: .whitespaces)
+        let now = title.trimmingCharacters(in: .whitespaces)
+        if was.isEmpty && !now.isEmpty { p.runStart = Date() }
+        if !was.isEmpty && now.isEmpty, let start = p.runStart {
+            // A long command just returned to the prompt: worth a ring if you weren't watching.
+            let secs = Int(Date().timeIntervalSince(start))
+            p.runStart = nil
+            if secs >= Self.longRun && !isLooking(at: p) {
+                p.title = title
+                notify(pane: p, title: was, body: "Finished in \(Self.duration(secs))")
+                return
+            }
+        }
         p.title = title
         objectWillChange.send()
     }
