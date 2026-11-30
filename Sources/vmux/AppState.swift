@@ -214,17 +214,47 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         return (b.isEmpty ? nil : b, lines.count > 1)
     }
 
-    func refreshPR(_ ws: Workspace, dir: String, branch: String) {}
+    private var prCache: [String: (Date, PullRequest?)] = [:]
+    private static let gh: String? = {
+        let env = ProcessInfo.processInfo.environment
+        let candidates = [env["VMUX_GH"], "/opt/homebrew/bin/gh", "/usr/local/bin/gh", NSHomeDirectory() + "/.local/bin/gh"]
+        return candidates.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }()
+
+    /// The pull request for this branch, if `gh` is installed and signed in. Cached a minute per repo+branch.
+    func refreshPR(_ ws: Workspace, dir: String, branch: String) {
+        guard let gh = Self.gh, branch != "main", branch != "master" else { if ws.pr != nil { ws.pr = nil }; return }
+        let key = dir + "\u{0}" + branch
+        if let (at, pr) = prCache[key], Date().timeIntervalSince(at) < 60 {
+            if ws.pr != pr { ws.pr = pr; objectWillChange.send() }
+            return
+        }
+        prCache[key] = (Date(), ws.pr)
+        DispatchQueue.global(qos: .utility).async {
+            let out = Self.run(gh, ["pr", "view", branch, "--json", "number,state,isDraft"], cwd: dir) ?? ""
+            var pr: PullRequest?
+            if let obj = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any],
+               let n = obj["number"] as? Int {
+                let draft = obj["isDraft"] as? Bool ?? false
+                pr = PullRequest(number: n, state: draft ? "DRAFT" : (obj["state"] as? String ?? "OPEN"))
+            }
+            DispatchQueue.main.async {
+                self.prCache[key] = (Date(), pr)
+                if ws.branch == branch, ws.pr != pr { ws.pr = pr; self.objectWillChange.send() }
+            }
+        }
+    }
 
     // Avoids the Command Line Tools install prompt when git is only a shim.
     private static let hasGit = FileManager.default.fileExists(atPath: "/Applications/Xcode.app")
         || FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
 
-    static func run(_ exe: String, _ args: [String]) -> String? {
+    static func run(_ exe: String, _ args: [String], cwd: String? = nil) -> String? {
         if exe == "/usr/bin/git" && !hasGit { return nil }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
+        if let cwd { p.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile()

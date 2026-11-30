@@ -98,6 +98,14 @@ private struct Row: View {
                     if let b = ws.branch {
                         Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold))
                         Text(b + (ws.dirty ? "*" : "")).lineLimit(1)
+                        if let pr = ws.pr {
+                            Text("#\(String(pr.number))")
+                                .font(.system(size: 10, weight: .semibold))
+                                .padding(.horizontal, 4).padding(.vertical, 0.5)
+                                .background(Capsule().fill(selected ? Color.white.opacity(0.22) : prColor(pr).opacity(0.18)))
+                                .foregroundStyle(selected ? Color.white : prColor(pr))
+                                .help("Pull request #\(String(pr.number)) · \(pr.state.lowercased())")
+                        }
                         Text("·")
                     }
                     Text(ws.shortCwd).lineLimit(1).truncationMode(.middle)
@@ -127,6 +135,15 @@ private struct Row: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(selected ? Color.accentColor : Color.clear)
         )
+    }
+
+    private func prColor(_ pr: PullRequest) -> Color {
+        switch pr.state {
+        case "MERGED": return .purple
+        case "CLOSED": return .red
+        case "DRAFT": return .gray
+        default: return .green
+        }
     }
 
     private var badgeFill: Color {

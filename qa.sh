@@ -8,6 +8,7 @@ SHOTS=${1:-$DIR}
 mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
 export VMUX_LONG_RUN=2 VMUX_QA=1 VMUX_QA_DIR="$DIR" VMUX_SOCKET="$DIR/vmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
+printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$DIR/gh"; chmod +x "$DIR/gh"; export VMUX_GH="$DIR/gh"
 CLI=bin/vmux
 fails=0; PID=
 check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
@@ -33,6 +34,11 @@ $CLI send "touch .qa-dirty-probe\\n" >/dev/null; sleep 1.2
 check "dirty marker after a change" "$(field 9)" true
 $CLI send "rm .qa-dirty-probe\\n" >/dev/null; sleep 1.2
 check "clean again after revert" "$(field 9)" false
+$CLI send "git checkout -q -b feat-qa\\n" >/dev/null; sleep 1.5
+check "pull request on a feature branch" "$(field 10)" "#42 OPEN"
+$CLI snapshot "$SHOTS/pr.png" >/dev/null
+$CLI send "git checkout -q main\\n" >/dev/null; sleep 1.2
+check "no PR chip on main" "[$(field 10)]" "[]"
 $CLI split right >/dev/null; $CLI split down >/dev/null
 check "split panes" "$(field 2)" 3
 check "split fractions halve" "$($CLI fractions)" "0.500,0.500"

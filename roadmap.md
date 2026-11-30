@@ -13,7 +13,7 @@ Ordered by what you touch every day first, polish before novelty. One row per mi
 | 4 | Pane header: current command / title, split and close buttons, unread dot | cmux, Prompt 3 | M | 0.6.0 | done |
 | 5 | Command palette (⇧⌘P): fuzzy search over actions and workspaces | cmux, Termius | M | 0.7.0 | done |
 | 6 | Open a workspace that runs a command (`vmux new --cmd`, `vmux ssh host`) | cmux, Termius, Core Shell | S | 0.8.0 | done |
-| 7 | Linked pull request number + state on the branch line (via `gh`, when installed) | cmux | M | 0.9.0 | todo |
+| 7 | Linked pull request number + state on the branch line (via `gh`, when installed) | cmux | M | 0.9.0 | done |
 | — | Tabs inside a pane | cmux, Termius | L | later | — |
 | — | In-app browser pane | cmux | L | later | — |
 
