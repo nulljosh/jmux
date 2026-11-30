@@ -153,9 +153,22 @@ button.btn{cursor:pointer;font-family:var(--font-text)}
 .faq details[open] summary::after{transform:rotate(45deg)}
 .faq details p{margin:var(--s12) 0 0;color:var(--text-2)}
 
-footer{padding:var(--s48) 0 calc(var(--s48) + env(safe-area-inset-bottom));font-size:12px;line-height:1.33;color:var(--text-3);border-top:1px solid var(--hairline)}
-footer .wrap{display:flex;gap:var(--s16);flex-wrap:wrap;justify-content:space-between}
+footer{padding:0 0 calc(var(--s32) + env(safe-area-inset-bottom));color:var(--text-2);border-top:1px solid var(--hairline)}
 footer a{color:var(--text-2)}
+footer a:hover{color:var(--text)}
+.glyphs{height:clamp(120px,14vw,200px);margin-bottom:var(--s64)}
+.glyphs canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.foot-story{display:grid;grid-template-columns:96px 1fr;gap:var(--s48);align-items:start;margin-bottom:var(--s64)}
+.foot-story .seal{width:96px;height:96px}
+.foot-story h2{font:600 48px/1.08 var(--font-display);letter-spacing:-.003em;color:var(--text);margin:0 0 var(--s16)}
+.foot-story p{margin:0;max-width:var(--text-col);font-size:17px}
+.foot-dir{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s32) var(--s24);padding-bottom:var(--s48);border-bottom:1px solid var(--hairline)}
+.foot-dir h3{display:flex;align-items:center;gap:var(--s8);margin:0 0 var(--s8);font:600 12px/1.33 var(--font-text);letter-spacing:.02em;color:var(--text)}
+.foot-dir h3 svg{width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-color-scheme:dark){.foot-dir h3 svg{stroke:#2997ff}}
+.foot-dir ul{list-style:none;margin:0;padding:0}
+.foot-dir a{display:inline-block;padding:var(--s8) 0;font-size:14px;line-height:1.43}
+.foot-legal{padding-top:var(--s24);font-size:12px;line-height:1.33;color:var(--text-3)}
 
 .table{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:var(--text-col);margin:0 auto}
 table{width:100%;min-width:480px;border-collapse:collapse;text-align:left;font-size:15px}
@@ -199,7 +212,10 @@ thead th{font-weight:600}tbody th{font-weight:400;color:var(--text-2)}
   .palette-stage .bg{min-height:200px;object-fit:cover}
   pre{padding:var(--s16);font-size:12px;line-height:1.7;border-radius:14px}
   .faq summary{font-size:17px;min-height:44px}
-  footer .wrap{flex-direction:column}
+  .foot-story{grid-template-columns:1fr;gap:var(--s24)}
+  .foot-story .seal{width:64px;height:64px}
+  .foot-story h2{font-size:32px}
+  .foot-dir{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:360px){
   .stats{grid-template-columns:1fr}
@@ -416,9 +432,50 @@ thead th{font-weight:600}tbody th{font-weight:400;color:var(--text-2)}
 </main>
 
 <footer>
-  <div class="wrap">
+  <div class="glyphs" aria-hidden="true"><canvas></canvas></div>
+  <div class="wrap foot-story">
+    <img class="seal" src="icon.svg" alt="" width="96" height="96" loading="lazy">
+    <div>
+      <h2>Every agent.<br>In plain sight.</h2>
+      <p>A terminal for the way you work now: several agents at once, and one place that tells you which needs you. Native, free and open source, built for the Mac you already have.</p>
+    </div>
+  </div>
+  <nav class="wrap foot-dir" aria-label="Footer">
+    <div>
+      <h3><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="4"/><path d="m9 13 4 3-4 3M16 20h7"/></svg>jmux</h3>
+      <ul>
+        <li><a href="#install">Install</a></li>
+        <li><a href="https://github.com/nulljosh/jmux/tags">What&rsquo;s new</a></li>
+        <li><a href="#faq">Questions</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4a7 7 0 0 0-7 7v5l-3 5h20l-3-5v-5a7 7 0 0 0-7-7z"/><path d="M13 25a3 3 0 0 0 6 0"/></svg>Features</h3>
+      <ul>
+        <li><a href="#attention">Attention rings</a></li>
+        <li><a href="#splits">Splits</a></li>
+        <li><a href="#palette">Command palette</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="12" r="3"/><path d="M9 11v10M23 15c0 5-6 4-12 7"/></svg>Developers</h3>
+      <ul>
+        <li><a href="https://github.com/nulljosh/jmux">Source</a></li>
+        <li><a href="#cli">CLI</a></li>
+        <li><a href="https://github.com/nulljosh/jmux/blob/main/roadmap.md">Roadmap</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8z"/><path d="m12 16 3 3 6-6"/></svg>Project</h3>
+      <ul>
+        <li><a href="https://github.com/nulljosh/jmux/blob/main/LICENSE">MIT licence</a></li>
+        <li><a href="https://github.com/nulljosh/jmux/issues">Report a bug</a></li>
+        <li><a href="https://jaybulb.com">Jaybulb</a></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="wrap foot-legal">
     <span>© 2026 <a href="https://jaybulb.com">Jaybulb</a>. jmux is not affiliated with cmux or Ghostty.</span>
-    <span><a href="https://github.com/nulljosh/jmux">GitHub</a> · <a href="https://github.com/nulljosh/jmux/blob/main/LICENSE">MIT licence</a></span>
   </div>
 </footer>
 
@@ -437,6 +494,104 @@ thead th{font-weight:600}tbody th{font-weight:400;color:var(--text-2)}
     catch { b.textContent = 'Select the text to copy'; }
     setTimeout(() => (b.textContent = 'Copy command'), 1800);
   }));
+})();
+</script>
+<script>
+// Footer strip: the app's glyphs, ordered-dithered into a coarse pixel grid with scanlines and a slow sweep,
+// in the spirit of Joshua Tree's footer. Runs only on screen; still under prefers-reduced-motion.
+(() => {
+  const box = document.querySelector('.glyphs'), canvas = box && box.querySelector('canvas');
+  if (!canvas || !window.Path2D) return;
+  const G = [
+    'M6 8h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM9 13l4 3-4 3M16 20h7',
+    'M16 4a7 7 0 0 0-7 7v5l-3 5h20l-3-5v-5a7 7 0 0 0-7-7zM13 25a3 3 0 0 0 6 0',
+    'M6 6h20v20H6zM16 6v20',
+    'M12 8a3 3 0 1 0-6 0 3 3 0 1 0 6 0M12 24a3 3 0 1 0-6 0 3 3 0 1 0 6 0M26 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0M9 11v10M23 15c0 5-6 4-12 7',
+    'M5 16h4l3-7 5 14 3-7h7',
+    'M22 14a8 8 0 1 0-16 0 8 8 0 1 0 16 0M20 20l7 7',
+    'M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8zM12 16l3 3 6-6'
+  ].map(d => new Path2D(d));
+  const J = [new Path2D('M18 13v9c0 4-3 6-8 5'), new Path2D('M22 6.5a4 4 0 1 0-8 0 4 4 0 1 0 8 0')];
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const CELL = 3;                                   // CSS px per dither cell
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ink = document.createElement('canvas'), ictx = ink.getContext('2d', { willReadFrequently: true });
+  const low = document.createElement('canvas'), lctx = low.getContext('2d');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, mask = null, raf = 0, on = false, t0 = performance.now(), last = 0;
+
+  function hex(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+
+  // Coverage of every glyph at cell resolution: red = plain ink, green = accent (the j mark).
+  function layout() {
+    const r = box.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width / CELL)); H = Math.max(1, Math.round(r.height / CELL));
+    ink.width = low.width = W; ink.height = low.height = H;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    const size = H * 0.62, gap = size * 0.7;
+    let fit = Math.max(3, Math.min(G.length + 1, Math.floor((W + gap) / (size + gap))));
+    if (fit % 2 === 0) fit -= 1;                    // odd, so the j sits dead centre
+    const half = Math.floor((fit - 1) / 2);
+    const row = [];                                 // the j sits in the middle, other glyphs around it
+    for (let i = 0; i < fit; i++) row.push(i === half ? 'j' : G[(i < half ? i : i - 1) % G.length]);
+    const total = fit * size + (fit - 1) * gap, x0 = (W - total) / 2, y0 = (H - size) / 2;
+    ictx.clearRect(0, 0, W, H);
+    row.forEach((g, i) => {
+      ictx.save();
+      ictx.translate(x0 + i * (size + gap), y0); ictx.scale(size / 32, size / 32);
+      ictx.lineCap = ictx.lineJoin = 'round';
+      const paths = g === 'j' ? J : [g], col = g === 'j' ? 'rgb(0,255,0)' : 'rgb(255,0,0)';
+      ictx.strokeStyle = col;
+      ictx.globalAlpha = 0.22; ictx.lineWidth = 7; paths.forEach(p => ictx.stroke(p));   // soft glow
+      ictx.globalAlpha = 1; ictx.lineWidth = g === 'j' ? 3.4 : 2.4; paths.forEach(p => ictx.stroke(p));
+      if (g === 'j') { ictx.fillStyle = col; ictx.fill(J[1]); }
+      ictx.restore();
+    });
+    mask = ictx.getImageData(0, 0, W, H).data;
+  }
+
+  function draw(now) {
+    if (!mask) return;
+    const t = (now - t0) / 1000;
+    const isDark = dark.matches;
+    const inkRGB = hex(isDark ? '#a1a1a6' : '#6e6e73'), acc = hex(isDark ? '#2997ff' : '#0071e3');
+    const img = lctx.createImageData(W, H), d = img.data;
+    const band = still ? -1 : ((t * 0.18) % 1.6 - 0.3) * H;             // the sweep, top to bottom
+    for (let y = 0; y < H; y++) {
+      const scan = y % 2 ? 0.45 : 1;                                     // scanlines: every other row dimmer
+      const sweep = band < 0 ? 0 : Math.exp(-Math.pow((y - band) / (H * 0.1), 2)) * 0.35;
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const a = mask[i + 3] / 255; if (a === 0) continue;
+        const isJ = mask[i + 1] > mask[i];
+        const edge = Math.min(1, x / (W * 0.12), (W - x) / (W * 0.12));   // fade at both ends
+        const v = Math.min(1, a * edge + sweep * a);
+        if (v <= (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16) continue;
+        const c = isJ ? acc : inkRGB;
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255 * scan;
+      }
+    }
+    lctx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(low, 0, 0, canvas.width, canvas.height);
+  }
+
+  function loop(now) {
+    if (!on) { raf = 0; return; }
+    if (now - last > 33) { draw(now); last = now; }                     // ~30 fps is plenty for a sweep
+    raf = requestAnimationFrame(loop);
+  }
+  function start() { if (!raf && !still) raf = requestAnimationFrame(loop); }
+
+  layout(); draw(performance.now());
+  new ResizeObserver(() => { layout(); draw(performance.now()); }).observe(box);
+  dark.addEventListener('change', () => draw(performance.now()));
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) start(); }).observe(box);
+  }
 })();
 </script>
 </body>
