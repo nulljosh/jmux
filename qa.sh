@@ -120,6 +120,19 @@ $CLI key w cmd,shift >/dev/null
 check "back to 2 workspaces" "$($CLI list | wc -l | tr -d ' ')" 2
 $CLI select 2 >/dev/null
 
+# Tabs inside a pane
+$CLI select 1 >/dev/null
+check "⌘T opens a tab" "$($CLI key t cmd >/dev/null; $CLI tabs)" "2	1"
+$CLI tab >/dev/null
+check "a third tab" "$($CLI tabs)" "3	2"
+check "⌃⇥ wraps to the first tab" "$($CLI key '\t' ctrl >/dev/null; $CLI tabs)" "3	0"
+$CLI key w cmd >/dev/null; $CLI key w cmd >/dev/null
+check "closing tabs collapses the stack" "$($CLI tabs)" "0"
+
+# Config reload (Settings writes ~/.config/jmux/config)
+mkdir -p "$DIR/cfg/jmux"; printf 'font-family = Menlo\n' > "$DIR/cfg/jmux/config"
+check "reload reads the jmux config" "$($CLI reload)" "Menlo"
+
 # Screenshots with a neutral prompt
 $CLI list >/dev/null
 for id in $(printf 'panes\n' | nc -U "$JMUX_SOCKET" 2>/dev/null); do clean_prompt "$id"; done

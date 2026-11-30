@@ -28,6 +28,6 @@ Skipped on purpose: SFTP / vaults / cloud sync (Termius), AI autocomplete (Termi
 | Version | What | Status |
 |---|---|---|
 | 2.0.0 | Brand kit + design system (site/brand, tokens.css, BRAND.md); Download for Mac (GitHub release zip) | done |
-| 3.0.0 | Tabs inside a pane; Settings window (⌘,) | todo |
+| 3.0.0 | Tabs inside a pane; Settings window (⌘,) | done |
 | 4.0.0 | Browser pane; port chips open in it | todo |
 | 5.0.0 | Polish pass, DMG, Homebrew cask | todo |

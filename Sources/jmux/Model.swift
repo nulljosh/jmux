@@ -20,9 +20,12 @@ final class Pane: ObservableObject, Identifiable {
 
 /// Split tree node. A leaf holds a pane; a branch lays its children out in a row
 /// (`vertical == false`) or a column (`vertical == true`), sized by `fractions`.
+/// A `tabbed` branch shows one child at a time (tabs inside a pane); its children are always leaves.
 final class Node {
     var pane: Pane?
     var vertical = false
+    var tabbed = false
+    var selected = 0
     var children: [Node] = []
     var fractions: [CGFloat] = []
     weak var parent: Node?
@@ -39,6 +42,13 @@ final class Node {
         children.forEach { $0.parent = self }
     }
 
+    init(tabs: [Node], selected: Int) {
+        tabbed = true
+        children = tabs
+        self.selected = min(max(selected, 0), tabs.count - 1)
+        tabs.forEach { $0.parent = self }
+    }
+
     var panes: [Pane] { pane.map { [$0] } ?? children.flatMap { $0.panes } }
 
     func leaf(for p: Pane) -> Node? {
@@ -47,25 +57,56 @@ final class Node {
         return nil
     }
 
-    /// Put `new` next to `target`, halving target's space.
+    /// The tab stack a pane sits in, if any.
+    func stack(for p: Pane) -> Node? {
+        guard let l = leaf(for: p), let parent = l.parent, parent.tabbed else { return nil }
+        return parent
+    }
+
+    /// Move this node's content into a fresh node (used when wrapping it in a split or stack).
+    private func detachedCopy() -> Node {
+        let n = Node(pane: pane ?? Pane(cwd: "/"))
+        n.pane = pane; n.vertical = vertical; n.tabbed = tabbed; n.selected = selected
+        n.children = children; n.fractions = fractions
+        n.children.forEach { $0.parent = n }
+        return n
+    }
+
+    /// Put `new` next to `target`, halving its space. A tab splits as its whole stack.
     func split(_ target: Pane, with new: Pane, vertical: Bool) {
-        guard let leaf = leaf(for: target) else { return }
+        guard var unit = leaf(for: target) else { return }
+        if let s = unit.parent, s.tabbed { unit = s }
         let newLeaf = Node(pane: new)
-        if let parent = leaf.parent, parent.vertical == vertical,
-           let i = parent.children.firstIndex(where: { $0 === leaf }) {
+        if let parent = unit.parent, !parent.tabbed, parent.vertical == vertical,
+           let i = parent.children.firstIndex(where: { $0 === unit }) {
             let half = parent.fractions[i] / 2
             parent.fractions[i] = half
             parent.children.insert(newLeaf, at: i + 1)
             parent.fractions.insert(half, at: i + 1)
             newLeaf.parent = parent
         } else {
+            let old = unit.detachedCopy()
+            unit.pane = nil; unit.tabbed = false; unit.selected = 0
+            unit.vertical = vertical
+            unit.children = [old, newLeaf]
+            unit.fractions = [0.5, 0.5]
+            old.parent = unit; newLeaf.parent = unit
+        }
+    }
+
+    /// Open `new` as a tab next to `target`.
+    func addTab(_ target: Pane, with new: Pane) {
+        guard let leaf = leaf(for: target) else { return }
+        let newLeaf = Node(pane: new)
+        if let s = leaf.parent, s.tabbed, let i = s.children.firstIndex(where: { $0 === leaf }) {
+            s.children.insert(newLeaf, at: i + 1)
+            newLeaf.parent = s
+            s.selected = i + 1
+        } else {
             let old = Node(pane: target)
-            leaf.pane = nil
-            leaf.vertical = vertical
-            leaf.children = [old, newLeaf]
-            leaf.fractions = [0.5, 0.5]
-            old.parent = leaf
-            newLeaf.parent = leaf
+            leaf.pane = nil; leaf.tabbed = true; leaf.fractions = []
+            leaf.children = [old, newLeaf]; leaf.selected = 1
+            old.parent = leaf; newLeaf.parent = leaf
         }
     }
 
@@ -73,13 +114,19 @@ final class Node {
     func remove(_ p: Pane) -> Bool {
         guard let leaf = leaf(for: p) else { return true }
         guard let parent = leaf.parent, let i = parent.children.firstIndex(where: { $0 === leaf }) else { return false }
-        let f = parent.fractions.remove(at: i)
         parent.children.remove(at: i)
-        parent.fractions[i > 0 ? i - 1 : 0] += f
+        if parent.tabbed {
+            if parent.selected >= i { parent.selected = max(0, parent.selected - 1) }
+        } else {
+            let f = parent.fractions.remove(at: i)
+            parent.fractions[i > 0 ? i - 1 : 0] += f
+        }
         if parent.children.count == 1 {
             let only = parent.children[0]
             parent.pane = only.pane
             parent.vertical = only.vertical
+            parent.tabbed = only.tabbed
+            parent.selected = only.selected
             parent.children = only.children
             parent.fractions = only.fractions
             parent.children.forEach { $0.parent = parent }
@@ -91,6 +138,7 @@ final class Node {
 
     func dict() -> [String: Any] {
         if let p = pane { return ["cwd": p.cwd] }
+        if tabbed { return ["tabs": children.map { $0.dict() }, "selected": selected] }
         return ["vertical": vertical, "fractions": fractions.map(Double.init), "children": children.map { $0.dict() }]
     }
 
@@ -98,6 +146,12 @@ final class Node {
         if let cwd = d["cwd"] as? String {
             let ok = FileManager.default.fileExists(atPath: cwd)
             return Node(pane: Pane(cwd: ok ? cwd : Home.path))
+        }
+        if let tabs = d["tabs"] as? [[String: Any]] {
+            let kids = tabs.compactMap(Node.from).filter { $0.pane != nil }
+            if kids.isEmpty { return nil }
+            if kids.count == 1 { return kids[0] }
+            return Node(tabs: kids, selected: d["selected"] as? Int ?? 0)
         }
         let kids = (d["children"] as? [[String: Any]] ?? []).compactMap(Node.from)
         if kids.isEmpty { return nil }

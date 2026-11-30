@@ -330,4 +330,5 @@ private struct ReorderDrop: DropDelegate {
 extension Notification.Name {
     static let renameWorkspace = Notification.Name("jmux.rename")
     static let showNotes = Notification.Name("jmux.notes")
+    static let tabsChanged = Notification.Name("jmux.tabs")
 }

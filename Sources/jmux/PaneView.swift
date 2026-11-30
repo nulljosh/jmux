@@ -132,7 +132,7 @@ final class PaneView: NSView {
         return dirs.map { "\($0)/\(cmd)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    func setRing(unread: Bool, focused: Bool, multi: Bool) {
+    func setRing(unread: Bool, focused: Bool, multi: Bool, dim dimmed: Bool? = nil) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if unread {
             ring.borderWidth = 2
@@ -140,7 +140,7 @@ final class PaneView: NSView {
         } else {
             ring.borderWidth = 0
         }
-        dim.isHidden = !(multi && !focused)
+        dim.isHidden = !((dimmed ?? multi) && !focused)
         CATransaction.commit()
         // Split panes get a header naming what runs in each; a lone pane doesn't need one.
         header.isHidden = !multi
@@ -233,6 +233,19 @@ enum Theme {
     static var palette: [UInt32] = [0x1d2026, 0xe5636b, 0x7ec699, 0xe6c07b, 0x61a6f2, 0xc386e8, 0x56c1cf, 0xc8ccd4,
                                     0x5c6370, 0xff7a82, 0x98dbb0, 0xf2d394, 0x82bcff, 0xd6a4f5, 0x7dd8e3, 0xffffff]
     static var fontFamily: String?
+
+    /// Back to jmux's own look before re-reading config.
+    static func reset() {
+        background = NSColor(srgbRed: 0.075, green: 0.082, blue: 0.098, alpha: 1)
+        foreground = NSColor(srgbRed: 0.86, green: 0.88, blue: 0.91, alpha: 1)
+        cursor = .controlAccentColor
+        selection = NSColor(srgbRed: 0.25, green: 0.42, blue: 0.75, alpha: 0.55)
+        palette = [0x1d2026, 0xe5636b, 0x7ec699, 0xe6c07b, 0x61a6f2, 0xc386e8, 0x56c1cf, 0xc8ccd4,
+                   0x5c6370, 0xff7a82, 0x98dbb0, 0xf2d394, 0x82bcff, 0xd6a4f5, 0x7dd8e3, 0xffffff]
+        fontFamily = nil
+        command = nil
+        configSources = []
+    }
     static var sidebar: NSColor { background.blended(withFraction: 0.045, of: .white) ?? background }
     static let accent = NSColor.controlAccentColor
     static var configSources: [String] = []
@@ -316,6 +329,7 @@ enum Theme {
             case "selection-background": if let c = color(v) { selection = c.withAlphaComponent(0.6) }
             case "font-family": if !v.isEmpty { fontFamily = v }
             case "command": command = v.isEmpty ? nil : v
+            case "notify-after": if let n = Int(v), n > 0 { AppState.longRun = n }
             case "font-size":
                 if let s = Double(v), UserDefaults.standard.double(forKey: "fontSize") == 0 { fontSize = CGFloat(s) }
             case "palette":

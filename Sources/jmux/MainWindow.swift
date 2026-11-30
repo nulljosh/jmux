@@ -89,6 +89,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             p.view.translatesAutoresizingMaskIntoConstraints = true
             return p.view
         }
+        if n.tabbed {
+            let t = TabStackView(node: n, state: state)
+            t.frame = content.bounds
+            return t
+        }
         let s = PaneSplitView(node: n)
         s.frame = content.bounds
         for k in n.children {
@@ -163,4 +168,138 @@ final class FocusWindow: NSWindow {
         if ok, let t = r as? TermView { t.onFocus?() }
         return ok
     }
+}
+
+
+/// Tabs inside a pane: a slim tab bar over whichever tab is selected.
+final class TabStackView: NSView {
+    let node: Node
+    unowned let state: AppState
+    private let bar = NSStackView()
+
+    init(node: Node, state: AppState) {
+        self.node = node
+        self.state = state
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = Theme.background.cgColor
+        let barBox = NSView()
+        barBox.wantsLayer = true
+        barBox.layer?.backgroundColor = Theme.sidebar.cgColor
+        barBox.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(barBox)
+        bar.orientation = .horizontal
+        bar.spacing = 2
+        bar.edgeInsets = NSEdgeInsets(top: 3, left: 6, bottom: 3, right: 6)
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        barBox.addSubview(bar)
+        buildBar()
+        NotificationCenter.default.addObserver(self, selector: #selector(buildBar), name: .tabsChanged, object: nil)
+
+        let sel = node.children[min(node.selected, node.children.count - 1)]
+        guard let pane = sel.pane else { return }
+        pane.view.removeFromSuperview()
+        pane.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(pane.view)
+        NSLayoutConstraint.activate([
+            barBox.leadingAnchor.constraint(equalTo: leadingAnchor), barBox.trailingAnchor.constraint(equalTo: trailingAnchor),
+            barBox.topAnchor.constraint(equalTo: topAnchor), barBox.heightAnchor.constraint(equalToConstant: 30),
+            bar.leadingAnchor.constraint(equalTo: barBox.leadingAnchor), bar.trailingAnchor.constraint(equalTo: barBox.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: barBox.topAnchor), bar.bottomAnchor.constraint(equalTo: barBox.bottomAnchor),
+            pane.view.leadingAnchor.constraint(equalTo: leadingAnchor), pane.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            pane.view.topAnchor.constraint(equalTo: barBox.bottomAnchor), pane.view.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Tab labels follow titles, folders and unread state, so the bar redraws when any of them change.
+    @objc func buildBar() {
+        bar.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (i, child) in node.children.enumerated() {
+            guard let p = child.pane else { continue }
+            bar.addArrangedSubview(TabButton(pane: p, selected: i == node.selected,
+                                             onSelect: { [weak self] in self?.select(i) },
+                                             onClose: { [weak state] in state?.closePane(p) }))
+        }
+        let plus = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: "New Tab")!
+                                .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))!,
+                            target: self, action: #selector(newTab))
+        plus.isBordered = false
+        plus.contentTintColor = .tertiaryLabelColor
+        plus.toolTip = "New Tab (⌘T)"
+        bar.addArrangedSubview(plus)
+        let spacer = NSView(); spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        bar.addArrangedSubview(spacer)
+    }
+
+    deinit { NotificationCenter.default.removeObserver(self) }
+
+    private func select(_ i: Int) { state.selectTab(node, i) }
+    @objc private func newTab() { state.newTab(after: node.children[node.selected].pane) }
+}
+
+/// One tab: title, unread dot, close on hover.
+final class TabButton: NSView {
+    private let onSelect: () -> Void
+    private let close: NSButton
+    private var tracking: NSTrackingArea?
+
+    init(pane: Pane, selected: Bool, onSelect: @escaping () -> Void, onClose: @escaping () -> Void) {
+        self.onSelect = onSelect
+        close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Tab")!
+                            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))!, target: nil, action: nil)
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.backgroundColor = selected ? NSColor(white: 1, alpha: 0.10).cgColor : NSColor.clear.cgColor
+        let t = pane.title.trimmingCharacters(in: .whitespaces)
+        let name = t.isEmpty ? (pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent) : t
+        let label = NSTextField(labelWithString: name)
+        label.font = .systemFont(ofSize: 11, weight: selected ? .semibold : .regular)
+        label.textColor = selected ? .labelColor : .secondaryLabelColor
+        label.lineBreakMode = .byTruncatingTail
+        let dot = NSView()
+        dot.wantsLayer = true
+        dot.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+        dot.layer?.cornerRadius = 3
+        dot.isHidden = !pane.unread
+        dot.widthAnchor.constraint(equalToConstant: 6).isActive = true
+        dot.heightAnchor.constraint(equalToConstant: 6).isActive = true
+        close.isBordered = false
+        close.contentTintColor = .tertiaryLabelColor
+        close.toolTip = "Close Tab (⌘W)"
+        close.isHidden = !selected
+        close.target = CloseTarget.shared
+        close.action = #selector(CloseTarget.fire(_:))
+        CloseTarget.shared.actions[ObjectIdentifier(close)] = onClose
+        let row = NSStackView(views: [dot, label, close])
+        row.spacing = 6
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 6)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            widthAnchor.constraint(lessThanOrEqualToConstant: 200),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: 72),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func mouseDown(with event: NSEvent) { onSelect() }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        tracking = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp], owner: self)
+        addTrackingArea(tracking!)
+    }
+    override func mouseEntered(with event: NSEvent) { close.isHidden = false }
+    override func mouseExited(with event: NSEvent) { if layer?.backgroundColor == NSColor.clear.cgColor { close.isHidden = true } }
+}
+
+/// NSButton targets are weak; this keeps the close closures alive per button.
+final class CloseTarget: NSObject {
+    static let shared = CloseTarget()
+    var actions: [ObjectIdentifier: () -> Void] = [:]
+    @objc func fire(_ sender: NSButton) { actions[ObjectIdentifier(sender)]?() }
 }

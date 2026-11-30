@@ -12,7 +12,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     static let qa = ProcessInfo.processInfo.environment["JMUX_QA"] != nil
     /// Seconds a command must run before its completion rings the pane.
-    static let longRun = Int(ProcessInfo.processInfo.environment["JMUX_LONG_RUN"] ?? "") ?? 15
+    static var longRun = Int(ProcessInfo.processInfo.environment["JMUX_LONG_RUN"] ?? "") ?? 15
 
     static func duration(_ s: Int) -> String {
         s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m \(s % 60)s" : "\(s / 3600)h \(s % 3600 / 60)m"
@@ -110,6 +110,65 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         objectWillChange.send()
     }
 
+    // MARK: config
+
+    /// Re-read Ghostty + jmux config and re-theme every open pane (fonts, colours); commands apply to new panes.
+    func reloadConfig() {
+        Theme.reset()
+        Theme.loadConfig()
+        for ws in workspaces {
+            for p in ws.panes {
+                Theme.apply(to: p.view.term)
+                p.view.layer?.backgroundColor = Theme.background.cgColor
+                p.view.term.layer?.backgroundColor = Theme.background.cgColor
+            }
+        }
+        onLayoutChange?()
+        objectWillChange.send()
+    }
+
+    // MARK: tabs
+
+    func newTab(after p: Pane? = nil) {
+        guard let ws = selected else { return }
+        let target = p ?? ws.focused
+        let n = Pane(cwd: target.cwd)
+        n.workspace = ws
+        wire(n)
+        ws.zoomed = nil
+        ws.root.addTab(target, with: n)
+        ws.focused = n
+        onLayoutChange?()
+        focus(n)
+        save()
+        objectWillChange.send()
+    }
+
+    func selectTab(_ stack: Node, _ i: Int) {
+        guard stack.children.indices.contains(i), let p = stack.children[i].pane else { return }
+        stack.selected = i
+        p.workspace?.focused = p
+        onLayoutChange?()
+        focus(p)
+        save()
+    }
+
+    /// Next/previous tab in the focused pane's stack.
+    func cycleTab(_ d: Int) {
+        guard let ws = selected, let s = ws.root.stack(for: ws.focused) else { return }
+        selectTab(s, (s.selected + d + s.children.count) % s.children.count)
+    }
+
+    /// Bring a hidden tab forward before focusing or revealing its pane.
+    @discardableResult
+    func ensureVisible(_ p: Pane) -> Bool {
+        guard let ws = p.workspace, let s = ws.root.stack(for: p),
+              let i = s.children.firstIndex(where: { $0.pane === p }), s.selected != i else { return false }
+        s.selected = i
+        if selected === ws { onLayoutChange?() }
+        return true
+    }
+
     func toggleZoom() {
         guard let ws = selected, ws.panes.count > 1 else { return }
         ws.zoomed = ws.zoomed == nil ? ws.focused : nil
@@ -118,6 +177,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     func focus(_ p: Pane) {
+        ensureVisible(p)
         DispatchQueue.main.async { p.view.window?.makeFirstResponder(p.view.term) }
     }
 
@@ -189,8 +249,13 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     func refreshRings(_ ws: Workspace) {
+        defer { NotificationCenter.default.post(name: .tabsChanged, object: nil) }
         let multi = ws.panes.count > 1 && ws.zoomed == nil
-        ws.panes.forEach { $0.view.setRing(unread: $0.unread, focused: $0 === ws.focused, multi: multi) }
+        ws.panes.forEach { p in
+            // Tabs get a tab bar instead of a pane header.
+            let header = multi && ws.root.stack(for: p) == nil
+            p.view.setRing(unread: p.unread, focused: p === ws.focused, multi: header, dim: multi)
+        }
     }
 
     private var gitJobs: [ObjectIdentifier: DispatchWorkItem] = [:]
@@ -349,6 +414,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         guard let ws = p.workspace else { return }
         if ws.zoomed != nil && ws.zoomed !== p { ws.zoomed = nil }
         ws.focused = p
+        ensureVisible(p)
         select(ws)
     }
 
@@ -400,6 +466,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         }
         p.title = title
         if let ws = p.workspace { refreshRings(ws) }
+        NotificationCenter.default.post(name: .tabsChanged, object: nil)
         objectWillChange.send()
     }
 

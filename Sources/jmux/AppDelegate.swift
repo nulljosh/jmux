@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var window: MainWindowController!
     var server: SocketServer!
     let palette = PaletteController()
+    lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig() }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -111,6 +112,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             return "ok"
         case "zoom": state.toggleZoom(); return "ok"
+        case "reload": state.reloadConfig(); return Theme.fontFamily ?? "default"
+        case "tab": state.newTab(); return state.selected?.focused.id.uuidString ?? "ok"
+        case "tabs": // QA: tab count and selected index of the focused pane's stack
+            guard let ws = state.selected, let st = ws.root.stack(for: ws.focused) else { return "0" }
+            return "\(st.children.count)\t\(st.selected)"
         case "screen": // QA: visible text of the focused pane
             guard let t = state.selected?.focused.view.term.getTerminal() else { return "" }
             return (0..<t.rows).compactMap { t.getLine(row: $0)?.translateToString(trimRight: true) }.filter { !$0.isEmpty }.joined(separator: "\n")
@@ -129,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "key": // QA: a menu shortcut, e.g. key d cmd,shift
             var c = arg(1) ?? ""
             if c == "\\r" { c = "\r" }
+            if c == "\\t" { c = "\t" }
             var m: NSEvent.ModifierFlags = []
             for part in (arg(2) ?? "cmd").split(separator: ",") {
                 switch part { case "cmd": m.insert(.command); case "shift": m.insert(.shift); case "opt": m.insert(.option); case "ctrl": m.insert(.control); default: break }
@@ -161,12 +168,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func toggleSidebar(_ s: Any?) { window.toggleSidebar() }
     @objc func rename(_ s: Any?) { NotificationCenter.default.post(name: .renameWorkspace, object: nil) }
     @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
+    @objc func newTabAction(_ s: Any?) { state.newTab() }
+    @objc func showSettings(_ s: Any?) { settings.showWindow(nil); settings.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+    @objc func nextTab(_ s: Any?) { state.cycleTab(1) }
+    @objc func prevTab(_ s: Any?) { state.cycleTab(-1) }
     @objc func togglePalette(_ s: Any?) { palette.isOpen ? palette.close() : palette.open(items: paletteItems()) }
 
     /// Everything the palette can do: actions first, then every workspace to jump to.
     func paletteItems() -> [PaletteItem] {
         var items: [PaletteItem] = [
             PaletteItem(title: "New Workspace", symbol: "plus", shortcut: "⌘N") { [weak self] in self?.state.newWorkspace() },
+            PaletteItem(title: "New Tab", symbol: "plus.rectangle.on.rectangle", shortcut: "⌘T") { [weak self] in self?.state.newTab() },
             PaletteItem(title: "Split Right", symbol: "square.split.2x1", shortcut: "⌘D") { [weak self] in self?.state.split(vertical: false) },
             PaletteItem(title: "Split Down", symbol: "square.split.1x2", shortcut: "⇧⌘D") { [weak self] in self?.state.split(vertical: true) },
             PaletteItem(title: "Zoom Pane", symbol: "arrow.up.left.and.arrow.down.right", shortcut: "⇧⌘↩") { [weak self] in self?.state.toggleZoom() },
@@ -174,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             PaletteItem(title: "Show Notifications", symbol: "bell", shortcut: "⇧⌘I") { [weak self] in self?.showNotes(nil) },
             PaletteItem(title: "Mark All Read", symbol: "checkmark.circle", shortcut: "⇧⌘K") { [weak self] in self?.state.clearNotes() },
             PaletteItem(title: "Rename Workspace…", symbol: "pencil", shortcut: "⇧⌘R") { [weak self] in self?.rename(nil) },
+            PaletteItem(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") { [weak self] in self?.showSettings(nil) },
             PaletteItem(title: "Toggle Sidebar", symbol: "sidebar.left", shortcut: "⌘B") { [weak self] in self?.window.toggleSidebar() },
             PaletteItem(title: "Find…", symbol: "magnifyingglass", shortcut: "⌘F") { [weak self] in
                 let i = NSMenuItem(); i.tag = 1
@@ -218,6 +231,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sub("jmux", [
             item("About jmux", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            item("Settings…", #selector(showSettings(_:)), ","),
+            .separator(),
             item("Hide jmux", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
@@ -225,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         ])
         sub("File", [
             item("New Workspace", #selector(newWorkspace(_:)), "n"),
-            item("New Workspace", #selector(newWorkspace(_:)), "t"),
+            item("New Tab", #selector(newTabAction(_:)), "t"),
             item("Split Right", #selector(splitRight(_:)), "d"),
             item("Split Down", #selector(splitDown(_:)), "d", [.command, .shift]),
             .separator(),
@@ -257,6 +272,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         var nav: [NSMenuItem] = [
             item("Next Workspace", #selector(nextWorkspace(_:)), "}"),
             item("Previous Workspace", #selector(prevWorkspace(_:)), "{"),
+            item("Next Tab", #selector(nextTab(_:)), "\t", .control),
+            item("Previous Tab", #selector(prevTab(_:)), "\t", [.control, .shift]),
             item("Next Pane", #selector(nextPane(_:)), "]"),
             item("Previous Pane", #selector(prevPane(_:)), "["),
             .separator(),
