@@ -170,15 +170,39 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         ws.panes.forEach { $0.view.setRing(unread: $0.unread, focused: $0 === ws.focused, multi: multi) }
     }
 
+    private var gitJobs: [ObjectIdentifier: DispatchWorkItem] = [:]
+
+    /// Branch + dirty flag from one `git status`, debounced per workspace (it runs at every prompt).
     func refreshBranch(_ ws: Workspace) {
+        let key = ObjectIdentifier(ws)
+        gitJobs[key]?.cancel()
         let dir = ws.focused.cwd
-        DispatchQueue.global(qos: .utility).async {
-            let branch = Self.run("/usr/bin/git", ["-C", dir, "symbolic-ref", "--short", "-q", "HEAD"])?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let b = (branch?.isEmpty ?? true) ? nil : branch
-            DispatchQueue.main.async { if ws.branch != b { ws.branch = b; self.objectWillChange.send() } }
+        let job = DispatchWorkItem { [weak self] in
+            let out = Self.run("/usr/bin/git", ["-C", dir, "status", "--porcelain", "-b"]) ?? ""
+            let (branch, dirty) = Self.parseStatus(out)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if ws.branch != branch || ws.dirty != dirty {
+                    ws.branch = branch; ws.dirty = dirty; self.objectWillChange.send()
+                }
+                if let b = branch { self.refreshPR(ws, dir: dir, branch: b) } else { ws.pr = nil }
+            }
         }
+        gitJobs[key] = job
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.25, execute: job)
     }
+
+    static func parseStatus(_ out: String) -> (String?, Bool) {
+        let lines = out.split(separator: "\n", omittingEmptySubsequences: true)
+        guard let head = lines.first, head.hasPrefix("## ") else { return (nil, false) }
+        var b = String(head.dropFirst(3))
+        if b.hasPrefix("No commits yet on ") { b = String(b.dropFirst("No commits yet on ".count)) }
+        if let r = b.range(of: "...") { b = String(b[..<r.lowerBound]) }
+        if let sp = b.firstIndex(of: " ") { b = String(b[..<sp]) }
+        return (b.isEmpty ? nil : b, lines.count > 1)
+    }
+
+    func refreshPR(_ ws: Workspace, dir: String, branch: String) {}
 
     // Avoids the Command Line Tools install prompt when git is only a shim.
     private static let hasGit = FileManager.default.fileExists(atPath: "/Applications/Xcode.app")
@@ -326,9 +350,12 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {
         guard let p = pane(for: source), let d = directory else { return }
         let path = URL(string: d)?.path ?? d
-        guard !path.isEmpty, path != p.cwd else { return }
-        p.cwd = path
+        guard !path.isEmpty else { return }
+        // Every prompt reports its directory, so this doubles as "a command just finished": re-read git.
+        let changed = path != p.cwd
+        if changed { p.cwd = path }
         if let ws = p.workspace, ws.focused === p { refreshBranch(ws) }
+        guard changed else { return }
         objectWillChange.send()
         save()
     }

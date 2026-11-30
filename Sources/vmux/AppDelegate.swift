@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return "ok"
         case "state": // debug: focused pane id, pane count, unread
             guard let ws = state.selected else { return "none" }
-            return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")\t\(ws.ports.map(String.init).joined(separator: ","))\t\(ws.zoomed != nil)\t\(state.notes.count)"
+            return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")\t\(ws.ports.map(String.init).joined(separator: ","))\t\(ws.zoomed != nil)\t\(state.notes.count)\t\(ws.dirty)\t\(ws.pr.map { "#\($0.number) \($0.state)" } ?? "")"
         case "quit": DispatchQueue.main.async { NSApp.terminate(nil) }; return "ok"
         case "jump": state.jumpToLatestUnread(); return "ok"
         case "zoom": state.toggleZoom(); return "ok"

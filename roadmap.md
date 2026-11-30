@@ -9,7 +9,7 @@ Ordered by what you touch every day first, polish before novelty. One row per mi
 |---|-----|-----------|------|---------|--------|
 | 1 | Toolbar in the titlebar: sidebar toggle, notifications bell with badge, new workspace | cmux, Termius | S | 0.3.0 | done |
 | 2 | Strong selected row + a status line per workspace (running command, "Done", latest note, dimmed once read) | cmux | S | 0.4.0 | done |
-| 3 | Dirty-tree marker on the branch (`main*`) | cmux | S | 0.5.0 | todo |
+| 3 | Dirty-tree marker on the branch (`main*`) | cmux | S | 0.5.0 | done |
 | 4 | Pane header: current command / title, split and close buttons, unread dot | cmux, Prompt 3 | M | 0.6.0 | todo |
 | 5 | Command palette (⇧⌘P): fuzzy search over actions and workspaces | cmux, Termius | M | 0.7.0 | todo |
 | 6 | Open a workspace that runs a command (`vmux new --cmd`, `vmux ssh host`) | cmux, Termius, Core Shell | S | 0.8.0 | todo |

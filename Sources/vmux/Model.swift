@@ -124,6 +124,7 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var zoomed: Pane?
     @Published var branch: String?
     @Published var dirty = false
+    @Published var pr: PullRequest?
     @Published var lastNote: Note?
     @Published var unreadCount = 0
     var ports: [Int] = []
@@ -156,4 +157,9 @@ final class Workspace: ObservableObject, Identifiable {
     }
 
     func recount() { unreadCount = panes.filter { $0.unread }.count }
+}
+
+struct PullRequest: Equatable {
+    let number: Int
+    let state: String   // OPEN, MERGED, CLOSED, DRAFT
 }
