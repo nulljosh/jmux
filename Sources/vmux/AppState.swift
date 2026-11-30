@@ -31,7 +31,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     @discardableResult
     func newWorkspace(cwd: String? = nil, name: String? = nil, root: Node? = nil, command: String? = nil, select: Bool = true) -> Workspace {
-        let dir = cwd ?? selected?.focused.cwd ?? NSHomeDirectory()
+        let dir = cwd ?? selected?.focused.cwd ?? Home.path
         let ws = root.map { Workspace(root: $0) } ?? Workspace(cwd: dir)
         ws.customName = name
         let insertAt = selected.flatMap { s in workspaces.firstIndex { $0 === s } }.map { $0 + 1 } ?? workspaces.count
@@ -156,7 +156,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         var env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
         env.removeAll { $0.hasPrefix("ZDOTDIR=") || $0.hasPrefix("PATH=") }
         let base = ProcessInfo.processInfo.environment
-        let userZdot = base["ZDOTDIR"] ?? NSHomeDirectory()
+        let userZdot = base["ZDOTDIR"] ?? Home.path
         let binDir = Bundle.main.resourceURL?.appendingPathComponent("bin").path ?? ""
         env += [
             "TERM_PROGRAM=vmux",
@@ -169,6 +169,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             "PATH=\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
         ]
         for k in ["SSH_AUTH_SOCK", "TMPDIR", "SHELL"] { if let v = base[k] { env.append("\(k)=\(v)") } }
+        if Home.path != NSHomeDirectory() {
+            env.removeAll { $0.hasPrefix("HOME=") }
+            env.append("HOME=\(Home.path)")
+        }
         p.view.start(env: env, cwd: p.cwd)
     }
 
@@ -217,7 +221,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     private var prCache: [String: (Date, PullRequest?)] = [:]
     private static let gh: String? = {
         let env = ProcessInfo.processInfo.environment
-        let candidates = [env["VMUX_GH"], "/opt/homebrew/bin/gh", "/usr/local/bin/gh", NSHomeDirectory() + "/.local/bin/gh"]
+        let candidates = [env["VMUX_GH"], "/opt/homebrew/bin/gh", "/usr/local/bin/gh", Home.path + "/.local/bin/gh"]
         return candidates.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }()
 
@@ -368,7 +372,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     // MARK: LocalProcessTerminalViewDelegate
 
-    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {
+        if ProcessInfo.processInfo.environment["VMUX_DEBUG_SIZES"] != nil { FileHandle.standardError.write("size \(pane(for: source)?.id.uuidString.prefix(4) ?? "?") \(newCols)x\(newRows)\n".data(using: .utf8)!) }
+    }
 
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
         guard let p = pane(for: source) else { return }
@@ -436,13 +442,13 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             }
         } else if !Self.qa, let legacy = UserDefaults.standard.array(forKey: "workspaces") as? [[String: String]] {
             for item in legacy {
-                var cwd = item["cwd"] ?? NSHomeDirectory()
-                if !FileManager.default.fileExists(atPath: cwd) { cwd = NSHomeDirectory() }
+                var cwd = item["cwd"] ?? Home.path
+                if !FileManager.default.fileExists(atPath: cwd) { cwd = Home.path }
                 let n = item["name"] ?? ""
                 newWorkspace(cwd: cwd, name: n.isEmpty ? nil : n, select: false)
             }
         }
-        if workspaces.isEmpty { newWorkspace(cwd: NSHomeDirectory(), select: false) }
+        if workspaces.isEmpty { newWorkspace(cwd: Home.path, select: false) }
         select(workspaces[min(max(sel, 0), workspaces.count - 1)])
     }
 }

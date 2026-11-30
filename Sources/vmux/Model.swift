@@ -97,7 +97,7 @@ final class Node {
     static func from(_ d: [String: Any]) -> Node? {
         if let cwd = d["cwd"] as? String {
             let ok = FileManager.default.fileExists(atPath: cwd)
-            return Node(pane: Pane(cwd: ok ? cwd : NSHomeDirectory()))
+            return Node(pane: Pane(cwd: ok ? cwd : Home.path))
         }
         let kids = (d["children"] as? [[String: Any]] ?? []).compactMap(Node.from)
         if kids.isEmpty { return nil }
@@ -143,12 +143,16 @@ final class Workspace: ObservableObject, Identifiable {
         if let n = customName, !n.isEmpty { return n }
         let t = focused.title.trimmingCharacters(in: .whitespaces)
         if !t.isEmpty { return t }
-        if focused.cwd == NSHomeDirectory() { return "Home" }
+        if focused.cwd == Home.path { return "Home" }
         return (focused.cwd as NSString).lastPathComponent
     }
 
+    var folderName: String {
+        focused.cwd == Home.path ? "~" : (focused.cwd as NSString).lastPathComponent
+    }
+
     var shortCwd: String {
-        let home = NSHomeDirectory()
+        let home = Home.path
         var s = focused.cwd.hasPrefix(home) ? "~" + focused.cwd.dropFirst(home.count) : focused.cwd
         if s.hasPrefix("/private/tmp") || s.hasPrefix("/private/var") { s.removeFirst("/private".count) }
         let parts = s.split(separator: "/", omittingEmptySubsequences: false)
@@ -162,4 +166,13 @@ final class Workspace: ObservableObject, Identifiable {
 struct PullRequest: Equatable {
     let number: Int
     let state: String   // OPEN, MERGED, CLOSED, DRAFT
+}
+
+/// The user's home. QA runs may point it at a throwaway folder (VMUX_HOME) for clean screenshots.
+enum Home {
+    static let path: String = {
+        let env = ProcessInfo.processInfo.environment
+        if env["VMUX_QA"] != nil, let h = env["VMUX_HOME"], !h.isEmpty { return h }
+        return NSHomeDirectory()
+    }()
 }

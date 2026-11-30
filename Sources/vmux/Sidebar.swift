@@ -108,7 +108,8 @@ private struct Row: View {
                         }
                         Text("·")
                     }
-                    Text(ws.shortCwd).lineLimit(1).truncationMode(.middle)
+                    // With a branch, the folder name is enough; without one, show where you are.
+                    Text(ws.branch == nil ? ws.shortCwd : ws.folderName).lineLimit(1).truncationMode(.middle)
                 }
                 .font(.system(size: 11))
                 .foregroundStyle(secondary)

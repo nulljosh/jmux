@@ -48,12 +48,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         split.addSplitViewItem(sidebarItem)
         split.addSplitViewItem(contentItem)
         split.splitView.dividerStyle = .thin
-        split.splitView.autosaveName = "vmux.split"
+        if !AppState.qa { split.splitView.autosaveName = "vmux.split" }
         w.contentViewController = split
-        if !w.setFrameUsingName("vmux.main") {
+        if AppState.qa || !w.setFrameUsingName("vmux.main") {
             w.setContentSize(NSSize(width: 1200, height: 760)); w.center()
         }
-        w.setFrameAutosaveName("vmux.main")
+        if !AppState.qa { w.setFrameAutosaveName("vmux.main") }
         if UserDefaults.standard.object(forKey: "NSSplitView Subview Frames vmux.split") == nil || AppState.qa {
             split.splitView.setPosition(252, ofDividerAt: 0)
         }
@@ -90,6 +90,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             return p.view
         }
         let s = PaneSplitView(node: n)
+        s.frame = content.bounds
         for k in n.children {
             let v = build(k)
             v.translatesAutoresizingMaskIntoConstraints = true
@@ -127,6 +128,8 @@ final class PaneSplitView: NSSplitView, NSSplitViewDelegate {
 
     private func applyFractions() {
         let subs = subviews
+        // Never squeeze running terminals to nothing while a new split is being built: that clips their lines.
+        guard length > 40 else { return }
         guard !subs.isEmpty, node.fractions.count == subs.count else { return }
         applying = true
         let d = dividerThickness

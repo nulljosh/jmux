@@ -86,6 +86,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "clear": state.clearNotes(); return "ok"
         case "snapshot": // snapshot <png path>  (headless QA)
             guard let path = arg(1), let w = window.window else { return "error" }
+            w.contentView?.subviews.forEach { $0.needsDisplay = true }
+            func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
+            if let v = w.contentView { dirty(v) }
+            w.display()   // off-screen windows are occluded and skip redraws; capture a fresh frame
             guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber), [.boundsIgnoreFraming, .bestResolution]) else { return "error" }
             let rep = NSBitmapImageRep(cgImage: cg)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
@@ -251,8 +255,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         var nav: [NSMenuItem] = [
-            item("Next Workspace", #selector(nextWorkspace(_:)), "]", [.command, .shift]),
-            item("Previous Workspace", #selector(prevWorkspace(_:)), "[", [.command, .shift]),
+            item("Next Workspace", #selector(nextWorkspace(_:)), "}"),
+            item("Previous Workspace", #selector(prevWorkspace(_:)), "{"),
             item("Next Pane", #selector(nextPane(_:)), "]"),
             item("Previous Pane", #selector(prevPane(_:)), "["),
             .separator(),

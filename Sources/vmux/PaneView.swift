@@ -14,6 +14,13 @@ final class TermView: LocalProcessTerminalView {
 
     override func bell(source: Terminal) { onBell?() }
 
+    // Layout passes during a split can briefly propose a sliver (14×0). Resizing the pty to that makes
+    // shells redraw their prompt for a one-column screen and wipe the lines above, so skip those sizes.
+    override func setFrameSize(_ newSize: NSSize) {
+        if window != nil, newSize.width < 80 || newSize.height < 40, frame.width >= 80 { return }
+        super.setFrameSize(newSize)
+    }
+
     func installOscHandlers() {
         let t = getTerminal()
         // OSC 9 ; body   (iTerm2 / Ghostty style). OSC 9;4 is progress: ignore.
@@ -120,7 +127,7 @@ final class PaneView: NSView {
         header.isHidden = !multi
         termTop.constant = multi ? PaneHeader.height + 4 : 6
         let t = pane.title.trimmingCharacters(in: .whitespaces)
-        let dir = pane.cwd == NSHomeDirectory() ? "~" : (pane.cwd as NSString).lastPathComponent
+        let dir = pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent
         header.update(title: t.isEmpty ? dir : t, detail: t.isEmpty ? nil : dir, focused: focused, unread: unread)
     }
 }

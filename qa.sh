@@ -26,6 +26,10 @@ $CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5
 check "OSC 7 cwd tracking" "$(field 4)" /tmp
 check "cwd label follows cd" "$($CLI list | head -1)" tmp
 git init -q -b main "$DIR/repo" && git -C "$DIR/repo" -c user.name=qa -c user.email=qa@example.invalid commit -q --allow-empty -m init
+$CLI send "printf 'y%.0s' \$(seq 45); echo\\n" >/dev/null; sleep 0.8
+$CLI split right >/dev/null; sleep 0.5; $CLI key '[' cmd >/dev/null
+check "splitting keeps the old pane's text" "$($CLI screen)" "^yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy$"
+$CLI key w cmd >/dev/null
 $CLI new "$DIR/repo" agents >/dev/null
 check "new workspace" "$($CLI list | wc -l | tr -d ' ')" 2
 sleep 1.5
@@ -98,7 +102,10 @@ check "⌘D splits" "$($CLI key d cmd >/dev/null; field 2)" "4"
 check "⇧⌘↩ zooms" "$($CLI key '\r' cmd,shift >/dev/null; field 7)" "true"
 $CLI key '\r' cmd,shift >/dev/null
 check "⌘1 selects first" "$($CLI key 1 cmd >/dev/null; $CLI list | head -1 | cut -c3)" "*"
-check "⇧⌘] next workspace" "$($CLI key ']' cmd,shift >/dev/null; $CLI list | sed -n 2p | cut -c3)" "*"
+check "⇧⌘] next workspace" "$($CLI key '}' cmd >/dev/null; $CLI list | sed -n 2p | cut -c3)" "*"
+$CLI select 2 >/dev/null
+F0=$(field 1); $CLI key '[' cmd >/dev/null
+check "⌘[ moves to the previous pane, not workspace" "$($CLI list | sed -n 2p | cut -c3)|$([ "$(field 1)" != "$F0" ] && echo moved)" "*|moved"
 $CLI select 2 >/dev/null; $CLI key w cmd >/dev/null
 check "⌘W closes one pane" "$(field 2)" 3
 
