@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>jmux brand and design system</title>
+<meta name="description" content="The jmux mark, colours, type, spacing, components and voice, with downloads.">
+<link rel="canonical" href="https://jmux.jaybulb.com/brand/">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../tokens.css?v=2">
+<link rel="stylesheet" href="../site.css?v=2">
+<style>
+.bk-hero{padding:var(--s96) 0 var(--s48)}
+.bk-hero h1{font:600 64px/1.0625 var(--font-display);letter-spacing:-.009em;margin:0 0 var(--s16)}
+.bk-sec{padding:var(--s64) 0;border-top:1px solid var(--hairline)}
+.bk-sec h2{font:600 40px/1.1 var(--font-display);margin:0 0 var(--s12)}
+.bk-sec>.wrap>p{color:var(--text-2);max-width:var(--text-col);margin:0 0 var(--s32)}
+.logo-row{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s24)}
+.logo-tile{border-radius:var(--radius-card);padding:var(--s48);display:grid;place-items:center;min-height:240px}
+.logo-tile img{width:128px;height:128px}
+.logo-tile.light{background:#f5f5f7}.logo-tile.dark{background:#000}.logo-tile.brandbg{background:#131519}
+.dl{display:flex;gap:var(--s12);flex-wrap:wrap;margin-top:var(--s24)}
+.dl .btn{font-size:14px;min-height:36px;padding:var(--s8) var(--s16)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s16)}
+.sw{border-radius:20px;overflow:hidden;background:var(--card)}
+.sw i{display:block;height:88px}
+.sw b{display:block;font:600 14px/1.29 var(--font-text);padding:var(--s12) var(--s16) 0}
+.sw code{display:block;font:400 12px/1.5 var(--font-mono);color:var(--text-2);padding:var(--s4) var(--s16) var(--s12)}
+.type-row{display:flex;align-items:baseline;gap:var(--s24);padding:var(--s16) 0;border-bottom:1px solid var(--hairline)}
+.type-row span{flex:0 0 140px;font:400 12px/1.33 var(--font-mono);color:var(--text-3)}
+.space-row{display:flex;align-items:center;gap:var(--s16);padding:var(--s8) 0}
+.space-row i{display:block;height:16px;background:var(--accent);border-radius:4px}
+.space-row span{font:400 12px var(--font-mono);color:var(--text-2);width:60px}
+.radii{display:flex;gap:var(--s24);flex-wrap:wrap}
+.radii div{width:120px;height:80px;background:var(--card);border:2px solid var(--accent);display:grid;place-items:center;font:400 12px var(--font-mono);color:var(--text-2)}
+.comp{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--s24)}
+.comp .tile .crop{height:260px}
+.crop.row{background-position:left -10px top -48px}
+.crop.header{background-position:right 0 top -22px;background-size:1000px auto}
+.crop.palette{background:#141619 url(../img/palette.png) no-repeat center/90% auto}
+.crop.notes{background:#141619 url(../img/hero.png) no-repeat;background-size:1200px auto;background-position:left 0 top 0}
+.voice{display:grid;grid-template-columns:1fr 1fr;gap:var(--s24)}
+.voice ul{margin:0;padding-left:1.2em;color:var(--text-2)}
+.voice li{margin:var(--s8) 0}
+@media (max-width:734px){.logo-row,.comp,.voice{grid-template-columns:1fr}.bk-hero h1{font-size:44px}.type-row{flex-direction:column;gap:var(--s4)}.type-row span{flex:none}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../icon.png" alt="" width="24" height="24">jmux</a>
+    <nav aria-label="Sections">
+      <a href="#logo">Logo</a>
+      <a href="#colour">Colour</a>
+      <a href="#type">Type</a>
+      <a href="#components">Components</a>
+      <a class="pill-sm" href="../#install">Get jmux</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="bk-hero">
+    <div class="wrap">
+      <p class="label">Brand and design system</p>
+      <h1>One system, app and web.</h1>
+      <p class="lede" style="margin:0;text-align:left">The mark, colours, type, spacing and components jmux is built from. The web tokens live in <a href="../tokens.css">tokens.css</a>; the app mirrors them in its Swift theme.</p>
+    </div>
+  </section>
+
+  <section class="bk-sec" id="logo">
+    <div class="wrap">
+      <h2>Logo.</h2>
+      <p>A graphite tile with the sidebar rail on the left and a white j. The j's dot is the blue attention ring, the one thing jmux exists to show you. Keep clear space of a quarter of the tile on every side. Don't recolour it, outline it or put the j on its own.</p>
+      <div class="logo-row">
+        <div class="logo-tile light"><img src="icon.svg" alt="jmux icon on light"></div>
+        <div class="logo-tile dark"><img src="icon.svg" alt="jmux icon on black"></div>
+        <div class="logo-tile brandbg"><img src="icon.svg" alt="jmux icon on the app background"></div>
+      </div>
+      <div class="dl">
+        <a class="btn" href="icon.svg" download>Icon SVG</a>
+        <a class="btn secondary" href="icon-1024.png" download>Icon PNG, 1024</a>
+        <a class="btn secondary" href="../tokens.css" download>tokens.css</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="bk-sec" id="colour">
+    <div class="wrap">
+      <h2>Colour.</h2>
+      <p>Black, white, cool greys and one blue. Blue means "this needs you": the ring, unread badges, the selected workspace. Green is only for things that are live: listening ports and open pull requests. No beige, no purple outside merged pull requests.</p>
+      <div class="swatches">
+        <div class="sw"><i style="background:var(--accent)"></i><b>Accent</b><code>#0071e3 / #2997ff</code></div>
+        <div class="sw"><i style="background:var(--text)"></i><b>Text</b><code>#1d1d1f / #f5f5f7</code></div>
+        <div class="sw"><i style="background:var(--text-2)"></i><b>Secondary</b><code>#6e6e73 / #a1a1a6</code></div>
+        <div class="sw"><i style="background:var(--bg-alt)"></i><b>Surface</b><code>#f5f5f7 / #0b0b0c</code></div>
+        <div class="sw"><i style="background:var(--app-bg)"></i><b>App background</b><code>#131519</code></div>
+        <div class="sw"><i style="background:var(--app-sidebar)"></i><b>App sidebar</b><code>#1d1f24</code></div>
+        <div class="sw"><i style="background:var(--app-ring)"></i><b>Attention ring</b><code>system accent</code></div>
+        <div class="sw"><i style="background:var(--app-port)"></i><b>Port, PR open</b><code>#30d158</code></div>
+        <div class="sw"><i style="background:var(--app-pr-merged)"></i><b>PR merged</b><code>#bf5af2</code></div>
+        <div class="sw"><i style="background:var(--app-pr-closed)"></i><b>PR closed</b><code>#ff453a</code></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bk-sec" id="type">
+    <div class="wrap">
+      <h2>Type.</h2>
+      <p>The system font everywhere, no web fonts. Display sizes are semibold and tight; body is regular. The terminal uses SF Mono 13 unless your Ghostty config says otherwise.</p>
+      <div class="type-row"><span>Display 64 / 600</span><b style="font:600 64px/1.06 var(--font-display);letter-spacing:-.009em">Every agent.</b></div>
+      <div class="type-row"><span>Headline 40 / 600</span><b style="font:600 40px/1.1 var(--font-display)">Splits that remember.</b></div>
+      <div class="type-row"><span>Intro 21 / 400</span><span style="flex:1;font:400 21px/1.38 var(--font-text);color:var(--text-2)">A terminal that tells you which agent needs you.</span></div>
+      <div class="type-row"><span>Body 17 / 400</span><span style="flex:1;font:400 17px/1.47 var(--font-text);color:var(--text)">Branch, folder, ports and the last thing each agent said.</span></div>
+      <div class="type-row"><span>App sidebar 13 / 600</span><span style="flex:1;font:600 13px/1.3 var(--font-text);color:var(--text)">auth refactor</span></div>
+      <div class="type-row"><span>Terminal 13 mono</span><code style="flex:1;font:400 13px/1.5 var(--font-mono)">acme-api ❯ npm test</code></div>
+    </div>
+  </section>
+
+  <section class="bk-sec" id="spacing">
+    <div class="wrap">
+      <h2>Spacing and radii.</h2>
+      <p>Every gap is on a 4 point grid. The app uses three radii; the web adds a card radius and pills.</p>
+      <div class="space-row"><span>4</span><i style="width:4px"></i></div>
+      <div class="space-row"><span>8</span><i style="width:8px"></i></div>
+      <div class="space-row"><span>12</span><i style="width:12px"></i></div>
+      <div class="space-row"><span>16</span><i style="width:16px"></i></div>
+      <div class="space-row"><span>24</span><i style="width:24px"></i></div>
+      <div class="space-row"><span>32</span><i style="width:32px"></i></div>
+      <div class="space-row"><span>48</span><i style="width:48px"></i></div>
+      <div class="space-row"><span>64</span><i style="width:64px"></i></div>
+      <div class="radii" style="margin-top:var(--s32)">
+        <div style="border-radius:6px">app 6</div><div style="border-radius:8px">app 8</div><div style="border-radius:12px">app 12</div>
+        <div style="border-radius:28px">card 28</div><div style="border-radius:980px">pill</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bk-sec" id="components">
+    <div class="wrap">
+      <h2>Components.</h2>
+      <p>The four pieces everything else is made of.</p>
+      <div class="comp">
+        <div class="tile"><h3>Workspace row</h3><p>Index badge, name, branch with dirty mark and PR chip, folder, ports, one status line. Selected is a solid accent card; unread fills the badge.</p><div class="crop row"></div></div>
+        <div class="tile"><h3>Pane header and ring</h3><p>Shown when a workspace is split: what's running, an unread dot, split and close. A pane that needs you gets a 2 point accent ring.</p><div class="crop header"></div></div>
+        <div class="tile"><h3>Command palette</h3><p>Search field, fuzzy results, shortcut on the right. The selected row is the accent card again.</p><div class="crop palette"></div></div>
+        <div class="tile"><h3>Toolbar</h3><p>Three 28 point buttons beside the traffic lights: sidebar, notifications with a badge, new workspace.</p><div class="crop notes"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bk-sec" id="voice">
+    <div class="wrap">
+      <h2>Voice.</h2>
+      <div class="voice">
+        <div><h3>Do</h3><ul><li>Short, declarative lines. A period at the end of headlines.</li><li>Say what it does for you: "rings the pane that needs you".</li><li>Name keys with symbols: ⇧⌘P.</li></ul></div>
+        <div><h3>Don't</h3><ul><li>Em dashes, emoji, "seamless", "leverage", "AI-powered".</li><li>Call it a cmux replacement. It's for the Macs cmux can't run on.</li><li>Promise what isn't built.</li></ul></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-legal">
+    <span>© 2026 <a href="https://jaybulb.com">Jaybulb</a>. <a href="../">jmux</a> · <a href="https://github.com/nulljosh/jmux">GitHub</a></span>
+  </div>
+</footer>
+</body>
+</html>

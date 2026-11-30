@@ -1,0 +1,37 @@
+/* jmux design tokens: the one source for colour, type, spacing, radii and motion on the web.
+   The app's own tokens are mirrored at the bottom (--app-*) so the brand page can show them. */
+:root{
+  --font-display:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --font-text:"SF Pro Text",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Monaco,monospace;
+  --text:#1d1d1f; --text-2:#6e6e73; --text-3:#86868b;
+  --bg:#fff; --bg-alt:#f5f5f7; --card:#f5f5f7; --hairline:#d2d2d7;
+  --accent:#0071e3; --accent-hover:#0076df; --link:#0066cc;
+  --nav:rgba(255,255,255,.72);
+  --code-bg:#1d1d1f; --code-text:#f5f5f7;
+  --card-on-alt:#fff; --kbd:rgba(0,0,0,.06);
+  --radius-card:28px; --radius-pill:980px; --radius-label:8px;
+  --content:980px; --text-col:692px;
+  --s4:4px; --s8:8px; --s12:12px; --s16:16px; --s24:24px; --s32:32px; --s48:48px; --s64:64px; --s96:96px; --s128:128px;
+  --ease:cubic-bezier(.4,0,.6,1); --ease-out:cubic-bezier(0,0,.2,1);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --text:#f5f5f7; --text-2:#a1a1a6; --text-3:#86868b;
+    --bg:#000; --bg-alt:#0b0b0c; --card:#1c1c1e; --hairline:#424245;
+    --link:#2997ff; --nav:rgba(22,22,23,.72);
+    --code-bg:#1c1c1e;
+    --card-on-alt:#1c1c1e; --kbd:rgba(255,255,255,.14);
+  }
+}
+@media (max-width:1068px){:root{--content:692px}}
+@media (max-width:734px){:root{--content:87.5%}}
+
+/* App (Swift Theme) values, for reference and the brand page */
+:root{
+  --app-bg:#131519; --app-sidebar:#1d1f24; --app-fg:#dbe0e8; --app-accent:#0a84ff;
+  --app-ring:#0a84ff; --app-port:#30d158; --app-pr-open:#30d158; --app-pr-merged:#bf5af2; --app-pr-closed:#ff453a; --app-pr-draft:#8e8e93;
+  --app-radius-s:6px; --app-radius-m:8px; --app-radius-l:12px;
+  --app-font:"SF Mono",Menlo,monospace; --app-font-size:13px;
+}
