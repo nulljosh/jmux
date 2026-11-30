@@ -55,9 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
             state.notify(pane: p, title: arg(1) ?? "", body: arg(2) ?? "")
             return "ok"
-        case "new": // new [cwd] [name]
+        case "new": // new [cwd] [name] [command]
             let cwd = arg(1).flatMap { $0.isEmpty ? nil : $0 }
-            let ws = state.newWorkspace(cwd: cwd, name: arg(2).flatMap { $0.isEmpty ? nil : $0 })
+            let ws = state.newWorkspace(cwd: cwd, name: arg(2).flatMap { $0.isEmpty ? nil : $0 }, command: arg(3))
             return ws.id.uuidString
         case "list":
             return state.workspaces.enumerated().map { i, ws in

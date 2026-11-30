@@ -14,7 +14,23 @@ cmd=$1; [ $# -gt 0 ] && shift
 case "$cmd" in
   notify)  # vmux notify [title] <body>
     if [ $# -ge 2 ]; then req notify "$1" "$2" "$VMUX_PANE_ID"; else req notify "" "${1:-Done}" "$VMUX_PANE_ID"; fi ;;
-  new)     req new "${1:-$PWD}" "$2" ;;
+  new)     # vmux new [dir] [name] [--cmd "command"]
+    dir=""; name=""; run=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --cmd) run=$2; shift 2 ;;
+        --name) name=$2; shift 2 ;;
+        *) if [ -z "$dir" ]; then dir=$1; else name=$1; fi; shift ;;
+      esac
+    done
+    req new "${dir:-$PWD}" "$name" "$run" ;;
+  ssh)     # vmux ssh <host> [--cmd "remote command"]
+    host=$1; [ -n "$host" ] || { echo "usage: vmux ssh <host> [--cmd \"...\"]" >&2; exit 1; }
+    shift; run="ssh $host"
+    if [ "$1" = "--cmd" ] && [ -n "$2" ]; then
+      q=$(printf '%s' "$2" | sed "s/'/'\\\\''/g"); run="ssh -t $host '$q'"
+    fi
+    req new "$HOME" "$host" "$run" ;;
   list|ls) req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : "") }' ;;
   select)  req select "$1" ;;
   split)   req split "${1:-right}" ;;
@@ -35,7 +51,8 @@ case "$cmd" in
     cat <<'H'
 vmux — vertical-tab terminal for agents (macOS 13+)
   vmux notify [title] <body>   ring this pane + sidebar badge
-  vmux new [dir] [name]        new workspace
+  vmux new [dir] [name] [--cmd "..."]   new workspace, optionally running a command
+  vmux ssh <host> [--cmd "..."]         new workspace on a remote machine
   vmux list                    list workspaces
   vmux select <n|id>           switch workspace
   vmux split [right|down]      split focused pane

@@ -96,6 +96,17 @@ check "⇧⌘] next workspace" "$($CLI key ']' cmd,shift >/dev/null; $CLI list |
 $CLI select 2 >/dev/null; $CLI key w cmd >/dev/null
 check "⌘W closes one pane" "$(field 2)" 3
 
+# Workspaces that run a command
+$CLI new /tmp cmdtest --cmd "echo started-by-vmux" >/dev/null; sleep 1.5
+check "new --cmd runs the command" "$($CLI screen)" "^started-by-vmux"
+$CLI key w cmd,shift >/dev/null
+$CLI ssh qa-host.invalid >/dev/null; sleep 1.5
+check "ssh workspace named for the host" "$($CLI list)" "qa-host.invalid"
+check "ssh workspace runs ssh" "$($CLI screen)" "ssh qa-host.invalid"
+$CLI key w cmd,shift >/dev/null
+check "back to 2 workspaces" "$($CLI list | wc -l | tr -d ' ')" 2
+$CLI select 2 >/dev/null
+
 # Screenshots with a neutral prompt
 $CLI list >/dev/null
 for id in $(printf 'panes\n' | nc -U "$VMUX_SOCKET" 2>/dev/null); do clean_prompt "$id"; done

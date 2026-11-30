@@ -30,13 +30,15 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     // MARK: workspaces
 
     @discardableResult
-    func newWorkspace(cwd: String? = nil, name: String? = nil, root: Node? = nil, select: Bool = true) -> Workspace {
+    func newWorkspace(cwd: String? = nil, name: String? = nil, root: Node? = nil, command: String? = nil, select: Bool = true) -> Workspace {
         let dir = cwd ?? selected?.focused.cwd ?? NSHomeDirectory()
         let ws = root.map { Workspace(root: $0) } ?? Workspace(cwd: dir)
         ws.customName = name
         let insertAt = selected.flatMap { s in workspaces.firstIndex { $0 === s } }.map { $0 + 1 } ?? workspaces.count
         workspaces.insert(ws, at: insertAt)
         ws.panes.forEach(wire)
+        // Typed ahead: the shell reads it once its prompt is up.
+        if let c = command, !c.isEmpty { ws.focused.view.term.send(txt: c + "\r") }
         refreshBranch(ws)
         if select { self.select(ws) }
         save()
