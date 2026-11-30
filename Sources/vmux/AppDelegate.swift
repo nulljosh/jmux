@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
+        Theme.loadGhostty()
         buildMenu()
         window = MainWindowController(state: state)
         if ProcessInfo.processInfo.environment["VMUX_QA"] != nil {
@@ -16,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         state.restore()
         server = SocketServer(path: state.socketPath) { [weak self] f in self?.handle(f) ?? "error" }
         server.start()
+        state.startPortScan()
         let c = UNUserNotificationCenter.current()
         c.delegate = self
         if !AppState.qa { c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } }
@@ -67,7 +69,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.selected?.focused.id.uuidString ?? "ok"
         case "send": // send <text> [pane]
             guard let p = targetPane(arg(2)) else { return "error: no pane" }
-            let text = (arg(1) ?? "").replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\r", with: "\r")
+            var text = arg(1) ?? ""
+            for (k, v) in [("\\n", "\n"), ("\\r", "\r"), ("\\t", "\t"), ("\\003", "\u{3}"), ("\\e", "\u{1b}")] {
+                text = text.replacingOccurrences(of: k, with: v)
+            }
             p.view.term.send(txt: text)
             return "ok"
         case "rename": // rename <name> [workspace-id]
@@ -84,9 +89,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return "ok"
         case "state": // debug: focused pane id, pane count, unread
             guard let ws = state.selected else { return "none" }
-            return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")"
+            return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")\t\(ws.ports.map(String.init).joined(separator: ","))\t\(ws.zoomed != nil)\t\(state.notes.count)"
         case "quit": DispatchQueue.main.async { NSApp.terminate(nil) }; return "ok"
         case "jump": state.jumpToLatestUnread(); return "ok"
+        case "zoom": state.toggleZoom(); return "ok"
+        case "screen": // QA: visible text of the focused pane
+            guard let t = state.selected?.focused.view.term.getTerminal() else { return "" }
+            return (0..<t.rows).compactMap { t.getLine(row: $0)?.translateToString(trimRight: true) }.filter { !$0.isEmpty }.joined(separator: "\n")
+        case "type": // QA: real keyDown events into the focused terminal
+            guard let w = window.window, let t = state.selected?.focused.view.term else { return "error" }
+            var s = arg(1) ?? ""
+            s = s.replacingOccurrences(of: "\\r", with: "\r")
+            for ch in s {
+                let c = String(ch)
+                let code: UInt16 = c == "\r" ? 36 : 0
+                if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: code) {
+                    t.keyDown(with: e)
+                }
+            }
+            return "ok"
+        case "key": // QA: a menu shortcut, e.g. key d cmd,shift
+            var c = arg(1) ?? ""
+            if c == "\\r" { c = "\r" }
+            var m: NSEvent.ModifierFlags = []
+            for part in (arg(2) ?? "cmd").split(separator: ",") {
+                switch part { case "cmd": m.insert(.command); case "shift": m.insert(.shift); case "opt": m.insert(.option); case "ctrl": m.insert(.control); default: break }
+            }
+            let shown = m.contains(.shift) ? c.uppercased() : c
+            guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: m, timestamp: 0, windowNumber: window.window?.windowNumber ?? 0, context: nil, characters: shown, charactersIgnoringModifiers: c, isARepeat: false, keyCode: 0) else { return "error" }
+            return NSApp.mainMenu?.performKeyEquivalent(with: e) == true ? "ok" : "unhandled"
+        case "panes": return state.selected?.panes.map { $0.id.uuidString }.joined(separator: "\n") ?? ""
+        case "fractions": // debug: top-level split fractions of the selected workspace
+            return state.selected?.root.fractions.map { String(format: "%.3f", Double($0)) }.joined(separator: ",") ?? ""
+        case "notes":
+            return state.notes.map { "\($0.pane?.unread == true ? "*" : " ")\t\($0.workspaceName)\t\($0.title)\t\($0.body)" }.joined(separator: "\n")
         default: return "error: unknown command"
         }
     }
@@ -106,6 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func clearNotes(_ s: Any?) { state.clearNotes() }
     @objc func toggleSidebar(_ s: Any?) { window.toggleSidebar() }
     @objc func rename(_ s: Any?) { NotificationCenter.default.post(name: .renameWorkspace, object: nil) }
+    @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
+    @objc func showNotes(_ s: Any?) { NotificationCenter.default.post(name: .showNotes, object: nil) }
     @objc func selectNumbered(_ s: NSMenuItem) { state.selectIndex(s.tag) }
     @objc func biggerFont(_ s: Any?) { setFont(Theme.fontSize + 1) }
     @objc func smallerFont(_ s: Any?) { setFont(Theme.fontSize - 1) }
@@ -122,6 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         func sub(_ title: String, _ items: [NSMenuItem]) {
             let m = NSMenu(title: title); items.forEach { m.addItem($0) }
             let i = NSMenuItem(); i.submenu = m; main.addItem(i)
+        }
+        func find(_ t: String, _ k: String, _ mods: NSEvent.ModifierFlags, _ tag: Int) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: NSSelectorFromString("performFindPanelAction:"), keyEquivalent: k)
+            i.keyEquivalentModifierMask = mods; i.tag = tag; return i
         }
         func item(_ t: String, _ a: Selector?, _ k: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = mods; return i
@@ -149,9 +191,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            find("Find…", "f", .command, 1),
+            find("Find Next", "g", .command, 2),
+            find("Find Previous", "g", [.command, .shift], 3),
+            find("Use Selection for Find", "e", .command, 7),
         ])
         sub("View", [
             item("Toggle Sidebar", #selector(toggleSidebar(_:)), "b"),
+            item("Zoom Pane", #selector(zoomPane(_:)), "\r", [.command, .shift]),
             .separator(),
             item("Bigger", #selector(biggerFont(_:)), "="),
             item("Smaller", #selector(smallerFont(_:)), "-"),
@@ -166,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Previous Pane", #selector(prevPane(_:)), "["),
             .separator(),
             item("Jump to Latest Unread", #selector(jumpUnread(_:)), "u", [.command, .shift]),
+            item("Show Notifications", #selector(showNotes(_:)), "i", [.command, .shift]),
             item("Mark All Read", #selector(clearNotes(_:)), "k", [.command, .shift]),
             .separator(),
         ]

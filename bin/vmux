@@ -42,6 +42,8 @@ vmux — vertical-tab terminal for agents (macOS 13+)
   vmux send <text> [pane-id]   type into a pane (\n for Enter)
   vmux rename <name>           rename this workspace
   vmux jump                    jump to latest unread
+  vmux notes                   list notifications
+  vmux zoom                    zoom / unzoom the focused pane
   vmux clear                   mark all read
   vmux claude-hook [stop]      Claude Code hook (reads JSON on stdin)
 H

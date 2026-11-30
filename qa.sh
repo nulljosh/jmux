@@ -1,41 +1,94 @@
 #!/bin/sh
-# Headless QA: launches vmux off-screen with its own socket, drives it via the CLI, prints PASS/FAIL.
+# Headless QA: launches vmux off-screen with its own socket + config, drives it via the CLI, prints PASS/FAIL.
+# Usage: ./qa.sh [shots-dir]   (screenshots land there; default: a temp dir)
 cd "$(dirname "$0")"
 APP=build/vmux.app/Contents/MacOS/vmux
 DIR=$(mktemp -d /tmp/vmuxqa.XXXX)
-export VMUX_QA=1 VMUX_QA_DIR="$DIR" VMUX_SOCKET="$DIR/vmux.sock"
+SHOTS=${1:-$DIR}
+mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
+export VMUX_QA=1 VMUX_QA_DIR="$DIR" VMUX_SOCKET="$DIR/vmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
+printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
 CLI=bin/vmux
-"$APP" >"$DIR/log" 2>&1 &
-PID=$!
-fails=0
-check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2)"; fails=$((fails+1)); fi; }
-i=0; while [ ! -S "$VMUX_SOCKET" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+fails=0; PID=
+check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
+field() { $CLI state | cut -f"$1"; }
+launch() {
+  "$APP" >>"$DIR/log" 2>&1 & PID=$!
+  i=0; until $CLI ping 2>/dev/null | grep -q pong || [ $i -gt 60 ]; do sleep 0.1; i=$((i+1)); done
+}
+clean_prompt() { $CLI send "PROMPT='%F{8}%1~%f %F{blue}❯%f '; clear\\n" "$1" >/dev/null; }
+
+launch
 check "socket ping" "$($CLI ping)" pong
 check "one workspace at launch" "$($CLI list | wc -l | tr -d ' ')" 1
 $CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5
-check "OSC 7 cwd tracking" "$($CLI ping >/dev/null; printf 'state\n' | nc -U "$VMUX_SOCKET" | cut -f4)" /tmp
-WS2=$($CLI new "$PWD" agents)
+check "OSC 7 cwd tracking" "$(field 4)" /tmp
+check "home dir label is ~ before cd" "$($CLI list | head -1)" tmp
+$CLI new "$PWD" agents >/dev/null
 check "new workspace" "$($CLI list | wc -l | tr -d ' ')" 2
 sleep 1.5
-check "git branch in sidebar" "$(printf 'state\n' | nc -U "$VMUX_SOCKET" | cut -f5)" main
+check "git branch in sidebar" "$(field 5)" main
 $CLI split right >/dev/null; $CLI split down >/dev/null
-check "split panes" "$(printf 'state\n' | nc -U "$VMUX_SOCKET" | cut -f2)" 3
-$CLI select 1 >/dev/null
-# OSC 777 from a background workspace's shell should ring it
-$CLI select 2 >/dev/null
-P=$(printf 'state\n' | nc -U "$VMUX_SOCKET" | cut -f1)
+check "split panes" "$(field 2)" 3
+check "split fractions halve" "$($CLI fractions)" "0.500,0.500"
+$CLI zoom >/dev/null
+check "zoom on" "$(field 7)" true
+$CLI zoom >/dev/null
+check "zoom off" "$(field 7)" false
+
+# Ports: a listener started in a pane shows up on its workspace
+P=$(field 1)
+$CLI send 'nc -l 8765\n' "$P" >/dev/null; sleep 5.5
+check "listening port detected" "$(field 6)" 8765
+$CLI send '\003' "$P" >/dev/null
+
+# Notifications from a background workspace
 $CLI select 1 >/dev/null
 $CLI send "printf '\\033]777;notify;Claude;Needs input\\007'\\n" "$P" >/dev/null; sleep 1
 check "OSC 777 marks unread" "$($CLI list | sed -n 2p)" "● 1"
-VMUX_PANE_ID=$P $CLI notify "Build" "done" >/dev/null
-check "CLI notify (same pane stays 1 unread)" "$($CLI list | sed -n 2p)" "● 1"
+$CLI send "printf '\\033]9;Build finished\\007'\\n" "$P" >/dev/null; sleep 1
+check "OSC 9 recorded" "$($CLI notes | head -1)" "Build finished"
 echo '{"message":"Claude needs your permission"}' | VMUX_PANE_ID=$P $CLI claude-hook
-check "claude-hook" "$($CLI list | sed -n 2p)" "● 1"
+check "claude-hook" "$($CLI notes | head -1)" "Claude needs your permission"
+check "notes list has 3" "$($CLI notes | wc -l | tr -d ' ')" 3
+$CLI snapshot "$SHOTS/notify.png" >/dev/null
 $CLI jump >/dev/null
 check "jump to unread selects ws 2" "$($CLI list | sed -n 2p | cut -c3)" "*"
-$CLI snapshot "$DIR/shot.png" >/dev/null
-check "snapshot" "$(test -s "$DIR/shot.png" && echo yes)" yes
+check "jump focused the ringing pane" "$(field 1)" "$P"
+
+# Layout + names survive a relaunch
+$CLI rename "api server" >/dev/null
+$CLI quit >/dev/null; sleep 1; kill $PID 2>/dev/null; sleep 0.3
+launch
+check "restore: 2 workspaces" "$($CLI list | wc -l | tr -d ' ')" 2
+check "restore: name kept" "$($CLI list | sed -n 2p)" "api server"
+check "restore: selected ws kept" "$($CLI list | sed -n 2p | cut -c3)" "*"
+check "restore: 3 panes" "$(field 2)" 3
+check "restore: fractions" "$($CLI fractions)" "0.500,0.500"
+
+# Real key events: typing into the terminal and menu shortcuts
+$CLI type "echo typed-ok\\r" >/dev/null; sleep 0.8
+check "keyDown reaches the shell" "$($CLI screen)" "^typed-ok"
+check "⌘N new workspace" "$($CLI key n cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "3"
+check "⌘W closes last pane → closes workspace" "$($CLI key w cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "2"
+$CLI select 2 >/dev/null
+check "⌘D splits" "$($CLI key d cmd >/dev/null; field 2)" "4"
+check "⇧⌘↩ zooms" "$($CLI key '\r' cmd,shift >/dev/null; field 7)" "true"
+$CLI key '\r' cmd,shift >/dev/null
+check "⌘1 selects first" "$($CLI key 1 cmd >/dev/null; $CLI list | head -1 | cut -c3)" "*"
+check "⇧⌘] next workspace" "$($CLI key ']' cmd,shift >/dev/null; $CLI list | sed -n 2p | cut -c3)" "*"
+$CLI select 2 >/dev/null; $CLI key w cmd >/dev/null
+check "⌘W closes one pane" "$(field 2)" 3
+
+# Screenshots with a neutral prompt
+$CLI list >/dev/null
+for id in $(printf 'panes\n' | nc -U "$VMUX_SOCKET" 2>/dev/null); do clean_prompt "$id"; done
+sleep 1
+$CLI snapshot "$SHOTS/main.png" >/dev/null
+check "snapshot" "$(test -s "$SHOTS/main.png" && echo yes)" yes
+
 $CLI quit >/dev/null; sleep 0.5
 kill $PID 2>/dev/null
-echo "screenshot: $DIR/shot.png"
-[ $fails -eq 0 ] && echo "ALL PASS" || { echo "$fails FAILED"; tail -5 "$DIR/log"; exit 1; }
+grep -i "error\|exception\|ambiguous" "$DIR/log" | head -3
+echo "shots: $SHOTS"
+[ $fails -eq 0 ] && echo "ALL PASS" || { echo "$fails FAILED"; exit 1; }

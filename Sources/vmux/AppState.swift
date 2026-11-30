@@ -8,6 +8,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     @Published var selected: Workspace?
     @Published var notes: [Note] = []
     var onLayoutChange: (() -> Void)?
+    private var portTimer: Timer?
+
+    static let qa = ProcessInfo.processInfo.environment["VMUX_QA"] != nil
 
     let supportDir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -16,17 +19,18 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         return u
     }()
     var socketPath: String { supportDir.appendingPathComponent("vmux.sock").path }
+    var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
 
     @discardableResult
-    func newWorkspace(cwd: String? = nil, name: String? = nil, select: Bool = true) -> Workspace {
+    func newWorkspace(cwd: String? = nil, name: String? = nil, root: Node? = nil, select: Bool = true) -> Workspace {
         let dir = cwd ?? selected?.focused.cwd ?? NSHomeDirectory()
-        let ws = Workspace(cwd: dir)
+        let ws = root.map { Workspace(root: $0) } ?? Workspace(cwd: dir)
         ws.customName = name
         let insertAt = selected.flatMap { s in workspaces.firstIndex { $0 === s } }.map { $0 + 1 } ?? workspaces.count
         workspaces.insert(ws, at: insertAt)
-        wire(ws.focused)
+        ws.panes.forEach(wire)
         refreshBranch(ws)
         if select { self.select(ws) }
         save()
@@ -38,6 +42,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         selected = ws
         onLayoutChange?()
         focus(ws.focused)
+        save()
     }
 
     func closeWorkspace(_ ws: Workspace) {
@@ -68,23 +73,34 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let p = Pane(cwd: ws.focused.cwd)
         p.workspace = ws
         wire(p)
-        ws.root = ws.root.splitting(ws.focused, with: p, vertical: vertical)
+        ws.zoomed = nil
+        ws.root.split(ws.focused, with: p, vertical: vertical)
         ws.focused = p
         onLayoutChange?()
         focus(p)
+        save()
+        objectWillChange.send()
     }
 
     func closePane(_ p: Pane) {
         guard let ws = p.workspace else { return }
         p.view.term.terminate()
         notes.removeAll { $0.pane === p }
-        guard let r = ws.root.removing(p) else { closeWorkspace(ws); return }
-        ws.root = r
+        guard ws.root.remove(p) else { closeWorkspace(ws); return }
+        if ws.zoomed === p { ws.zoomed = nil }
         if ws.focused === p { ws.focused = ws.panes.first! }
         ws.recount()
         if selected === ws { onLayoutChange?(); focus(ws.focused) }
         updateBadge()
+        save()
         objectWillChange.send()
+    }
+
+    func toggleZoom() {
+        guard let ws = selected, ws.panes.count > 1 else { return }
+        ws.zoomed = ws.zoomed == nil ? ws.focused : nil
+        onLayoutChange?()
+        focus(ws.focused)
     }
 
     func focus(_ p: Pane) {
@@ -93,7 +109,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     /// Move focus to the neighbouring pane in reading order.
     func focusNeighbour(_ d: Int) {
-        guard let ws = selected else { return }
+        guard let ws = selected, ws.zoomed == nil else { return }
         let ps = ws.panes
         guard let i = ps.firstIndex(where: { $0 === ws.focused }) else { return }
         focus(ps[(i + d + ps.count) % ps.count])
@@ -104,15 +120,16 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         t.processDelegate = self
         t.onFocus = { [weak self, weak p] in
             guard let self, let p, let ws = p.workspace else { return }
+            let moved = ws.focused !== p
             ws.focused = p
             if p.unread { p.unread = false; ws.recount(); self.updateBadge() }
             self.refreshRings(ws)
-            self.refreshBranch(ws)
+            if moved { self.refreshBranch(ws) }
             self.objectWillChange.send()
         }
         t.onBell = { [weak self, weak p] in
             guard let self, let p else { return }
-            self.notify(pane: p, title: "", body: "Bell")
+            if self.isLooking(at: p) { NSSound.beep() } else { self.notify(pane: p, title: "", body: "Bell") }
         }
         t.onNotify = { [weak self, weak p] title, body in
             guard let self, let p else { return }
@@ -125,6 +142,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let binDir = Bundle.main.resourceURL?.appendingPathComponent("bin").path ?? ""
         env += [
             "TERM_PROGRAM=vmux",
+            "COLORTERM=truecolor",
             "VMUX_SOCKET=\(socketPath)",
             "VMUX_PANE_ID=\(p.id.uuidString)",
             "VMUX_WORKSPACE_ID=\(p.workspace?.id.uuidString ?? "")",
@@ -142,51 +160,111 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     func refreshRings(_ ws: Workspace) {
-        let multi = ws.panes.count > 1
+        let multi = ws.panes.count > 1 && ws.zoomed == nil
         ws.panes.forEach { $0.view.setRing(unread: $0.unread, focused: $0 === ws.focused, multi: multi) }
     }
 
     func refreshBranch(_ ws: Workspace) {
         let dir = ws.focused.cwd
         DispatchQueue.global(qos: .utility).async {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            p.arguments = ["-C", dir, "symbolic-ref", "--short", "-q", "HEAD"]
-            let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
-            var branch: String?
-            // Avoid the CLT install prompt when git is a shim with no tools.
-            if FileManager.default.fileExists(atPath: "/Applications/Xcode.app") || FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools/usr/bin/git") {
-                if (try? p.run()) != nil {
-                    p.waitUntilExit()
-                    let s = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                    branch = s.isEmpty ? nil : s
+            let branch = Self.run("/usr/bin/git", ["-C", dir, "symbolic-ref", "--short", "-q", "HEAD"])?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let b = (branch?.isEmpty ?? true) ? nil : branch
+            DispatchQueue.main.async { if ws.branch != b { ws.branch = b; self.objectWillChange.send() } }
+        }
+    }
+
+    // Avoids the Command Line Tools install prompt when git is only a shim.
+    private static let hasGit = FileManager.default.fileExists(atPath: "/Applications/Xcode.app")
+        || FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
+
+    static func run(_ exe: String, _ args: [String]) -> String? {
+        if exe == "/usr/bin/git" && !hasGit { return nil }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = args
+        let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    // MARK: listening ports
+
+    func startPortScan() {
+        portTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.scanPorts() }
+        scanPorts()
+    }
+
+    func scanPorts() {
+        let shells = workspaces.flatMap { $0.panes }.map { ($0, $0.shellPid) }.filter { $0.1 > 0 }
+        guard !shells.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async {
+            var kids: [Int32: [Int32]] = [:]
+            for line in (Self.run("/bin/ps", ["-axo", "pid=,ppid="]) ?? "").split(separator: "\n") {
+                let f = line.split(separator: " ").compactMap { Int32($0) }
+                if f.count == 2 { kids[f[1], default: []].append(f[0]) }
+            }
+            var portsByPid: [Int32: Set<Int>] = [:]
+            var pid: Int32 = 0
+            for line in (Self.run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"]) ?? "").split(separator: "\n") {
+                if line.hasPrefix("p") { pid = Int32(line.dropFirst()) ?? 0 }
+                if line.hasPrefix("n"), let c = line.lastIndex(of: ":"), let port = Int(line[line.index(after: c)...]) {
+                    portsByPid[pid, default: []].insert(port)
                 }
             }
-            DispatchQueue.main.async { if ws.branch != branch { ws.branch = branch; self.objectWillChange.send() } }
+            var result: [(Pane, [Int])] = []
+            for (pane, shell) in shells {
+                var stack = [shell], seen = Set<Int32>(), ports = Set<Int>()
+                while let p = stack.popLast(), seen.insert(p).inserted {
+                    ports.formUnion(portsByPid[p] ?? [])
+                    stack += kids[p] ?? []
+                }
+                result.append((pane, ports.sorted()))
+            }
+            DispatchQueue.main.async {
+                var changed = false
+                for (pane, ports) in result where pane.ports != ports { pane.ports = ports; changed = true }
+                for ws in self.workspaces {
+                    let all = Array(Set(ws.panes.flatMap { $0.ports })).sorted()
+                    if ws.ports != all { ws.ports = all; changed = true }
+                }
+                if changed { self.objectWillChange.send() }
+            }
         }
     }
 
     // MARK: notifications
 
+    func isLooking(at p: Pane) -> Bool {
+        NSApp.isActive && selected === p.workspace && p.workspace?.focused === p && p.view.window?.isKeyWindow == true
+    }
+
     func notify(pane p: Pane, title: String, body: String) {
         guard let ws = p.workspace else { return }
-        let n = Note(title: title.isEmpty ? ws.displayName : title, body: body, pane: p)
+        let n = Note(title: title.isEmpty ? ws.displayName : title, body: body, pane: p, workspaceName: ws.displayName)
         ws.lastNote = n
-        let looking = NSApp.isActive && selected === ws && ws.focused === p && p.view.window?.isKeyWindow == true
-        if !looking {
+        if !isLooking(at: p) {
             p.unread = true
             notes.insert(n, at: 0)
             if notes.count > 200 { notes.removeLast() }
             ws.recount()
             refreshRings(ws)
             updateBadge()
-            if !NSApp.isActive && !Self.qa { postSystem(n, ws: ws) }
+            if !NSApp.isActive && !Self.qa { postSystem(n) }
         }
         objectWillChange.send()
     }
 
     func jumpToLatestUnread() {
-        guard let n = notes.first(where: { $0.pane?.unread == true }), let p = n.pane, let ws = p.workspace else { return }
+        guard let n = notes.first(where: { $0.pane?.unread == true }), let p = n.pane else { return }
+        reveal(p)
+    }
+
+    func reveal(_ p: Pane) {
+        guard let ws = p.workspace else { return }
+        if ws.zoomed != nil && ws.zoomed !== p { ws.zoomed = nil }
         ws.focused = p
         select(ws)
     }
@@ -201,9 +279,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         NSApp.dockTile.badgeLabel = c > 0 ? "\(c)" : nil
     }
 
-    private func postSystem(_ n: Note, ws: Workspace) {
+    private func postSystem(_ n: Note) {
         let c = UNMutableNotificationContent()
         c.title = n.title
+        c.subtitle = n.workspaceName == n.title ? "" : n.workspaceName
         c.body = n.body
         c.sound = .default
         c.userInfo = ["pane": n.pane?.id.uuidString ?? ""]
@@ -212,7 +291,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     func reveal(paneID: String) {
-        for ws in workspaces { if let p = ws.panes.first(where: { $0.id.uuidString == paneID }) { ws.focused = p; select(ws); return } }
+        for ws in workspaces { if let p = ws.panes.first(where: { $0.id.uuidString == paneID }) { reveal(p); return } }
     }
 
     // MARK: LocalProcessTerminalViewDelegate
@@ -230,7 +309,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let path = URL(string: d)?.path ?? d
         guard !path.isEmpty, path != p.cwd else { return }
         p.cwd = path
-        if let ws = p.workspace { refreshBranch(ws) }
+        if let ws = p.workspace, ws.focused === p { refreshBranch(ws) }
         objectWillChange.send()
         save()
     }
@@ -239,26 +318,43 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         DispatchQueue.main.async { if let p = self.pane(for: source) { self.closePane(p) } }
     }
 
-    // MARK: persistence (workspaces + cwd; one pane each on restore)
-
-    static let qa = ProcessInfo.processInfo.environment["VMUX_QA"] != nil
+    // MARK: persistence — full layout, cwd per pane, names, selection
 
     func save() {
-        if Self.qa { return }
-        let list = workspaces.map { ["cwd": $0.focused.cwd, "name": $0.customName ?? ""] }
-        UserDefaults.standard.set(list, forKey: "workspaces")
+        guard !workspaces.isEmpty else { return }
+        let list: [[String: Any]] = workspaces.map { ws in
+            ["name": ws.customName ?? "", "layout": ws.root.dict(),
+             "focus": ws.panes.firstIndex { $0 === ws.focused } ?? 0]
+        }
+        let sel = selected.flatMap { s in workspaces.firstIndex { $0 === s } } ?? 0
+        let obj: [String: Any] = ["version": 1, "selected": sel, "workspaces": list]
+        if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted]) {
+            try? data.write(to: sessionURL, options: .atomic)
+        }
     }
 
     func restore() {
-        let list = Self.qa ? [] : UserDefaults.standard.array(forKey: "workspaces") as? [[String: String]] ?? []
-        for item in list {
-            var cwd = item["cwd"] ?? NSHomeDirectory()
-            if !FileManager.default.fileExists(atPath: cwd) { cwd = NSHomeDirectory() }
-            let n = item["name"] ?? ""
-            newWorkspace(cwd: cwd, name: n.isEmpty ? nil : n, select: false)
+        var sel = 0
+        if let data = try? Data(contentsOf: sessionURL),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            sel = obj["selected"] as? Int ?? 0
+            for item in obj["workspaces"] as? [[String: Any]] ?? [] {
+                guard let layout = item["layout"] as? [String: Any], let root = Node.from(layout) else { continue }
+                let n = item["name"] as? String ?? ""
+                let ws = newWorkspace(name: n.isEmpty ? nil : n, root: root, select: false)
+                let f = item["focus"] as? Int ?? 0
+                if ws.panes.indices.contains(f) { ws.focused = ws.panes[f] }
+            }
+        } else if !Self.qa, let legacy = UserDefaults.standard.array(forKey: "workspaces") as? [[String: String]] {
+            for item in legacy {
+                var cwd = item["cwd"] ?? NSHomeDirectory()
+                if !FileManager.default.fileExists(atPath: cwd) { cwd = NSHomeDirectory() }
+                let n = item["name"] ?? ""
+                newWorkspace(cwd: cwd, name: n.isEmpty ? nil : n, select: false)
+            }
         }
         if workspaces.isEmpty { newWorkspace(cwd: NSHomeDirectory(), select: false) }
-        select(workspaces[0])
+        select(workspaces[min(max(sel, 0), workspaces.count - 1)])
     }
 }
 
