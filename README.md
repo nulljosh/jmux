@@ -5,10 +5,12 @@
 <img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS 13+">
 <img src="https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift 5.9">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
-<a href="https://github.com/nulljosh/jmux/stargazers"><img src="https://img.shields.io/github/stars/nulljosh/jmux?logo=github" alt="Stars"></a>
+<a href="https://github.com/nulljosh/jmux/releases/latest"><img src="https://img.shields.io/github/v/release/nulljosh/jmux" alt="Release"></a>
 </p>
 
 <p align="center"><b>Every agent. One window.</b> A vertical-tab terminal that tells you which coding agent needs you.<br>Native AppKit + SwiftUI on <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. No Electron.</p>
+
+<p align="center"><img src="site/img/hero.png" alt="jmux with four workspaces in the sidebar, an agent pane asking a question and two split terminals"></p>
 
 ## Features
 
@@ -16,7 +18,10 @@
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **Splits that remember.** Layout, sizes and folders restore on relaunch. Zoom any pane.
+- **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F).
+<p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
+
 - **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
 - **Runs what you run.** Claude Code, Codex, Aider, Gemini CLI, a plain build. Reads your Ghostty config. No account, no telemetry.
 
@@ -26,7 +31,7 @@
 git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install
 ```
 
-Installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. Needs Xcode 15+.
+Installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. Needs Xcode 15+. Or grab `jmux.zip` from the [latest release](https://github.com/nulljosh/jmux/releases/latest).
 
 ## Use
 
@@ -49,10 +54,13 @@ Claude Code, in `~/.claude/settings.json`:
 ```
 
 <details><summary>Keyboard shortcuts</summary>
+
 | | |
 |---|---|
 | ⌘N | New workspace |
 | ⌘D / ⇧⌘D | Split right / down |
+| ⌘T / ⇧⌘T | New tab / rename tab |
+| ⌃⇥ / ⌃⇧⇥ | Next / previous tab |
 | ⇧⌘↩ | Zoom pane |
 | ⌘W / ⇧⌘W | Close pane / workspace |
 | ⌘1…⌘9 | Go to workspace |
@@ -63,10 +71,10 @@ Claude Code, in `~/.claude/settings.json`:
 | ⇧⌘I | Notifications |
 | ⇧⌘K | Mark all read |
 | ⇧⌘R | Rename workspace |
-| ⇧⌘T | Rename tab |
 | ⌘⌫ | Delete to line start |
 | ⌘F | Find |
 | ⌘B | Toggle sidebar |
+| ⌘, | Settings |
 | ⌘= / ⌘- / ⌘0 | Text size |
 
 </details>
@@ -86,7 +94,7 @@ font-size = 14
 
 ```sh
 ./build.sh   # build build/jmux.app
-./qa.sh      # 42 headless checks on a private socket, prints PASS/FAIL (also runs in CI)
+./qa.sh      # headless checks on a private socket, prints PASS/FAIL and screenshots (also runs in CI)
 ```
 
 zsh (a `ZDOTDIR` shim) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
