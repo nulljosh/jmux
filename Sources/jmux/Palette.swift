@@ -213,3 +213,36 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     var windowNumber: Int? { panel?.windowNumber }
 }
+
+extension AppDelegate {
+    /// Everything the palette can do: actions first, then every workspace to jump to.
+    func paletteItems() -> [PaletteItem] {
+        var items: [PaletteItem] = [
+            PaletteItem(title: "New Workspace", symbol: "plus", shortcut: "⌘N") { [weak self] in self?.state.newWorkspace() },
+            PaletteItem(title: "New Tab", symbol: "plus.rectangle.on.rectangle", shortcut: "⌘T") { [weak self] in self?.state.newTab() },
+            PaletteItem(title: "Split Right", symbol: "square.split.2x1", shortcut: "⌘D") { [weak self] in self?.state.split(vertical: false) },
+            PaletteItem(title: "Split Down", symbol: "square.split.1x2", shortcut: "⇧⌘D") { [weak self] in self?.state.split(vertical: true) },
+            PaletteItem(title: "Zoom Pane", symbol: "arrow.up.left.and.arrow.down.right", shortcut: "⇧⌘↩") { [weak self] in self?.state.toggleZoom() },
+            PaletteItem(title: "Jump to Latest Unread", symbol: "bell.badge", shortcut: "⇧⌘U") { [weak self] in self?.state.jumpToLatestUnread() },
+            PaletteItem(title: "Show Notifications", symbol: "bell", shortcut: "⇧⌘I") { [weak self] in self?.showNotes(nil) },
+            PaletteItem(title: "Mark All Read", symbol: "checkmark.circle", shortcut: "⇧⌘K") { [weak self] in self?.state.clearNotes() },
+            PaletteItem(title: "Rename Workspace…", symbol: "pencil", shortcut: "⇧⌘R") { [weak self] in self?.rename(nil) },
+            PaletteItem(title: "Rename Tab…", symbol: "pencil", shortcut: "⇧⌘T") { [weak self] in self?.renameTab(nil) },
+            PaletteItem(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") { [weak self] in self?.showSettings(nil) },
+            PaletteItem(title: "Toggle Sidebar", symbol: "sidebar.left", shortcut: "⌘B") { [weak self] in self?.window.toggleSidebar() },
+            PaletteItem(title: "Find…", symbol: "magnifyingglass", shortcut: "⌘F") { [weak self] in
+                let i = NSMenuItem(); i.tag = 1
+                self?.state.selected?.focused.view.term.performFindPanelAction(i)
+            },
+            PaletteItem(title: "Bigger Text", symbol: "textformat.size.larger", shortcut: "⌘=") { [weak self] in self?.biggerFont(nil) },
+            PaletteItem(title: "Smaller Text", symbol: "textformat.size.smaller", shortcut: "⌘-") { [weak self] in self?.smallerFont(nil) },
+            PaletteItem(title: "Close Pane", symbol: "xmark", shortcut: "⌘W") { [weak self] in self?.closePane(nil) },
+            PaletteItem(title: "Close Workspace", symbol: "xmark.square", shortcut: "⇧⌘W") { [weak self] in self?.closeWorkspace(nil) },
+        ]
+        for (i, ws) in state.workspaces.enumerated() {
+            items.append(PaletteItem(title: ws.displayName, subtitle: ws.branch.map { "\($0) · \(ws.shortCwd)" } ?? ws.shortCwd,
+                                     symbol: "rectangle.stack", shortcut: i < 9 ? "⌘\(i + 1)" : nil) { [weak self] in self?.state.select(ws) })
+        }
+        return items
+    }
+}

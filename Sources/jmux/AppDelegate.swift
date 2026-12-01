@@ -151,6 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.selected?.focused.id.uuidString ?? "ok"
         case "web": // debug: browser panes in the selected workspace, url and page title
             return state.selected?.panes.compactMap { p in p.url.map { "\($0.absoluteString)\t\(p.webTitle)" } }.joined(separator: "\n") ?? ""
+        case "sidebar": return window.sidebarItem.isCollapsed ? "collapsed" : "shown" // debug
         case "panes": return state.selected?.panes.map { $0.id.uuidString }.joined(separator: "\n") ?? ""
         case "fractions": // debug: top-level split fractions of the selected workspace
             return state.selected?.root.fractions.map { String(format: "%.3f", Double($0)) }.joined(separator: ",") ?? ""
@@ -173,8 +174,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func prevPane(_ s: Any?) { state.focusNeighbour(-1) }
     @objc func jumpUnread(_ s: Any?) { state.jumpToLatestUnread() }
     @objc func clearNotes(_ s: Any?) { state.clearNotes() }
-    @objc func toggleSidebar(_ s: Any?) { window.toggleSidebar() }
+    @objc func toggleJmuxSidebar(_ s: Any?) { window.toggleSidebar() } // not toggleSidebar(_:): NSSplitViewController takes that selector and swallows ⌘B
     @objc func rename(_ s: Any?) { NotificationCenter.default.post(name: .renameWorkspace, object: nil) }
+    @objc func renameTab(_ s: Any?) {
+        guard let p = state.selected?.focused else { return }
+        let a = NSAlert(); a.messageText = "Rename Tab"; a.informativeText = "Leave empty to follow the shell title."
+        let f = NSTextField(string: p.name ?? ""); f.frame.size.width = 260; a.accessoryView = f
+        a.addButton(withTitle: "Rename"); a.addButton(withTitle: "Cancel")
+        a.window.initialFirstResponder = f
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let n = f.stringValue.trimmingCharacters(in: .whitespaces)
+        p.name = n.isEmpty ? nil : n
+        NotificationCenter.default.post(name: .tabsChanged, object: nil)
+    }
     @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
     @objc func newTabAction(_ s: Any?) { state.newTab() }
     @objc func showSettings(_ s: Any?) { settings.showWindow(nil); settings.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
@@ -182,35 +194,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func prevTab(_ s: Any?) { state.cycleTab(-1) }
     @objc func togglePalette(_ s: Any?) { palette.isOpen ? palette.close() : palette.open(items: paletteItems()) }
 
-    /// Everything the palette can do: actions first, then every workspace to jump to.
-    func paletteItems() -> [PaletteItem] {
-        var items: [PaletteItem] = [
-            PaletteItem(title: "New Workspace", symbol: "plus", shortcut: "⌘N") { [weak self] in self?.state.newWorkspace() },
-            PaletteItem(title: "New Tab", symbol: "plus.rectangle.on.rectangle", shortcut: "⌘T") { [weak self] in self?.state.newTab() },
-            PaletteItem(title: "Split Right", symbol: "square.split.2x1", shortcut: "⌘D") { [weak self] in self?.state.split(vertical: false) },
-            PaletteItem(title: "Split Down", symbol: "square.split.1x2", shortcut: "⇧⌘D") { [weak self] in self?.state.split(vertical: true) },
-            PaletteItem(title: "Zoom Pane", symbol: "arrow.up.left.and.arrow.down.right", shortcut: "⇧⌘↩") { [weak self] in self?.state.toggleZoom() },
-            PaletteItem(title: "Jump to Latest Unread", symbol: "bell.badge", shortcut: "⇧⌘U") { [weak self] in self?.state.jumpToLatestUnread() },
-            PaletteItem(title: "Show Notifications", symbol: "bell", shortcut: "⇧⌘I") { [weak self] in self?.showNotes(nil) },
-            PaletteItem(title: "Mark All Read", symbol: "checkmark.circle", shortcut: "⇧⌘K") { [weak self] in self?.state.clearNotes() },
-            PaletteItem(title: "Rename Workspace…", symbol: "pencil", shortcut: "⇧⌘R") { [weak self] in self?.rename(nil) },
-            PaletteItem(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") { [weak self] in self?.showSettings(nil) },
-            PaletteItem(title: "Toggle Sidebar", symbol: "sidebar.left", shortcut: "⌘B") { [weak self] in self?.window.toggleSidebar() },
-            PaletteItem(title: "Find…", symbol: "magnifyingglass", shortcut: "⌘F") { [weak self] in
-                let i = NSMenuItem(); i.tag = 1
-                self?.state.selected?.focused.view.term.performFindPanelAction(i)
-            },
-            PaletteItem(title: "Bigger Text", symbol: "textformat.size.larger", shortcut: "⌘=") { [weak self] in self?.biggerFont(nil) },
-            PaletteItem(title: "Smaller Text", symbol: "textformat.size.smaller", shortcut: "⌘-") { [weak self] in self?.smallerFont(nil) },
-            PaletteItem(title: "Close Pane", symbol: "xmark", shortcut: "⌘W") { [weak self] in self?.closePane(nil) },
-            PaletteItem(title: "Close Workspace", symbol: "xmark.square", shortcut: "⇧⌘W") { [weak self] in self?.closeWorkspace(nil) },
-        ]
-        for (i, ws) in state.workspaces.enumerated() {
-            items.append(PaletteItem(title: ws.displayName, subtitle: ws.branch.map { "\($0) · \(ws.shortCwd)" } ?? ws.shortCwd,
-                                     symbol: "rectangle.stack", shortcut: i < 9 ? "⌘\(i + 1)" : nil) { [weak self] in self?.state.select(ws) })
-        }
-        return items
-    }
     @objc func showNotes(_ s: Any?) { NotificationCenter.default.post(name: .showNotes, object: nil) }
     @objc func selectNumbered(_ s: NSMenuItem) { state.selectIndex(s.tag) }
     @objc func biggerFont(_ s: Any?) { setFont(Theme.fontSize + 1) }
@@ -256,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Close Workspace", #selector(closeWorkspace(_:)), "w", [.command, .shift]),
             .separator(),
             item("Rename Workspace…", #selector(rename(_:)), "r", [.command, .shift]),
+            item("Rename Tab…", #selector(renameTab(_:)), "t", [.command, .shift]),
         ])
         sub("Edit", [
             item("Copy", #selector(NSText.copy(_:)), "c"),
@@ -268,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             find("Use Selection for Find", "e", .command, 7),
         ])
         sub("View", [
-            item("Toggle Sidebar", #selector(toggleSidebar(_:)), "b"),
+            item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),
             item("Zoom Pane", #selector(zoomPane(_:)), "\r", [.command, .shift]),
             .separator(),
             item("Bigger", #selector(biggerFont(_:)), "="),

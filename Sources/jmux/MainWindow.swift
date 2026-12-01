@@ -5,7 +5,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     let state: AppState
     private let split = NSSplitViewController()
     private let content = NSView()
-    private var sidebarItem: NSSplitViewItem!
+    var sidebarItem: NSSplitViewItem!
 
     init(state: AppState) {
         self.state = state
@@ -254,7 +254,7 @@ final class TabButton: NSView {
         layer?.cornerRadius = 6
         layer?.backgroundColor = selected ? NSColor(white: 1, alpha: 0.10).cgColor : NSColor.clear.cgColor
         let t = pane.title.trimmingCharacters(in: .whitespaces)
-        let name = pane.url != nil ? pane.webLabel : t.isEmpty ? (pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent) : t
+        let name = pane.name ?? (pane.url != nil ? pane.webLabel : t.isEmpty ? (pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent) : t)
         let label = NSTextField(labelWithString: name)
         label.font = .systemFont(ofSize: 11, weight: selected ? .semibold : .regular)
         label.textColor = selected ? .labelColor : .secondaryLabelColor

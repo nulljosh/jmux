@@ -14,6 +14,8 @@ final class Pane: ObservableObject, Identifiable {
     /// Set for a browser pane: it shows this page instead of a shell.
     var url: URL?
     @Published var webTitle = ""
+    /// Set by Rename Tab (⇧⌘T); wins over the shell title.
+    var name: String?
     lazy var view: PaneView = PaneView(pane: self)
 
     init(cwd: String, url: URL? = nil) { self.cwd = cwd; self.url = url }

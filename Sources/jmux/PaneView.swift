@@ -58,6 +58,13 @@ final class TermView: LocalProcessTerminalView {
 
     override func bell(source: Terminal) { onBell?() }
 
+    // ⌘⌫ deletes to line start (^U), like Terminal and Ghostty. SwiftTerm drops it otherwise.
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        if e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.keyCode == 51,
+           window?.firstResponder === self { send([0x15]); return true }
+        return super.performKeyEquivalent(with: e)
+    }
+
     // Layout passes during a split can briefly propose a sliver (14×0). Resizing the pty to that makes
     // shells redraw their prompt for a one-column screen and wipe the lines above, so skip those sizes.
     override func setFrameSize(_ newSize: NSSize) {

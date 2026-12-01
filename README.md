@@ -4,11 +4,11 @@
 <a href="https://github.com/nulljosh/jmux/actions/workflows/ci.yml"><img src="https://github.com/nulljosh/jmux/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS 13+">
 <img src="https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift 5.9">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
 <a href="https://github.com/nulljosh/jmux/stargazers"><img src="https://img.shields.io/github/stars/nulljosh/jmux?logo=github" alt="Stars"></a>
 </p>
 
-<p align="center"><b>Every agent. One window.</b> A vertical-tab terminal that tells you which coding agent needs you.<br>Native AppKit + SwiftUI on <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. No Electron. <a href="https://jmux.jaybulb.com">jmux.jaybulb.com</a></p>
+<p align="center"><b>Every agent. One window.</b> A vertical-tab terminal that tells you which coding agent needs you.<br>Native AppKit + SwiftUI on <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. No Electron.</p>
 
 ## Features
 
@@ -63,6 +63,8 @@ Claude Code, in `~/.claude/settings.json`:
 | ⇧⌘I | Notifications |
 | ⇧⌘K | Mark all read |
 | ⇧⌘R | Rename workspace |
+| ⇧⌘T | Rename tab |
+| ⌘⌫ | Delete to line start |
 | ⌘F | Find |
 | ⌘B | Toggle sidebar |
 | ⌘= / ⌘- / ⌘0 | Text size |
@@ -89,4 +91,4 @@ font-size = 14
 
 zsh (a `ZDOTDIR` shim) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
 
-Next up is in [roadmap.md](roadmap.md). MIT licence.
+Next up is in [roadmap.md](roadmap.md). Apache 2.0 licence.

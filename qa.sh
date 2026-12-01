@@ -98,6 +98,8 @@ check "keyDown reaches the shell" "$($CLI screen)" "^typed-ok"
 check "⌘N new workspace" "$($CLI key n cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "3"
 check "⌘W closes last pane → closes workspace" "$($CLI key w cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "2"
 $CLI select 2 >/dev/null
+check "⌘B hides sidebar" "$($CLI key b cmd >/dev/null; sleep 0.5; $CLI sidebar)" collapsed
+$CLI key b cmd >/dev/null; sleep 0.5
 check "⌘D splits" "$($CLI key d cmd >/dev/null; field 2)" "4"
 check "⇧⌘↩ zooms" "$($CLI key '\r' cmd,shift >/dev/null; field 7)" "true"
 $CLI key '\r' cmd,shift >/dev/null

@@ -14,8 +14,8 @@ Ordered by what you touch every day first, polish before novelty. One row per mi
 | 5 | Command palette (⇧⌘P): fuzzy search over actions and workspaces | cmux, Termius | M | 0.7.0 | done |
 | 6 | Open a workspace that runs a command (`jmux new --cmd`, `jmux ssh host`) | cmux, Termius, Core Shell | S | 0.8.0 | done |
 | 7 | Linked pull request number + state on the branch line (via `gh`, when installed) | cmux | M | 0.9.0 | done |
-| 8 | Agent state per pane: working, blocked, idle (not just "rang") | herdr | M | 4.1.0 | todo |
-| 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.2.0 | todo |
+| 8 | Agent state per pane: working, blocked, idle (not just "rang") | herdr | M | 4.2.0 | todo |
+| 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.3.0 | todo |
 | 10 | Detach and reattach: panes keep running when the window closes | herdr | L | later | — |
 | 11 | Saved ssh machines in one combined list | herdr, Termius | M | later | — |
 | — | In-app browser pane (port chips open in it) | cmux | L | 4.0.0 | done |
@@ -29,4 +29,7 @@ Skipped on purpose: SFTP / vaults / cloud sync (Termius), AI autocomplete (Termi
 | 2.0.0 | Brand kit + design system (site/brand, tokens.css, BRAND.md); Download for Mac (GitHub release zip) | done |
 | 3.0.0 | Tabs inside a pane; Settings window (⌘,) | done |
 | 4.0.0 | Browser pane; port chips open in it | done |
+| 4.1.0 | Rename tab (⇧⌘T), ⌘⌫ clears the line, ⌘B fixed, Apache 2.0 | done |
+| 4.2.0 | Agent state per pane: working, blocked, idle | todo |
+| 4.3.0 | `jmux wait <pane>` | todo |
 | 5.0.0 | Polish pass, DMG, Homebrew cask | todo |
