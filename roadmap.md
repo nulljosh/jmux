@@ -33,3 +33,6 @@ Skipped on purpose: SFTP / vaults / cloud sync (Termius), AI autocomplete (Termi
 | 4.2.0 | Agent state per pane: working, blocked, idle | todo |
 | 4.3.0 | `jmux wait <pane>` | todo |
 | 5.0.0 | Polish pass, DMG, Homebrew cask | todo |
+
+## Ingested 2026-12-07
+- [ ] GitHub tests failing. Improve CI/CD.
