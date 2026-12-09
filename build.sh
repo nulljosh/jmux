@@ -3,11 +3,15 @@
 set -e
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-swift build -c release
+if [ -n "$UNIVERSAL" ]; then  # Apple Silicon + Intel, for releases
+  ARCH="--arch arm64 --arch x86_64"
+fi
+swift build -c release $ARCH
+BIN=$(swift build -c release $ARCH --show-bin-path)
 APP=build/jmux.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin"
-cp .build/release/jmux "$APP/Contents/MacOS/jmux"
+cp "$BIN/jmux" "$APP/Contents/MacOS/jmux"
 cp bin/jmux "$APP/Contents/Resources/bin/jmux"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"

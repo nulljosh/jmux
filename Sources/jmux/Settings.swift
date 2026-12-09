@@ -103,6 +103,7 @@ struct SettingsView: View {
             } header: { Text("Config file") } footer: {
                 Text("jmux reads ~/.config/ghostty/config first, then this file. Settings writes here.").font(.caption)
             }
+            UpdateSection()
         }
         .formStyle(.grouped)
         .frame(width: 480)

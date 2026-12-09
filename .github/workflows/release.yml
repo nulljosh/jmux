@@ -1,0 +1,27 @@
+name: Release
+# Builds a universal (Apple Silicon + Intel) jmux.zip and attaches it to the release.
+# Runs on a v* tag push, or by hand for an existing tag (re-uploads the zip).
+on:
+  push: {tags: ["v*"]}
+  workflow_dispatch:
+    inputs:
+      tag: {description: "Existing tag, e.g. v4.1.0", required: true}
+permissions: {contents: write}
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.tag || github.ref }}", fetch-depth: 0}
+      - name: Use current build scripts (older tags predate UNIVERSAL)
+        run: git checkout ${{ github.sha }} -- build.sh scripts/package.sh
+      - run: UNIVERSAL=1 ./scripts/package.sh
+      - name: Check both chips
+        run: lipo -archs build/jmux.app/Contents/MacOS/jmux | tee /dev/stderr | grep -q 'x86_64 arm64\|arm64 x86_64'
+      - name: Upload
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" build/jmux.zip --clobber
