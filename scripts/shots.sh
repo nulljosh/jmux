@@ -7,6 +7,7 @@ OUT=$(cd "${1:?out dir}" && pwd)
 APP=build/jmux.app/Contents/MacOS/jmux
 H=$(cd "$(mktemp -d /tmp/jmuxdemo.XXXX)" && pwd -P)   # resolved, so prompts report the same path
 mkdir -p "$H/qa" "$H/code" "$H/.config/ghostty"
+unset JMUX_PANE_ID JMUX_WORKSPACE_ID   # when run from inside jmux, these would point at the real app's panes
 export JMUX_QA=1 JMUX_HOME="$H" JMUX_QA_DIR="$H/qa" JMUX_SOCKET="$H/qa/jmux.sock" XDG_CONFIG_HOME="$H/.config"
 printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$H/gh"; chmod +x "$H/gh"; export JMUX_GH="$H/gh"
 cat > "$H/.zshrc" <<'Z'
@@ -15,7 +16,37 @@ Z
 CLI=bin/jmux
 mkrepo() { git init -q -b main "$H/code/$1"; git -C "$H/code/$1" -c user.name=demo -c user.email=demo@example.invalid commit -q --allow-empty -m init; }
 for r in acme-api acme-web docs; do mkrepo $r; done
-git -C "$H/code/acme-api" checkout -q -b feat/token-refresh; touch "$H/code/acme-api/refresh.ts"
+A="$H/code/acme-api"; git -C "$A" checkout -q -b feat/token-refresh; mkdir -p "$A/src/auth"
+cat > "$A/src/auth/refresh.ts" <<'T'
+import { Session } from "./session";
+
+export async function withToken(session: Session, req: Request) {
+  const token = session.accessToken;
+  const res = await fetch(req, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    throw new Error("token expired");
+  }
+  return res;
+}
+T
+printf 'export class Session {\n  accessToken = "";\n  signOut() {\n    this.accessToken = "";\n  }\n}\n' > "$A/src/auth/session.ts"
+git -C "$A" add -A; git -C "$A" -c user.name=demo -c user.email=demo@example.invalid commit -q -m "auth: tokens"
+cat > "$A/src/auth/refresh.ts" <<'T'
+import { Session } from "./session";
+
+export async function withToken(session: Session, req: Request) {
+  const send = (token: string) =>
+    fetch(req.clone(), { headers: { Authorization: `Bearer ${token}` } });
+  let res = await send(session.accessToken);
+  if (res.status === 401) {
+    // Expired mid-request: refresh once, then retry with the new token.
+    await session.refresh();
+    res = await send(session.accessToken);
+  }
+  return res;
+}
+T
+printf 'export class Session {\n  accessToken = "";\n  queued: Request[] = [];\n  async refresh() { /* … */ }\n  signOut() {\n    this.accessToken = "";\n    this.queued = [];\n  }\n}\n' > "$A/src/auth/session.ts"
 
 # Scene scripts (each clears, prints, then keeps running so the pane reads as busy)
 cat > "$H/agent.sh" <<'S'
@@ -30,7 +61,7 @@ printf " ${g}●${r} Bash ${c}npm test -- auth${r}\n"
 printf "   ${d}⎿${r}  ${g}✓ 46 passed${r} ${d}(2.1s)${r}\n"
 printf " ${g}●${r} Edit ${c}src/auth/session.ts${r}\n"
 printf "   ${d}⎿${r}  ${g}+4${r} ${d}−1${r}  drop queued requests on sign-out\n\n"
-printf " ${b}Run the full suite before opening the PR?${r}  ${d}(y/n)${r} "
+printf " ${y}✻${r} Running the full suite… ${d}(esc to interrupt)${r}"
 sleep 100000
 S
 cat > "$H/diff.sh" <<'S'
@@ -70,11 +101,10 @@ i=0; until $CLI ping 2>/dev/null | grep -q pong || [ $i -gt 60 ]; do sleep 0.1; 
 # Workspace 1 (from launch): the agent at work, split three ways
 $CLI rename "auth refactor" >/dev/null
 $CLI send "cd ~/code/acme-api\n" >/dev/null; sleep 0.6; $CLI send "sh ~/agent.sh\n" >/dev/null
-$CLI split right >/dev/null
-$CLI send "sh ~/diff.sh\n" >/dev/null
+AGENT=$(printf 'panes\n' | nc -U "$JMUX_SOCKET" | head -1)
+$CLI review >/dev/null; sleep 1   # the agent's diff, open for comments
 $CLI split down >/dev/null
-$CLI send "sh ~/tests.sh\n" >/dev/null
-TOPRIGHT=$(printf 'panes\n' | nc -U "$JMUX_SOCKET" | sed -n 2p)
+$CLI send "cd ~/code/acme-api; sh ~/tests.sh\n" >/dev/null
 # Workspace 2: a dev server with a listening port
 $CLI new "$H/code/acme-web" "web" --cmd "sh ~/server.sh" >/dev/null
 # Workspace 3: an agent that wants permission
@@ -89,8 +119,13 @@ $CLI key '[' cmd >/dev/null; $CLI key '[' cmd >/dev/null   # focus the agent pan
 sleep 5.5   # ports scan + git
 JMUX_PANE_ID=$SB $CLI notify "storybook" "Build finished in 42s" >/dev/null
 $CLI clear >/dev/null    # read: shows as a grey status line
+$CLI agent working "$AGENT" >/dev/null
+$CLI status "Retrying expired tokens" "$AGENT"
+$CLI progress 0.6 "$AGENT"
+$CLI agent blocked "$DOCS" >/dev/null
 JMUX_PANE_ID=$DOCS $CLI notify "Claude Code" "Claude needs your permission to run ./scripts/publish.sh" >/dev/null
-JMUX_PANE_ID=$TOPRIGHT $CLI notify "git" "2 files changed" >/dev/null
+$CLI pin on 1 >/dev/null
+$CLI group acme-web web >/dev/null; $CLI group acme-web storybook >/dev/null
 sleep 1
 $CLI snapshot "$OUT/hero.png" >/dev/null
 

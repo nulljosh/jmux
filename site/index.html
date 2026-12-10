@@ -45,7 +45,7 @@
       <p class="note">Free and open source. macOS 13 or later.</p>
     </div>
     <div class="shot reveal">
-      <img src="img/hero.png" width="2400" height="1520" alt="jmux with four workspaces in the sidebar and an agent, a git diff and a test watcher split side by side. One pane has a blue attention ring.">
+      <img src="img/hero.png" width="2400" height="1520" alt="jmux with four workspaces in the sidebar: a pinned one where an agent is working, two grouped under acme-web, and one in orange that needs you. The agent sits beside a review of its diff and a test watcher.">
     </div>
   </section>
 
@@ -53,7 +53,7 @@
     <div class="wrap">
       <p class="label reveal">Attention</p>
       <h2 class="reveal">It taps you on the shoulder.</h2>
-      <p class="intro reveal">When Claude Code, Codex or a long build needs you, its pane gets a blue ring, its workspace lights up and the Dock shows a badge. <kbd>⇧⌘U</kbd> jumps straight there.</p>
+      <p class="intro reveal">Every agent shows as working, blocked or idle. When Claude Code, Codex or a long build needs you, its pane gets a ring, its workspace turns orange and the Dock shows a badge. <kbd>⇧⌘U</kbd> jumps straight there, or answer from the Waiting on you list without leaving what you're doing.</p>
       <div class="tiles">
         <div class="tile reveal">
           <h3>Everything at a glance.</h3>
@@ -62,32 +62,66 @@
         </div>
         <div class="tile reveal">
           <h3>A ring where it matters.</h3>
-          <p>Bell, OSC 9 / 777 notifications, Claude Code hooks or <code>jmux notify</code>. Long commands ring when they finish.</p>
+          <p>Bell, OSC 9 / 777 notifications, Claude Code and Codex hooks or <code>jmux notify</code>. Long commands ring when they finish, and a second ⌘W is needed to close a busy agent.</p>
           <div class="crop ring" role="img" aria-label="A split pane with a blue ring and an unread dot in its header"></div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="chapter center" id="splits">
+  <section class="chapter" id="agents">
+    <div class="wrap">
+      <p class="label reveal">Agents</p>
+      <h2 class="reveal">Built for a team of agents.</h2>
+      <p class="intro reveal">Run several at once, each on its own branch, and stay the one who decides.</p>
+      <div class="cards">
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6v20M22 6v20M6 11h8M18 21h8"/></svg>
+          <h3>Review the diff.</h3><p>The agent's uncommitted changes open beside it. Click any line to comment, then send every comment back as one message. <kbd>⌥⌘D</kbd></p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="3"/><path d="M16 6v20M16 16h12"/></svg>
+          <h3>Teams as splits.</h3><p>Turn on <code>tmux = true</code> and Claude Code's teammates open as named jmux splits, no tmux needed.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="16" r="3"/><path d="M9 11v10M12 8h4a4 4 0 0 1 4 4v1"/></svg>
+          <h3>A branch each.</h3><p><code>jmux worktree feature-x</code> checks the branch out in its own folder and opens a workspace there, grouped with the repo.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h20v13H14l-6 5v-5H6z"/><path d="m12 14 3 3 5-5"/></svg>
+          <h3>Answer from anywhere.</h3><p>Allow, deny or reply to a blocked agent from the panel or the CLI. <code>jmux msg</code> queues notes for one that's busy.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c3 3 4.5 7 4.5 11S19 24 16 27c-3-3-4.5-7-4.5-11S13 8 16 5z"/></svg>
+          <h3>A browser they can use.</h3><p><code>jmux browser</code> lets an agent open a page, read it, click, fill forms, run scripts and see the console.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h16v20H8z"/><path d="M12 12h8M12 16h8M12 20h5"/></svg>
+          <h3>Waits that work.</h3><p><code>jmux wait</code> blocks until an agent is idle or blocked, so scripts can hand work from one agent to the next.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter alt center" id="splits">
     <div class="wrap">
       <p class="label reveal">Splits</p>
       <h2 class="reveal">Splits that remember.</h2>
-      <p class="intro reveal">Split right with <kbd>⌘D</kbd> or down with <kbd>⇧⌘D</kbd>, drag the dividers, zoom one pane with <kbd>⇧⌘↩</kbd>. Quit and reopen: the layout, sizes and folders come back.</p>
+      <p class="intro reveal">Split right with <kbd>⌘D</kbd> or down with <kbd>⇧⌘D</kbd>, drag the dividers, zoom one pane with <kbd>⇧⌘↩</kbd>. Quit and reopen: the layout, folders, scrollback and agent sessions come back. With <code>detach = true</code> the shells never stop at all, through a quit, a crash or an update.</p>
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>42</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>229</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
   </section>
 
-  <section class="chapter alt center" id="palette">
+  <section class="chapter center" id="palette">
     <div class="wrap">
       <p class="label reveal">Command palette</p>
       <h2 class="reveal">Type what you want.</h2>
-      <p class="intro reveal">Every action and every workspace, fuzzy-matched as you type. Arrow keys, Return, done.</p>
+      <p class="intro reveal">Every action and every workspace, fuzzy-matched as you type. Arrow keys, Return, done. <kbd>⌥⌘F</kbd> searches the text of every pane instead.</p>
       <div class="palette-stage reveal">
         <img class="bg" src="img/hero.png" width="2400" height="1520" alt="" loading="lazy">
         <img class="fg" src="img/palette.png" width="1280" height="340" alt="The command palette filtering for “split”" loading="lazy">
@@ -95,7 +129,7 @@
     </div>
   </section>
 
-  <section class="chapter" id="cli">
+  <section class="chapter alt" id="cli">
     <div class="wrap">
       <p class="label reveal">Scriptable</p>
       <h2 class="reveal">Drive it from anywhere.</h2>
@@ -106,6 +140,7 @@
 <span class="p">$ </span>jmux ssh build-box --cmd "htop"
 <span class="p">$ </span>jmux split down
 <span class="p">$ </span>jmux send 'npm test\n'
+<span class="p">$ </span>jmux wait api --until idle
 <span class="p">$ </span>jmux notify "Build" "Tests passed"
 <span class="p">$ </span>jmux list
 <span class="c">1 * api        ~/code/api     ● 1
@@ -113,24 +148,18 @@
         </div>
         <div class="reveal">
           <h3>Claude Code, wired in.</h3>
-          <p>Two hooks in <code>~/.claude/settings.json</code> and each session rings its own pane when it needs you or finishes.</p>
-          <pre>"hooks": {
-  "Notification": [{ "hooks": [{
-    "type": "command",
-    "command": "~/.local/bin/jmux claude-hook || true"
-  }] }],
-  "Stop": [{ "hooks": [{
-    "type": "command",
-    "command": "~/.local/bin/jmux claude-hook stop || true"
-  }] }]
-}</pre>
+          <p>One command adds jmux's hooks to Claude Code (and Codex), keeping a backup. Each session then shows whether it's working, blocked or done, gets a name from its first prompt, and comes back with <code>--resume</code> after a relaunch.</p>
+          <pre><span class="p">$ </span>jmux hooks setup
+<span class="c">Claude Code: hooks added (backup kept)
+Codex: notify added</span></pre>
+          <p>Or from Settings, under Agents.</p>
           <p class="note">Outside jmux the hook does nothing, so it's safe to leave on.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="chapter alt" id="more">
+  <section class="chapter" id="more">
     <div class="wrap">
       <p class="label reveal">And the rest</p>
       <h2 class="reveal">Small things, done right.</h2>
@@ -141,11 +170,11 @@
         </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="8"/><path d="m20 20 7 7"/></svg>
-          <h3>Find in scrollback.</h3><p>Search the focused pane with case, regex and whole-word options. <kbd>⌘F</kbd></p>
+          <h3>Find anything.</h3><p>Search one pane with case, regex and whole-word options, <kbd>⌘F</kbd>, or every pane at once, <kbd>⌥⌘F</kbd>.</p>
         </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="4"/><path d="m9 13 4 3-4 3M16 20h7"/></svg>
-          <h3>Your Ghostty config.</h3><p>Font, colours, palette and <code>theme</code> are read from Ghostty's config if you have one.</p>
+          <h3>Preview files.</h3><p>⌘-click a markdown file or an image and it opens rendered beside the shell, refreshing whenever it's saved.</p>
         </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="12" r="3"/><path d="M9 11v10M23 15c0 5-6 4-12 7"/></svg>
@@ -153,7 +182,7 @@
         </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h4l3-7 5 14 3-7h7"/></svg>
-          <h3>Ports, found.</h3><p>Anything listening under a workspace's shells appears as a chip, like <code>:3000</code>.</p>
+          <h3>Pins, colours, groups.</h3><p>Right-click a workspace to pin it to the top, colour its badge or group it with others under a header.</p>
         </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8z"/><path d="m12 16 3 3 6-6"/></svg>
@@ -167,9 +196,12 @@
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
-      <p class="intro reveal">Download the app, unzip it and move it to Applications. It isn't notarized yet, so the first time, right-click it and choose Open. Or build it yourself with Xcode 15 or later:</p>
+      <p class="intro reveal">Download the app and move it to Applications. It isn't notarized yet, so the first time, right-click it and choose Open. It updates itself after that. With Homebrew, or building it yourself with Xcode 15 or later:</p>
       <div class="install reveal">
-        <pre id="cmd"><span class="p">$ </span>git clone https://github.com/nulljosh/jmux
+        <pre id="cmd"><span class="p">$ </span>brew tap nulljosh/jmux https://github.com/nulljosh/jmux
+<span class="p">$ </span>brew install --cask jmux
+<span class="c"># or</span>
+<span class="p">$ </span>git clone https://github.com/nulljosh/jmux
 <span class="p">$ </span>cd jmux &amp;&amp; ./build.sh install</pre>
         <div class="ctas">
           <a class="btn" href="https://github.com/nulljosh/jmux/releases/latest/download/jmux.zip">Download for Mac</a>
@@ -188,13 +220,13 @@
         <tbody>
           <tr><th>Runs on</th><td>macOS 13+</td><td>macOS 14+</td><td>Any terminal</td></tr>
           <tr><th>Built with</th><td>Swift, native</td><td>Swift, native</td><td>Rust TUI</td></tr>
-          <tr><th>Attention rings</th><td>Yes</td><td>Yes</td><td>Working, blocked, idle</td></tr>
+          <tr><th>Attention rings</th><td>Working, blocked, idle</td><td>Yes</td><td>Working, blocked, idle</td></tr>
           <tr><th>Socket CLI</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-          <tr><th>Detach and reattach</th><td>Layout restores</td><td>Layout restores</td><td>Processes keep running</td></tr>
+          <tr><th>Detach and reattach</th><td>Processes keep running (opt-in)</td><td>Layout restores</td><td>Processes keep running</td></tr>
           <tr><th>Licence</th><td>Apache 2.0</td><td>Open source</td><td>Apache 2.0</td></tr>
         </tbody>
       </table></div>
-      <p class="note">Based on each project's public README, November 2026.</p>
+      <p class="note">Based on each project's public README, November 2026. jmux as of 8.0, December 2026.</p>
     </div>
   </section>
 
@@ -207,7 +239,7 @@
       </details>
       <details>
         <summary>Which agents does it work with?</summary>
-        <p>Anything that runs in a terminal: Claude Code, Codex, Aider, Gemini CLI, or a plain build. Rings come from the bell, OSC 9, 99 and 777 notifications, Claude Code hooks, or <code>jmux notify</code>.</p>
+        <p>Anything that runs in a terminal: Claude Code, Codex, Aider, Gemini CLI, or a plain build. Claude Code and Codex get full working, blocked and idle states through <code>jmux hooks setup</code>. Anything else can report with <code>jmux agent</code>, <code>jmux status</code> or <code>jmux notify</code>, or just ring the bell.</p>
       </details>
       <details>
         <summary>Do I need Ghostty?</summary>
@@ -215,7 +247,7 @@
       </details>
       <details>
         <summary>Does it change my shell setup?</summary>
-        <p>No. zsh panes load your normal config through a small <code>ZDOTDIR</code> shim that adds two hooks: one reports the folder, one reports the running command. Your dotfiles are untouched.</p>
+        <p>No. zsh and bash panes load your normal config through a small shim that adds two hooks: one reports the folder, one reports the running command and where each prompt starts. Your dotfiles are untouched.</p>
       </details>
       <details>
         <summary>What does it cost?</summary>
@@ -247,6 +279,7 @@
       <h3><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4a7 7 0 0 0-7 7v5l-3 5h20l-3-5v-5a7 7 0 0 0-7-7z"/><path d="M13 25a3 3 0 0 0 6 0"/></svg>Features</h3>
       <ul>
         <li><a href="#attention">Attention rings</a></li>
+        <li><a href="#agents">Agents</a></li>
         <li><a href="#splits">Splits</a></li>
         <li><a href="#palette">Command palette</a></li>
       </ul>
