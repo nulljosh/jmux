@@ -18,6 +18,7 @@ struct Sidebar: View {
                             ws.customName = draft.trimmingCharacters(in: .whitespaces).isEmpty ? nil : draft
                             renaming = nil
                             state.save(); state.objectWillChange.send()
+                            if state.selected === ws { state.focus(ws.focused) }
                         }
                         .contentShape(Rectangle())
                         .onTapGesture { state.select(ws) }
@@ -56,6 +57,7 @@ private struct Row: View {
     @Binding var draft: String
     let openPort: (Int) -> Void
     let commit: () -> Void
+    @FocusState private var fieldFocused: Bool
 
     // Selected rows are a solid accent card; everything inside switches to white.
     private var primary: Color { selected ? .white : Color.primary.opacity(0.88) }
@@ -78,6 +80,15 @@ private struct Row: View {
                     TextField("Name", text: $draft, onCommit: commit)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 13, weight: .semibold))
+                        .focused($fieldFocused)
+                        .onAppear {
+                            // Pull focus off the terminal, then select the old name so typing replaces it.
+                            DispatchQueue.main.async {
+                                NSApp.keyWindow?.makeFirstResponder(nil)
+                                fieldFocused = true
+                                DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+                            }
+                        }
                 } else {
                     HStack(spacing: 6) {
                         Text(ws.displayName)
