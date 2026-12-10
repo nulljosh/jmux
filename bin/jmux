@@ -146,6 +146,19 @@ case "$cmd" in
           req notify "Claude Code" "${msg:-Needs your input}" "$JMUX_PANE_ID" ;;
       esac
     } 3>&1 >/dev/null ;;
+  events)  # jmux events [--since N] [--once] | jmux events head: follow what happens, one line each: seq, type, workspace, pane, detail
+    since=""; once=0
+    [ "${1:-}" = head ] && { req events head; exit 0; }
+    while [ $# -gt 0 ]; do case "$1" in --since) since=$2; shift 2 ;; --once) once=1; shift ;; *) shift ;; esac; done
+    [ -n "$since" ] || since=$(req events head) || exit 0
+    while :; do
+      if [ $once = 1 ]; then req events "$since" 0; exit 0; fi
+      out=$(req events "$since" 45) || exit 0
+      [ -S "$SOCK" ] || exit 0
+      [ -n "$out" ] || continue
+      printf '%s\n' "$out"
+      since=$(printf '%s\n' "$out" | tail -1 | cut -f1)
+    done ;;
   ""|help|-h|--help)
     cat <<'H'
 jmux — vertical-tab terminal for agents (macOS 13+)
@@ -183,6 +196,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux msg <pane|ws> <text>    message another agent: typed now if idle, else handed over at its next stop
   jmux inbox [pane]            messages to this pane (queued or delivered)
   jmux waiting                 agents waiting on you
+  jmux run [name]              list this project's jmux.json commands, or run one in a new pane
+  jmux events [--since N] [--once]  follow events: working, blocked, idle, off, notify, workspace-new/close, exit
   jmux allow|deny <pane|ws>    answer a permission prompt without switching to it
   jmux reply <pane|ws> <text>  answer an agent's question
   jmux resume "<command>"      how to bring this pane's agent back after a relaunch

@@ -21,7 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         palette.onClosed = { [weak self] in if let p = self?.state.selected?.focused { self?.state.focus(p) } }
         server = SocketServer(path: state.socketPath) { [weak self] f, reply in
             guard let self else { return reply("error") }
-            if f.first == "browser" { self.browserCommand(f, reply: reply) } else { reply(self.handle(f)) }
+            if f.first == "browser" { self.browserCommand(f, reply: reply) }
+            else if f.first == "events" {
+                // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
+                if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }
+                let since = f.count > 1 ? Int(f[1]) ?? 0 : 0
+                let secs = min(f.count > 2 ? Double(f[2]) ?? 0 : 0, 50)
+                self.state.eventLog.wait(since: since, seconds: secs, reply: reply)
+            }
+            else { reply(self.handle(f)) }
         }
         server.start()
         // The iPhone app: same commands, through the remote allowlist.
@@ -177,6 +185,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "reply": return state.decide(p, .reply(arg(3) ?? ""))
             default: return "error: decide allow|deny|reply"
             }
+        case "run": // run [name]: the project's jmux.json commands, or run one in a new pane to the right
+            guard let n = arg(1), !n.isEmpty else {
+                guard let pc = state.projectCommands(from: state.selected?.focused.cwd) else { return "error: no jmux.json here or above" }
+                return pc.commands.map { "\($0.name)\t\($0.command)" }.joined(separator: "\n")
+            }
+            return state.runProjectCommand(n)
         case "waiting": // panes whose agent waits on you: id, workspace, why
             return state.waiting.map { p in
                 "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"

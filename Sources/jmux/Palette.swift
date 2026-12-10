@@ -286,6 +286,13 @@ extension AppDelegate {
         items.append(PaletteItem(title: "Set Up Agent Hooks", symbol: "link", shortcut: nil) { [weak self] in
             _ = try? Hooks.setupClaude(); _ = try? Hooks.setupCodex(); self?.showSettings(nil)
         })
+        if let pc = state.projectCommands(from: state.selected?.focused.cwd) {
+            for c in pc.commands {
+                items.append(PaletteItem(title: "Run \(c.name)", subtitle: c.command, symbol: "play", shortcut: nil) { [weak self] in
+                    self?.state.runProjectCommand(c.name)
+                })
+            }
+        }
         for (i, ws) in state.workspaces.enumerated() {
             items.append(PaletteItem(title: ws.displayName, subtitle: ws.branch.map { "\($0) · \(ws.shortCwd)" } ?? ws.shortCwd,
                                      symbol: "rectangle.stack", shortcut: i < 9 ? "⌘\(i + 1)" : nil) { [weak self] in self?.state.select(ws) })

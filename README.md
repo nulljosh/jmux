@@ -27,6 +27,8 @@
 - **Preview files.** ⌘-click a markdown file or an image (or run `jmux preview <file>`) to open it rendered beside the shell. It refreshes whenever the file is saved. `preview = off` sends them to your editor instead.
 - **A workspace per branch.** `jmux worktree feature-x` checks the branch out in its own git worktree beside the repo and opens a workspace there, grouped with the repo, so several agents can work on separate branches at once. `jmux worktree remove` cleans it up and keeps the branch.
 - **A browser agents can use.** `jmux browser open <url>` opens a page in a pane; `snapshot` lists its headings and controls with refs (e1, e2…), then `click`, `fill`, `press`, `eval`, `console`, `wait` and `screenshot` act on it. An agent can check its own web app without a separate browser tool.
+- **Project commands.** Put a `jmux.json` in a repo, `{"commands": {"Dev server": "npm run dev", "Tests": "npm test"}}`, and each one is in the palette (⇧⌘P, "Run Dev server") and in `jmux run`. It opens in a pane to the right, in the project folder, named after the command.
+- **Events and automations.** `jmux events` prints what happens as it happens: an agent starts working, gets blocked or goes idle, a notification, a workspace opening or closing, a shell exiting. Add `on-blocked = say "an agent needs you"` (or `on-idle`, `on-notify`, `on-exit`…) to the config to run a command on any of them.
 - **Claude Code teams as splits.** With `tmux = true`, panes get a `tmux` that speaks to jmux, so tools that drive tmux panes, like Claude Code's agent teams, open their teammates as native jmux splits, named in each pane's header.
 - **Shells that outlive the app.** With `detach = true`, every shell runs in a small helper (`jmuxd`), so quitting, a crash or an update leaves your agents running and jmux reattaches to them, output and all.
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
@@ -78,6 +80,8 @@ jmux worktree feature-x --cmd claude          # a workspace on its own git workt
 jmux pin; jmux color teal; jmux group api     # keep it on top, colour its badge, group it
 jmux browser open localhost:3000              # then: snapshot, click e3, fill e4 "hi", eval, console, screenshot
 jmux resume                                   # print how this pane's agent comes back after a relaunch
+jmux run; jmux run tests                      # list the project's jmux.json commands; run one in a pane to the right
+jmux events | grep blocked                    # follow events: seq, type, workspace, pane, detail (tab-separated)
 ```
 
 Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → Agents → Set Up. It adds the hooks below to `~/.claude/settings.json` and a `notify` line to `~/.codex/config.toml`, keeps your other hooks, and saves the old file as `.jmux-backup`. `jmux hooks remove` takes them out again. By hand:
@@ -144,6 +148,9 @@ resume-agents = false        # don't resume agents after a relaunch
 restore-scrollback = false   # don't bring back each pane's recent text
 auto-name-command = claude -p --model haiku "Title this task in 2 to 5 words"   # prompt on stdin; default is a quick local guess
 auto-name = off              # keep folder names
+on-blocked = say "an agent needs you"   # run on an event: on-working, on-blocked, on-idle, on-off, on-notify,
+                                        # on-workspace-new, on-workspace-close, on-exit, on-run. The command gets
+                                        # JMUX_EVENT, JMUX_WORKSPACE, JMUX_PANE_ID and JMUX_DETAIL
 theme = Catppuccin Mocha     # any Ghostty theme (Catppuccin Mocha ships with jmux)
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14

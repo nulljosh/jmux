@@ -92,10 +92,14 @@ extension AppState {
         case "respawn-pane", "respawnp":
             // There's always a shell under a jmux pane, so "run this instead" becomes: stop what's running, type it.
             guard let p = target else { return fail("can't find pane") }
-            if flags["k"] != nil { p.view.term.send(txt: "\u{3}") }
+            let kill = flags["k"] != nil
+            if kill { p.view.term.send(txt: "\u{3}") }
             let cd = flags["c"].map { "cd " + Self.shq($0) + " && " } ?? ""
             let run = Self.envPrefix(flags["e"]) + rest.joined(separator: " ")
-            if !run.isEmpty || !cd.isEmpty { p.view.term.send(txt: cd + run + "\r") }
+            if !run.isEmpty || !cd.isEmpty {
+                // bash drops whatever was typed ahead when the Ctrl-C lands, so give it a moment to draw a fresh prompt.
+                DispatchQueue.main.asyncAfter(deadline: .now() + (kill ? 0.3 : 0)) { [weak p] in p?.view.term.send(txt: cd + run + "\r") }
+            }
             return TmuxResult()
 
         case "kill-pane", "killp":

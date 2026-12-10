@@ -44,6 +44,9 @@ final class SocketServer {
         let c = Darwin.accept(fd, nil, nil)
         guard c >= 0 else { return }
         _ = fcntl(c, F_SETFD, FD_CLOEXEC)
+        // A client that gave up (a killed `jmux events`) must not take jmux down with SIGPIPE when the reply lands.
+        var one: Int32 = 1
+        setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         // Each request on its own thread, so one waiting on a page doesn't hold up the rest.
         DispatchQueue.global().async { [weak self] in self?.serve(c) }
     }

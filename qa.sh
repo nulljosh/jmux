@@ -515,6 +515,33 @@ check "...and phones can't connect" "$($PROBE "$RL" ping; echo "rc=$?")" "rc=1"
 unset PROBE_HOST
 $CLI select "$($CLI list | grep -n ' phone ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
 
+# Events, automations and project commands (8.2)
+mkdir -p "$DIR/ev/app/src" "$DIR/cfg/jmux"
+printf '{"commands": [{"name": "Hello", "command": "echo hi-from-$((40+2))"}, {"name": "Tests", "command": "echo t"}]}' > "$DIR/ev/app/jmux.json"
+printf 'on-blocked = echo "$JMUX_EVENT|$JMUX_WORKSPACE|$JMUX_DETAIL" >> %s/auto.log\n' "$DIR" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+EVH=$($CLI events head)
+check "events head is a sequence number" "$EVH" "^[0-9][0-9]*$"
+$CLI events --since "$EVH" > "$DIR/follow.txt" 2>/dev/null & EVF=$!
+$CLI new "$DIR/ev/app/src" evws >/dev/null; sleep 1
+EVP=$($CLI list --json | python3 -c "import json,sys; print([p['id'] for w in json.load(sys.stdin) if w['name']=='evws' for p in w['panes']][0])")
+JMUX_PANE_ID=$EVP $CLI agent working >/dev/null; JMUX_PANE_ID=$EVP $CLI notify Claude "needs permission" >/dev/null; JMUX_PANE_ID=$EVP $CLI agent blocked >/dev/null
+i=0; until grep -q blocked "$DIR/follow.txt" 2>/dev/null || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+EVS=$($CLI events --once --since "$EVH" | cut -f2,3 | tr '\t\n' ': ')
+check "events log new workspaces, agent states and notifications in order" "$EVS" "workspace-new:evws working:evws notify:evws blocked:evws"
+check "jmux events follows them live" "$(cut -f2 "$DIR/follow.txt" | tr '\n' ' ')" "workspace-new working notify blocked"
+kill $EVF 2>/dev/null; pkill -f "nc -U $DIR/jmux.sock" 2>/dev/null
+i=0; until [ -s "$DIR/auto.log" ] || [ $i -gt 25 ]; do sleep 0.2; i=$((i+1)); done
+check "on-blocked runs with the event in its environment" "$(cat "$DIR/auto.log" 2>/dev/null)" "^blocked|evws|needs permission$"
+check "jmux lists the project's jmux.json commands from a subfolder" "$($CLI run | cut -f1 | tr '\n' ' ')" "^Hello Tests $"
+check "...and runs one by prefix in a new pane" "$($CLI run hel)" "^ok$"
+i=0; until $CLI read 2>/dev/null | grep -q "hi-from-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...named after it, in the project folder" "$($CLI list --json | python3 -c "import json,sys; print([(p.get('name'),p['cwd']) for w in json.load(sys.stdin) if w['name']=='evws' for p in w['panes']])")" "'Hello', '[^']*/ev/app'"
+check "...that runs the command" "$($CLI read)" "hi-from-42"
+check "jmux survives a follower that hung up (no SIGPIPE)" "$($CLI ping)" "^pong$"
+check "an unknown command says so" "$($CLI run nope)" "^error: no command nope"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+$CLI select "$($CLI list | grep -n ' evws' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

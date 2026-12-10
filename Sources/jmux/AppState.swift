@@ -33,6 +33,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         return u
     }()
     var socketPath: String { supportDir.appendingPathComponent("jmux.sock").path }
+    /// Everything that happens, for `jmux events` and `on-<event>` automations (Events.swift).
+    let eventLog = EventLog()
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -44,6 +46,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         ws.customName = name
         let insertAt = selected.flatMap { s in workspaces.firstIndex { $0 === s } }.map { $0 + 1 } ?? workspaces.count
         workspaces.insert(ws, at: insertAt)
+        defer { emit("workspace-new", pane: ws.focused, workspace: ws, detail: dir) }
         ws.panes.forEach(wire)
         // Typed ahead: the shell reads it once its prompt is up.
         if let c = command, !c.isEmpty { ws.focused.view.term.send(txt: c + "\r") }
@@ -66,6 +69,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     func closeWorkspace(_ ws: Workspace, record: Bool = true) {
+        emit("workspace-close", pane: ws.focused, workspace: ws)
         if record { remember(ws.focused, workspace: ws) }
         ws.panes.forEach(killSession)
         ws.panes.forEach { $0.view.term.terminate() }
@@ -550,6 +554,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func setAgent(_ s: AgentState?, pane p: Pane) {
         guard p.agent != s else { return }
         p.agent = s
+        emit(s?.rawValue ?? "off", pane: p, detail: s == .blocked ? (p.workspace?.lastNote?.body ?? "") : (p.status ?? ""))
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
@@ -912,6 +917,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func notify(pane p: Pane, title: String, body: String) {
         guard let ws = p.workspace else { return }
         let n = Note(title: title.isEmpty ? ws.displayName : title, body: body, pane: p, workspaceName: ws.displayName)
+        defer { emit("notify", pane: p, detail: title.isEmpty ? body : "\(title): \(body)") }
         ws.lastNote = n
         if !isLooking(at: p) {
             p.unread = true
@@ -1007,7 +1013,11 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {
-        DispatchQueue.main.async { if let p = self.pane(for: source) { self.closePane(p) } }
+        DispatchQueue.main.async {
+            guard let p = self.pane(for: source) else { return }
+            self.emit("exit", pane: p, detail: exitCode.map(String.init) ?? "")
+            self.closePane(p)
+        }
     }
 
     // MARK: persistence — full layout, cwd per pane, names, selection
