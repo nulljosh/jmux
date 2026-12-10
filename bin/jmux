@@ -95,7 +95,10 @@ case "$cmd" in
         UserPromptSubmit|PreToolUse|PostToolUse)
           req agent working "$JMUX_PANE_ID"
           # Remember the session so a relaunch can pick it back up.
-          [ "$event" = UserPromptSubmit ] && [ -n "$sid" ] && req resume-cmd "claude --resume $sid" "$JMUX_PANE_ID" ;;
+          if [ "$event" = UserPromptSubmit ]; then
+            [ -n "$sid" ] && req resume-cmd "claude --resume $sid" "$JMUX_PANE_ID"
+            p=$(field prompt); [ -n "$p" ] && req auto-name "$(printf '%s' "$p" | cut -c1-400)" "$JMUX_PANE_ID"
+          fi ;;
         Stop)
           # Queued messages from other agents: hand them over and keep Claude going instead of stopping.
           reply=$(req inbox-take "$JMUX_PANE_ID")

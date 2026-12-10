@@ -283,6 +283,21 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Workspaces name themselves from the first prompt (5.2)
+$CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
+echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook
+check "the first prompt names the workspace" "$($CLI list | grep '^ *[0-9]* \*')" "Fix failing login tests"
+echo '{"hook_event_name":"UserPromptSubmit","prompt":"now refactor everything"}' | JMUX_PANE_ID=$AN $CLI claude-hook
+check "a later prompt doesn't rename it" "$($CLI list | grep '^ *[0-9]* \*')" "Fix failing login tests"
+$CLI rename "mine" >/dev/null
+check "a name set by hand wins" "$($CLI list | grep '^ *[0-9]* \*')" "mine"
+$CLI key w cmd,shift >/dev/null
+mkdir -p "$DIR/cfg/jmux"; printf 'auto-name-command = cat >/dev/null; echo Stub Title\n' > "$DIR/cfg/jmux/config"
+$CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
+echo '{"hook_event_name":"UserPromptSubmit","prompt":"anything at all"}' | JMUX_PANE_ID=$AN $CLI claude-hook; sleep 2
+check "auto-name-command can name it instead" "$($CLI list | grep '^ *[0-9]* \*')" "Stub Title"
+$CLI key w cmd,shift >/dev/null; rm -f "$DIR/cfg/jmux/config"
+
 # Keybinds from the config; the palette lists every menu action (5.0)
 mkdir -p "$DIR/cfg/jmux"; printf 'keybind = cmd+shift+y=split-right\nkeybind = cmd+d=none\nkeybind = cmd+j=no-such-action\n' > "$DIR/cfg/jmux/config"
 check "reload names a keybind that didn't apply" "$($CLI reload)" "no-such-action"

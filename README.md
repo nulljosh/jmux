@@ -14,7 +14,7 @@
 
 ## Features
 
-- **Sidebar workspaces.** Name, git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place.
+- **Sidebar workspaces.** Name (taken from the agent's first prompt until you set one), git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place.
 - **Agent state.** Each pane shows whether its agent is working, needs you or is idle, in the sidebar and the pane header. A workspace with a blocked agent turns orange. Claude Code hooks set it, and `jmux agent` sets it for any other agent. `jmux wait` lets one agent wait for another, and `jmux msg` hands it a message through its Stop hook instead of typing over its work.
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
@@ -107,6 +107,7 @@ command = fish               # what each pane runs; a line with spaces runs via 
 keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees a shortcut
 resume-agents = false        # don't resume agents after a relaunch
 restore-scrollback = false   # don't bring back each pane's recent text
+auto-name-command = claude -p --model haiku "Title this task in 2 to 5 words"   # prompt on stdin; default is a quick local guess
 theme = Catppuccin Mocha     # any Ghostty theme (Catppuccin Mocha ships with jmux)
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14

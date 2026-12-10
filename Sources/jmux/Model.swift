@@ -263,8 +263,12 @@ final class Workspace: ObservableObject, Identifiable {
 
     var panes: [Pane] { root.panes }
 
+    /// A title taken from the first prompt an agent got here. A name you set by hand wins over it.
+    @Published var autoName: String?
+
     var displayName: String {
         if let n = customName, !n.isEmpty { return n }
+        if let n = autoName, !n.isEmpty { return n }
         let t = focused.title.trimmingCharacters(in: .whitespaces)
         if !t.isEmpty { return t }
         if focused.cwd == Home.path { return "Home" }

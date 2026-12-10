@@ -580,6 +580,51 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         objectWillChange.send()
     }
 
+    // MARK: auto names
+
+    /// Name a workspace from the first prompt its agent gets, unless it has a name already.
+    /// `auto-name-command` in the config (prompt on stdin, title on stdout) replaces the built-in guess;
+    /// `auto-name = off` turns it off.
+    func autoName(_ ws: Workspace, from prompt: String) {
+        guard ws.customName == nil, ws.autoName == nil, ConfigFile.value("auto-name") != "off" else { return }
+        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        ws.autoName = Self.guessTitle(text)   // right away; a command may refine it below
+        ws.objectWillChange.send(); objectWillChange.send(); save()
+        guard let cmd = ConfigFile.value("auto-name-command"), !cmd.isEmpty else { return }
+        DispatchQueue.global().async { [weak self, weak ws] in
+            let t = Process(); t.executableURL = URL(fileURLWithPath: "/bin/zsh"); t.arguments = ["-lc", cmd]
+            let inp = Pipe(), out = Pipe(); t.standardInput = inp; t.standardOutput = out; t.standardError = FileHandle.nullDevice
+            guard (try? t.run()) != nil else { return }
+            inp.fileHandleForWriting.write(text.data(using: .utf8) ?? Data()); try? inp.fileHandleForWriting.close()
+            let data = out.fileHandleForReading.readDataToEndOfFile(); t.waitUntilExit()
+            let line = String(decoding: data, as: UTF8.self).split(separator: "\n").first.map(String.init)?
+                .trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\"'.`*#"))) ?? ""
+            guard !line.isEmpty, line.count <= 48 else { return }
+            DispatchQueue.main.async {
+                guard let self, let ws, ws.customName == nil else { return }
+                ws.autoName = line; ws.objectWillChange.send(); self.objectWillChange.send(); self.save()
+            }
+        }
+    }
+
+    /// "Can you please fix the failing login tests in auth" → "Fix failing login tests".
+    static func guessTitle(_ prompt: String) -> String {
+        var s = prompt.components(separatedBy: CharacterSet(charactersIn: ".?!\n")).first ?? prompt
+        s = s.lowercased()
+        for lead in ["could you please ", "can you please ", "could you ", "can you ", "would you ", "please ", "i want you to ",
+                     "i need you to ", "i'd like you to ", "help me ", "let's ", "lets ", "go ahead and ", "now "] where s.hasPrefix(lead) {
+            s = String(s.dropFirst(lead.count))
+        }
+        let stop: Set<String> = ["the", "a", "an", "to", "of", "in", "on", "for", "and", "with", "my", "our", "this", "that", "it",
+                                 "is", "are", "be", "so", "we", "i", "you", "me", "some", "all", "from", "into", "at", "by", "just"]
+        let words = s.components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_./#")).inverted)
+            .filter { !$0.isEmpty && !stop.contains($0) }
+        let title = words.prefix(4).joined(separator: " ")
+        guard let f = title.first else { return "" }
+        return f.uppercased() + title.dropFirst()
+    }
+
     // MARK: prompt marks
 
     func addMark(_ p: Pane) {
@@ -759,7 +804,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func save(full: Bool = false) {
         guard !workspaces.isEmpty else { return }
         let list: [[String: Any]] = workspaces.map { ws in
-            ["name": ws.customName ?? "", "layout": ws.root.dict(full: full),
+            ["name": ws.customName ?? "", "auto": ws.autoName ?? "", "layout": ws.root.dict(full: full),
              "focus": ws.panes.firstIndex { $0 === ws.focused } ?? 0]
         }
         let sel = selected.flatMap { s in workspaces.firstIndex { $0 === s } } ?? 0
@@ -778,6 +823,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
                 guard let layout = item["layout"] as? [String: Any], let root = Node.from(layout) else { continue }
                 let n = item["name"] as? String ?? ""
                 let ws = newWorkspace(name: n.isEmpty ? nil : n, root: root, select: false)
+                if let a = item["auto"] as? String, !a.isEmpty { ws.autoName = a }
                 let f = item["focus"] as? Int ?? 0
                 if ws.panes.indices.contains(f) { ws.focused = ws.panes[f] }
             }

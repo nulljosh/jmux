@@ -151,6 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             p.resumeCommand = c.isEmpty ? nil : c
             state.save()
             return "ok"
+        case "auto-name": // auto-name <prompt> [pane]: name the pane's workspace from it, if unnamed
+            guard let p = targetPane(arg(2)), let ws = p.workspace else { return "error: no pane" }
+            state.autoName(ws, from: arg(1) ?? "")
+            return ws.displayName
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [
