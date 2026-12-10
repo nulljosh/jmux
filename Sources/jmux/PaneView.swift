@@ -105,6 +105,37 @@ final class PaneView: NSView {
     private(set) var browser: BrowserView?
     var focusTarget: NSView { browser ?? term }
     private let ring = CALayer()
+    private var hint: NSTextField?
+    /// The hint on screen right now (QA reads it).
+    private(set) var flashText: String?
+
+    /// A short hint over the top of the pane that fades out by itself.
+    func flash(_ text: String) {
+        hint?.removeFromSuperview()
+        let l = NSTextField(labelWithString: text)
+        l.font = .systemFont(ofSize: 12, weight: .medium)
+        l.textColor = .white
+        l.alignment = .center
+        l.wantsLayer = true
+        l.drawsBackground = true
+        l.backgroundColor = NSColor.black.withAlphaComponent(0.78)
+        l.layer?.cornerRadius = 8
+        l.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(l)
+        NSLayoutConstraint.activate([
+            l.centerXAnchor.constraint(equalTo: centerXAnchor),
+            l.topAnchor.constraint(equalTo: topAnchor, constant: 40),
+            l.heightAnchor.constraint(equalToConstant: 28),
+            l.widthAnchor.constraint(equalToConstant: l.intrinsicContentSize.width + 28),
+        ])
+        hint = l; flashText = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak l] in
+            guard let self, let l, self.hint === l else { return }
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; l.animator().alphaValue = 0 }) {
+                l.removeFromSuperview(); if self.hint === l { self.hint = nil; self.flashText = nil }
+            }
+        }
+    }
     private let dim = CALayer()
     private var started = false
     private let header = PaneHeader()

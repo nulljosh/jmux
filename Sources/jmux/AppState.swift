@@ -53,15 +53,20 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         return ws
     }
 
+    /// The workspace you were on before this one (⌃⌘L goes back to it).
+    weak var previous: Workspace?
+
     func select(_ ws: Workspace?) {
         guard let ws else { return }
+        if selected !== ws { previous = selected }
         selected = ws
         onLayoutChange?()
         focus(ws.focused)
         save()
     }
 
-    func closeWorkspace(_ ws: Workspace) {
+    func closeWorkspace(_ ws: Workspace, record: Bool = true) {
+        if record { remember(ws.focused, workspace: ws) }
         ws.panes.forEach { $0.view.term.terminate() }
         guard let i = workspaces.firstIndex(where: { $0 === ws }) else { return }
         workspaces.remove(at: i)
@@ -77,6 +82,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func selectIndex(_ i: Int) { if workspaces.indices.contains(i) { select(workspaces[i]) } }
 
+    func selectPrevious() { if let p = previous, workspaces.contains(where: { $0 === p }) { select(p) } }
+
     func cycle(_ d: Int) {
         guard let s = selected, let i = workspaces.firstIndex(where: { $0 === s }) else { return }
         select(workspaces[(i + d + workspaces.count) % workspaces.count])
@@ -84,9 +91,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     // MARK: panes
 
-    func split(vertical: Bool, url: URL? = nil) {
+    func split(vertical: Bool, url: URL? = nil, cwd: String? = nil) {
         guard let ws = selected else { return }
-        let p = Pane(cwd: ws.focused.cwd, url: url)
+        let p = Pane(cwd: cwd ?? ws.focused.cwd, url: url)
         p.workspace = ws
         wire(p)
         ws.zoomed = nil
@@ -116,11 +123,91 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if let u = URL(string: "http://localhost:\(port)") { openBrowser(u) }
     }
 
+    // MARK: close guard + reopen
+
+    struct Closed { let cwd: String; let url: URL?; let workspaceID: UUID; let workspaceName: String? }
+    /// Recently closed panes and workspaces, newest last (⌘Z reopens).
+    var closed: [Closed] = []
+    private var pendingClose: (pane: Pane, at: Date)?
+
+    private func remember(_ p: Pane, workspace ws: Workspace) {
+        closed.append(Closed(cwd: p.cwd, url: p.url, workspaceID: ws.id, workspaceName: ws.customName))
+        if closed.count > 20 { closed.removeFirst() }
+    }
+
+    /// ⌘W from the menu: a pane whose agent is working or waiting on you needs a second ⌘W within 3 s.
+    func requestClose(_ p: Pane, workspace: Bool = false) {
+        let busy = (workspace ? p.workspace?.panes ?? [p] : [p]).first { $0.agent == .working || $0.agent == .blocked }
+        if let b = busy, !(pendingClose?.pane === p && Date().timeIntervalSince(pendingClose!.at) < 3) {
+            pendingClose = (p, Date())
+            p.view.flash(b.agent == .blocked ? "An agent here needs you. Press again to close." : "An agent here is working. Press again to close.")
+            return
+        }
+        pendingClose = nil
+        if workspace, let ws = p.workspace { closeWorkspace(ws) } else { closePane(p) }
+    }
+
+    /// Bring back the last closed pane: beside its old workspace's panes, or as a new workspace.
+    func reopenClosed() {
+        guard let c = closed.popLast() else { NSSound.beep(); return }
+        if let ws = workspaces.first(where: { $0.id == c.workspaceID }) {
+            select(ws)
+            split(vertical: false, url: c.url, cwd: c.cwd)
+        } else {
+            newWorkspace(cwd: c.cwd, name: c.workspaceName)
+            if let u = c.url { openBrowser(u) }
+        }
+    }
+
+    /// Focus the nearest visible pane in a direction: "left", "right", "up" or "down".
+    func focusDirection(_ dir: String) {
+        guard let ws = selected, ws.zoomed == nil else { return }
+        func frame(_ p: Pane) -> NSRect? {
+            guard p.view.window != nil, !p.view.isHiddenOrHasHiddenAncestor else { return nil }
+            return p.view.convert(p.view.bounds, to: nil)
+        }
+        guard let here = frame(ws.focused) else { return }
+        let best = ws.panes.filter { $0 !== ws.focused }.compactMap { p -> (Pane, CGFloat)? in
+            guard let f = frame(p) else { return nil }
+            let dx = f.midX - here.midX, dy = f.midY - here.midY   // AppKit: y grows upward
+            let ok: Bool
+            switch dir {
+            case "left": ok = f.maxX <= here.minX + 1
+            case "right": ok = f.minX >= here.maxX - 1
+            case "up": ok = f.minY >= here.maxY - 1
+            default: ok = f.maxY <= here.minY + 1
+            }
+            guard ok else { return nil }
+            let along = dir == "left" || dir == "right" ? abs(dx) : abs(dy)
+            let across = dir == "left" || dir == "right" ? abs(dy) : abs(dx)
+            return (p, along + across * 2)
+        }.min { $0.1 < $1.1 }
+        if let p = best?.0 { focus(p) }
+    }
+
+    /// Grow (or shrink, with a negative step) the focused pane along a split axis.
+    func resizeFocused(vertical: Bool, by step: CGFloat) {
+        guard let ws = selected, var node = ws.root.leaf(for: ws.focused) else { return }
+        while let parent = node.parent {
+            if !parent.tabbed, parent.vertical == vertical, parent.children.count > 1,
+               let i = parent.children.firstIndex(where: { $0 === node }) {
+                let j = i + 1 < parent.children.count ? i + 1 : i - 1
+                let d = max(min(step, parent.fractions[j] - 0.1), -(parent.fractions[i] - 0.1))
+                parent.fractions[i] += d
+                parent.fractions[j] -= d
+                onLayoutChange?(); save()
+                return
+            }
+            node = parent
+        }
+    }
+
     func closePane(_ p: Pane) {
         guard let ws = p.workspace else { return }
+        remember(p, workspace: ws)
         p.view.term.terminate()
         notes.removeAll { $0.pane === p }
-        guard ws.root.remove(p) else { closeWorkspace(ws); return }
+        guard ws.root.remove(p) else { closeWorkspace(ws, record: false); return }
         if ws.zoomed === p { ws.zoomed = nil }
         if ws.focused === p { ws.focused = ws.panes.first! }
         ws.recount()

@@ -51,6 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return ws.map { $0.agentPanes.first ?? $0.focused }
     }
 
+    /// ANSI virtual key codes, so synthetic QA key events match menus the way a real keyboard does.
+    static let keyCodes: [Character: UInt16] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14,
+        "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25, "7": 26, "-": 27,
+        "8": 28, "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
+        "}": 30, "{": 33, "\r": 36, "\t": 48, ",": 43,
+    ]
+
     func handle(_ f: [String]) -> String {
         let arg = { (i: Int) -> String? in f.count > i ? f[i] : nil }
         switch f.first ?? "" {
@@ -121,6 +129,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 default: return Hooks.report(claude: c, codex: x)
                 }
             } catch { return "error: \(error.localizedDescription)" }
+        case "focus": // focus left|right|up|down (debug: same as ⌥⌘arrows)
+            state.focusDirection(arg(1) ?? "right"); return state.selected?.focused.id.uuidString ?? ""
+        case "flash": return state.selected?.focused.view.flashText ?? "" // debug: the pane's on-screen hint
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [
@@ -223,12 +234,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             var c = arg(1) ?? ""
             if c == "\\r" { c = "\r" }
             if c == "\\t" { c = "\t" }
+            let arrows = ["left": NSLeftArrowFunctionKey, "right": NSRightArrowFunctionKey, "up": NSUpArrowFunctionKey, "down": NSDownArrowFunctionKey]
+            if let a = arrows[c] { c = String(UnicodeScalar(a)!) }
             var m: NSEvent.ModifierFlags = []
             for part in (arg(2) ?? "cmd").split(separator: ",") {
                 switch part { case "cmd": m.insert(.command); case "shift": m.insert(.shift); case "opt": m.insert(.option); case "ctrl": m.insert(.control); default: break }
             }
             let shown = m.contains(.shift) ? c.uppercased() : c
-            guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: m, timestamp: 0, windowNumber: window.window?.windowNumber ?? 0, context: nil, characters: shown, charactersIgnoringModifiers: c, isARepeat: false, keyCode: 0) else { return "error" }
+            guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: m, timestamp: 0, windowNumber: window.window?.windowNumber ?? 0, context: nil, characters: shown, charactersIgnoringModifiers: shown, isARepeat: false, keyCode: Self.keyCodes[Character(c.lowercased().isEmpty ? " " : c.lowercased())] ?? 0) else { return "error" }
             return NSApp.mainMenu?.performKeyEquivalent(with: e) == true ? "ok" : "unhandled"
         case "browse": // browse <url|port>: open it in a browser pane
             guard let a = arg(1), !a.isEmpty else { return "error: browse <url|port>" }
@@ -253,8 +266,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func newWorkspace(_ s: Any?) { state.newWorkspace() }
     @objc func splitRight(_ s: Any?) { state.split(vertical: false) }
     @objc func splitDown(_ s: Any?) { state.split(vertical: true) }
-    @objc func closePane(_ s: Any?) { if let p = state.selected?.focused { state.closePane(p) } }
-    @objc func closeWorkspace(_ s: Any?) { if let w = state.selected { state.closeWorkspace(w) } }
+    @objc func closePane(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p) } }
+    @objc func closeWorkspace(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p, workspace: true) } }
+    @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
+    @objc func lastWorkspace(_ s: Any?) { state.selectPrevious() }
+    @objc func focusLeft(_ s: Any?) { state.focusDirection("left") }
+    @objc func focusRight(_ s: Any?) { state.focusDirection("right") }
+    @objc func focusUp(_ s: Any?) { state.focusDirection("up") }
+    @objc func focusDown(_ s: Any?) { state.focusDirection("down") }
+    @objc func growWidth(_ s: Any?) { state.resizeFocused(vertical: false, by: 0.05) }
+    @objc func shrinkWidth(_ s: Any?) { state.resizeFocused(vertical: false, by: -0.05) }
+    @objc func growHeight(_ s: Any?) { state.resizeFocused(vertical: true, by: 0.05) }
+    @objc func shrinkHeight(_ s: Any?) { state.resizeFocused(vertical: true, by: -0.05) }
     @objc func nextWorkspace(_ s: Any?) { state.cycle(1) }
     @objc func prevWorkspace(_ s: Any?) { state.cycle(-1) }
     @objc func nextPane(_ s: Any?) { state.focusNeighbour(1) }
@@ -304,6 +327,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             i.keyEquivalentModifierMask = mods; i.tag = tag; return i
         }
         func item(_ t: String, _ a: Selector?, _ k: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            // A shifted letter is written as its capital (AppKit's own form), so ⇧⌘W never falls through to ⌘W.
+            var k = k, mods = mods
+            if mods.contains(.shift), k.count == 1, k.lowercased() != k.uppercased() { k = k.uppercased(); mods.remove(.shift) }
             let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = mods; return i
         }
         sub("jmux", [
@@ -324,6 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             .separator(),
             item("Close Pane", #selector(closePane(_:)), "w"),
             item("Close Workspace", #selector(closeWorkspace(_:)), "w", [.command, .shift]),
+            item("Reopen Closed Pane", #selector(reopenClosed(_:)), "z"),
             .separator(),
             item("Rename Workspace…", #selector(rename(_:)), "r", [.command, .shift]),
             item("Rename Tab…", #selector(renameTab(_:)), "t", [.command, .shift]),
@@ -355,6 +382,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Previous Tab", #selector(prevTab(_:)), "\t", [.control, .shift]),
             item("Next Pane", #selector(nextPane(_:)), "]"),
             item("Previous Pane", #selector(prevPane(_:)), "["),
+            item("Last Workspace", #selector(lastWorkspace(_:)), "l", [.command, .control]),
+            .separator(),
+            item("Focus Pane Left", #selector(focusLeft(_:)), String(UnicodeScalar(NSLeftArrowFunctionKey)!), [.command, .option]),
+            item("Focus Pane Right", #selector(focusRight(_:)), String(UnicodeScalar(NSRightArrowFunctionKey)!), [.command, .option]),
+            item("Focus Pane Above", #selector(focusUp(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!), [.command, .option]),
+            item("Focus Pane Below", #selector(focusDown(_:)), String(UnicodeScalar(NSDownArrowFunctionKey)!), [.command, .option]),
+            item("Wider", #selector(growWidth(_:)), String(UnicodeScalar(NSRightArrowFunctionKey)!), [.command, .control]),
+            item("Narrower", #selector(shrinkWidth(_:)), String(UnicodeScalar(NSLeftArrowFunctionKey)!), [.command, .control]),
+            item("Taller", #selector(growHeight(_:)), String(UnicodeScalar(NSDownArrowFunctionKey)!), [.command, .control]),
+            item("Shorter", #selector(shrinkHeight(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!), [.command, .control]),
             .separator(),
             item("Command Palette…", #selector(togglePalette(_:)), "p", [.command, .shift]),
             .separator(),

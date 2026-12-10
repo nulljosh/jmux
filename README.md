@@ -72,10 +72,14 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⌘T / ⇧⌘T | New tab / rename tab |
 | ⌃⇥ / ⌃⇧⇥ | Next / previous tab |
 | ⇧⌘↩ | Zoom pane |
-| ⌘W / ⇧⌘W | Close pane / workspace |
+| ⌘W / ⇧⌘W | Close pane / workspace (press twice if an agent is still working) |
+| ⌘Z | Reopen the last closed pane or workspace |
 | ⌘1…⌘9 | Go to workspace |
 | ⇧⌘] / ⇧⌘[ | Next / previous workspace |
 | ⌘] / ⌘[ | Next / previous pane |
+| ⌥⌘ arrows | Focus the pane in that direction |
+| ⌃⌘ arrows | Resize the focused pane |
+| ⌃⌘L | Back to the last workspace |
 | ⇧⌘P | Command palette |
 | ⇧⌘U | Jump to latest unread |
 | ⇧⌘I | Notifications |

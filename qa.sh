@@ -197,6 +197,29 @@ $CLI key w cmd >/dev/null
 check "⌘W closes the browser pane" "$($CLI web | grep -c localhost)" "0"
 kill $WPID 2>/dev/null
 
+# Pane keys, last workspace, close guard, reopen (4.8)
+N=$($CLI list | wc -l | tr -d ' ')
+$CLI new /tmp keys >/dev/null; sleep 0.8
+A=$(field 1); B=$($CLI split right); sleep 0.5
+check "⌥⌘← focuses the pane to the left" "$($CLI key left cmd,opt >/dev/null; field 1)" "$A"
+check "⌥⌘→ focuses the pane to the right" "$($CLI key right cmd,opt >/dev/null; field 1)" "$B"
+check "⌃⌘→ widens the focused pane" "$($CLI key right cmd,ctrl >/dev/null; $CLI fractions)" "0.450,0.550"
+check "⌃⌘← narrows it again" "$($CLI key left cmd,ctrl >/dev/null; $CLI fractions)" "0.500,0.500"
+$CLI select 1 >/dev/null; $CLI select "$((N + 1))" >/dev/null 2>&1
+KEYS=$($CLI list | grep -n keys | cut -d: -f1); $CLI select "$KEYS" >/dev/null; $CLI select 1 >/dev/null
+check "⌃⌘L goes back to the last workspace" "$($CLI key l cmd,ctrl >/dev/null; $CLI list | grep '^ *[0-9]* \*')" "keys"
+$CLI agent working "$B" >/dev/null
+$CLI key w cmd >/dev/null
+check "⌘W on a working agent asks first" "$(field 2)" 2
+check "...with a hint" "$($CLI flash)" "working"
+check "a second ⌘W closes it" "$($CLI key w cmd >/dev/null; field 2)" 1
+check "⌘Z reopens the closed pane" "$($CLI key z cmd >/dev/null; sleep 0.5; field 2)" 2
+check "...in its folder" "$(field 4)" "tmp"
+$CLI key w cmd,shift >/dev/null
+check "⇧⌘W closes the workspace" "$($CLI list | wc -l | tr -d ' ')" "$N"
+check "⌘Z brings the workspace back" "$($CLI key z cmd >/dev/null; sleep 0.5; $CLI list | grep -c keys)" 1
+$CLI key w cmd,shift >/dev/null
+
 # Agent hooks setup (temp files, never the real ~/.claude)
 HC="$DIR/claude/settings.json"; XC="$DIR/codex/config.toml"; mkdir -p "$DIR/claude" "$DIR/codex"
 printf '{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}' > "$HC"
