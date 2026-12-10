@@ -240,6 +240,29 @@ check "codex-hook rings with its last message" "$($CLI notes | head -1)" "Refact
 check "codex-hook marks the agent idle" "$($CLI agent "" "$Q")" idle
 $CLI agent off "$Q" >/dev/null
 
+# ⌘-click links, image paste, OSC 9;4 progress (4.9)
+mkdir -p "$DIR/links/sub"; echo x > "$DIR/links/a.swift"
+Q=$(field 1)
+$CLI send "cd $DIR/links\\n" "$Q" >/dev/null; sleep 1
+check "⌘-click file:line opens the file" "$($CLI open-link a.swift:12 "$Q")" "^file .*links/a.swift:12$"
+check "⌘-click a folder opens Finder" "$($CLI open-link sub "$Q")" "^folder .*links/sub$"
+check "⌘-click a missing path does nothing" "$($CLI open-link nope.txt "$Q")" "^missing"
+check "⌘-click a web URL goes to the browser" "$($CLI open-link https://example.com/x "$Q")" "^url https://example.com/x$"
+mkdir -p "$DIR/cfg/jmux"; printf 'editor = code -g {file}:{line}\n' > "$DIR/cfg/jmux/config"
+check "editor from the config gets file and line" "$($CLI open-link a.swift:7 "$Q")" "^editor code -g '.*a.swift':7$"
+rm -f "$DIR/cfg/jmux/config"
+PANES=$(field 2)
+check "⌘-click a localhost URL opens a browser pane" "$($CLI open-link "http://localhost:$((WPORT + 1))/" "$Q")" "^browser http://localhost"
+check "...beside the terminal" "$(field 2)" "$((PANES + 1))"
+$CLI key w cmd >/dev/null
+IMG=$($CLI paste-test)
+check "pasting an image gives a PNG path" "$IMG" "pastes/paste-.*\.png $"
+check "...and the PNG is on disk" "$(test -s "${IMG% }" && echo yes)" yes
+$CLI send "printf '\\033]9;4;1;50\\007'\\n" "$Q" >/dev/null; sleep 0.8
+check "OSC 9;4 sets the progress bar" "$($CLI list --json)" '"progress":0.5'
+$CLI send "printf '\\033]9;4;0\\007'\\n" "$Q" >/dev/null; sleep 0.8
+check "OSC 9;4;0 clears it" "$($CLI list --json | grep -c progress)" 0
+
 # Config reload (Settings writes ~/.config/jmux/config)
 mkdir -p "$DIR/cfg/jmux"; printf 'font-family = Menlo\n' > "$DIR/cfg/jmux/config"
 check "reload reads the jmux config" "$($CLI reload)" "Menlo"

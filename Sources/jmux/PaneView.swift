@@ -50,6 +50,36 @@ final class TermView: LocalProcessTerminalView {
     var onFocus: (() -> Void)?
     var onBell: (() -> Void)?
     var onNotify: ((String, String) -> Void)?
+    var onOpenLink: ((String) -> Void)?
+    var onProgress: ((Double?) -> Void)?
+
+    // ⌘-click on a URL or a path: jmux decides where it opens (browser pane, editor, Finder).
+    override func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
+        if let onOpenLink { onOpenLink(link) } else { super.requestOpenLink(source: source, link: link, params: params) }
+    }
+
+    // ⌘V with an image (a screenshot) or copied files on the clipboard pastes their paths, so agents can read them.
+    override func paste(_ sender: Any) {
+        if let s = Self.pastePaths(from: .general) { send(txt: s); return }
+        super.paste(sender)
+    }
+
+    /// Paths for what's on a pasteboard: copied files as they are, an image saved to a PNG in the caches folder.
+    /// Nil when it holds plain text, so ordinary pastes are untouched.
+    static func pastePaths(from pb: NSPasteboard) -> String? {
+        func quote(_ p: String) -> String { p.replacingOccurrences(of: " ", with: "\\ ").replacingOccurrences(of: "'", with: "\\'") }
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+            return urls.map { quote($0.path) }.joined(separator: " ") + " "
+        }
+        guard pb.string(forType: .string) == nil, let img = NSImage(pasteboard: pb),
+              let tiff = img.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("jmux/pastes")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss-SSS"
+        let url = dir.appendingPathComponent("paste-\(f.string(from: Date())).png")
+        guard (try? png.write(to: url)) != nil else { return nil }
+        return quote(url.path) + " "
+    }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
@@ -77,7 +107,13 @@ final class TermView: LocalProcessTerminalView {
         // OSC 9 ; body   (iTerm2 / Ghostty style). OSC 9;4 is progress: ignore.
         t.registerOscHandler(code: 9) { [weak self] data in
             let s = String(decoding: data, as: UTF8.self)
-            if s.hasPrefix("4;") { return }
+            if s.hasPrefix("4;") {  // OSC 9;4;state;percent: progress (0 clears, 1 sets, 2 error, 3 busy, 4 paused)
+                let f = s.split(separator: ";").map(String.init)
+                let st = f.count > 1 ? Int(f[1]) ?? 0 : 0
+                let pct = f.count > 2 ? Double(f[2]) : nil
+                DispatchQueue.main.async { self?.onProgress?(st == 0 ? nil : (pct ?? 0) / 100) }
+                return
+            }
             DispatchQueue.main.async { self?.onNotify?("", s) }
         }
         // OSC 777 ; notify ; title ; body   (rxvt / Ghostty)

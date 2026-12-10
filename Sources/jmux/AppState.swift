@@ -330,6 +330,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             guard let self, let p else { return }
             if self.isLooking(at: p) { NSSound.beep() } else { self.notify(pane: p, title: "", body: "Bell") }
         }
+        t.onOpenLink = { [weak self, weak p] link in
+            guard let self, let p else { return }
+            _ = self.openLink(link, from: p)
+        }
+        t.onProgress = { [weak self, weak p] v in
+            guard let self, let p else { return }
+            self.setStatus(nil, progress: .some(v), pane: p)
+        }
         t.onNotify = { [weak self, weak p] title, body in
             guard let self, let p else { return }
             self.notify(pane: p, title: title, body: body)
@@ -554,6 +562,49 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if notes.count > 200 { notes.removeLast() }
         ws.objectWillChange.send()
         objectWillChange.send()
+    }
+
+    /// Where a ⌘-clicked link goes: localhost pages into a browser pane, other URLs to the browser,
+    /// files (with :line) to `editor` from the config or their default app, folders to Finder.
+    /// Returns what it did, for QA; under QA nothing outside jmux is opened.
+    @discardableResult
+    func openLink(_ link: String, from p: Pane) -> String {
+        let s = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.contains("://") || s.hasPrefix("mailto:") {
+            guard let u = URL(string: s) else { return "error: bad url" }
+            if let h = u.host, ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].contains(h), u.scheme?.hasPrefix("http") == true {
+                if let ws = p.workspace { select(ws); ws.focused = p }
+                openBrowser(u)
+                return "browser \(u.absoluteString)"
+            }
+            if !Self.qa { NSWorkspace.shared.open(u) }
+            return "url \(u.absoluteString)"
+        }
+        // path[:line[:col]]
+        var path = s, line: Int?
+        let parts = s.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        if parts.count >= 2, let l = Int(parts[1]) { path = parts[0]; line = l }
+        if path.hasPrefix("~") { path = (path as NSString).expandingTildeInPath }
+        if !path.hasPrefix("/") { path = (p.cwd as NSString).appendingPathComponent(path) }
+        path = (path as NSString).standardizingPath
+        var dir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &dir) else { return "missing \(path)" }
+        if dir.boolValue {
+            if !Self.qa { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+            return "folder \(path)"
+        }
+        if let ed = ConfigFile.value("editor"), !ed.isEmpty {
+            let cmd = ed.replacingOccurrences(of: "{file}", with: "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'")
+                        .replacingOccurrences(of: "{line}", with: String(line ?? 1))
+            let full = ed.contains("{file}") ? cmd : cmd + " '" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            if !Self.qa {
+                let t = Process(); t.executableURL = URL(fileURLWithPath: "/bin/zsh"); t.arguments = ["-lc", full]
+                try? t.run()
+            }
+            return "editor \(full)"
+        }
+        if !Self.qa { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+        return "file \(path)" + (line.map { ":\($0)" } ?? "")
     }
 
     func notify(pane p: Pane, title: String, body: String) {

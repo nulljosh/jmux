@@ -132,6 +132,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "focus": // focus left|right|up|down (debug: same as ⌥⌘arrows)
             state.focusDirection(arg(1) ?? "right"); return state.selected?.focused.id.uuidString ?? ""
         case "flash": return state.selected?.focused.view.flashText ?? "" // debug: the pane's on-screen hint
+        case "open-link": // QA: what a ⌘-click on this text would do, from the focused pane
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            return state.openLink(arg(1) ?? "", from: p)
+        case "paste-test": // QA: paste paths from a private pasteboard holding a small image (never the real clipboard)
+            let pb = NSPasteboard(name: NSPasteboard.Name("jmux.qa.\(getpid())"))
+            pb.clearContents()
+            let img = NSImage(size: NSSize(width: 8, height: 8)); img.lockFocus(); NSColor.systemOrange.setFill(); NSRect(x: 0, y: 0, width: 8, height: 8).fill(); img.unlockFocus()
+            pb.writeObjects([img])
+            defer { pb.releaseGlobally() }
+            return TermView.pastePaths(from: pb) ?? "none"
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [
