@@ -131,6 +131,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             } catch { return "error: \(error.localizedDescription)" }
         case "focus": // focus left|right|up|down (debug: same as ⌥⌘arrows)
             state.focusDirection(arg(1) ?? "right"); return state.selected?.focused.id.uuidString ?? ""
+        case "top": // debug: the text of the focused pane's top visible row
+            guard let t = state.selected?.focused.view.term.getTerminal() else { return "" }
+            return t.getLine(row: 0)?.translateToString(trimRight: true) ?? ""
         case "flash": return state.selected?.focused.view.flashText ?? "" // debug: the pane's on-screen hint
         case "open-link": // QA: what a ⌘-click on this text would do, from the focused pane
             guard let p = targetPane(arg(2)) else { return "error: no pane" }
@@ -279,6 +282,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func closePane(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p) } }
     @objc func closeWorkspace(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p, workspace: true) } }
     @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
+    @objc func previousMark(_ s: Any?) { state.jumpMark(-1) }
+    @objc func nextMark(_ s: Any?) { state.jumpMark(1) }
+    @objc func clearScrollback(_ s: Any?) { state.clearScrollback() }
     @objc func lastWorkspace(_ s: Any?) { state.selectPrevious() }
     @objc func focusLeft(_ s: Any?) { state.focusDirection("left") }
     @objc func focusRight(_ s: Any?) { state.focusDirection("right") }
@@ -333,6 +339,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let i = NSMenuItem(); i.submenu = m; main.addItem(i)
         }
         func find(_ t: String, _ k: String, _ mods: NSEvent.ModifierFlags, _ tag: Int) -> NSMenuItem {
+            var k = k, mods = mods
+            if mods.contains(.shift), k.count == 1, k.lowercased() != k.uppercased() { k = k.uppercased(); mods.remove(.shift) }
             let i = NSMenuItem(title: t, action: NSSelectorFromString("performFindPanelAction:"), keyEquivalent: k)
             i.keyEquivalentModifierMask = mods; i.tag = tag; return i
         }
@@ -393,6 +401,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Next Pane", #selector(nextPane(_:)), "]"),
             item("Previous Pane", #selector(prevPane(_:)), "["),
             item("Last Workspace", #selector(lastWorkspace(_:)), "l", [.command, .control]),
+            item("Previous Prompt", #selector(previousMark(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!)),
+            item("Next Prompt", #selector(nextMark(_:)), String(UnicodeScalar(NSDownArrowFunctionKey)!)),
             .separator(),
             item("Focus Pane Left", #selector(focusLeft(_:)), String(UnicodeScalar(NSLeftArrowFunctionKey)!), [.command, .option]),
             item("Focus Pane Right", #selector(focusRight(_:)), String(UnicodeScalar(NSRightArrowFunctionKey)!), [.command, .option]),
@@ -408,6 +418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Jump to Latest Unread", #selector(jumpUnread(_:)), "u", [.command, .shift]),
             item("Show Notifications", #selector(showNotes(_:)), "i", [.command, .shift]),
             item("Mark All Read", #selector(clearNotes(_:)), "k", [.command, .shift]),
+            item("Clear Scrollback", #selector(clearScrollback(_:)), "k"),
             .separator(),
         ]
         for i in 1...9 {

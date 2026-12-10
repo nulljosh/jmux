@@ -263,6 +263,16 @@ check "OSC 9;4 sets the progress bar" "$($CLI list --json)" '"progress":0.5'
 $CLI send "printf '\\033]9;4;0\\007'\\n" "$Q" >/dev/null; sleep 0.8
 check "OSC 9;4;0 clears it" "$($CLI list --json | grep -c progress)" 0
 
+# Prompt marks, ⌘K (4.10)
+$CLI new /tmp marks >/dev/null; sleep 1
+$CLI send "true\\n" >/dev/null; sleep 0.6; $CLI send "echo before-marks\\n" >/dev/null; sleep 0.6
+$CLI send "seq 1 300\\n" >/dev/null; sleep 1.2
+check "⌘↑ jumps to the last prompt" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
+check "⌘↑ again goes one further back" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "echo before-marks"
+check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
+check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; n=$($CLI read --lines 400 | wc -l); [ "$n" -lt 4 ] && echo yes || echo "$n lines")" yes
+$CLI key w cmd,shift >/dev/null
+
 # Config reload (Settings writes ~/.config/jmux/config)
 mkdir -p "$DIR/cfg/jmux"; printf 'font-family = Menlo\n' > "$DIR/cfg/jmux/config"
 check "reload reads the jmux config" "$($CLI reload)" "Menlo"

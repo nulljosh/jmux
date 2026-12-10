@@ -28,6 +28,8 @@ final class Pane: ObservableObject, Identifiable {
     /// 0...1 from `jmux progress`; a bar under the workspace row.
     @Published var progress: Double?
     var ports: [Int] = []
+    /// Scroll-invariant rows where a prompt came back or an agent turn started (⌘↑ / ⌘↓ jump between them).
+    var marks: [Int] = []
     var runStart: Date?
     var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
     /// Set for a browser pane: it shows this page instead of a shell.

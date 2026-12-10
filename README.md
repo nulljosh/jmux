@@ -88,7 +88,9 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⇧⌘K | Mark all read |
 | ⇧⌘R | Rename workspace |
 | ⌘⌫ | Delete to line start |
-| ⌘F | Find |
+| ⌘F / ⌘G / ⇧⌘G | Find / next / previous |
+| ⌘↑ / ⌘↓ | Previous / next prompt or agent turn |
+| ⌘K | Clear scrollback |
 | ⌘B | Toggle sidebar |
 | ⌘, | Settings |
 | ⌘= / ⌘- / ⌘0 | Text size |

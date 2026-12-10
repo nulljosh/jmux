@@ -517,6 +517,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         guard p.agent != s else { return }
         p.agent = s
         if s == nil { p.status = nil; p.progress = nil }
+        if s == .working { addMark(p) }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
         objectWillChange.send()
     }
@@ -562,6 +563,36 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if notes.count > 200 { notes.removeLast() }
         ws.objectWillChange.send()
         objectWillChange.send()
+    }
+
+    // MARK: prompt marks
+
+    func addMark(_ p: Pane) {
+        guard p.url == nil else { return }
+        let t = p.view.term.getTerminal()
+        let r = t.buffer.totalLinesTrimmed + t.buffer.yDisp + t.getCursorLocation().y
+        if p.marks.last != r { p.marks.append(r) }
+        if p.marks.count > 1000 { p.marks.removeFirst(p.marks.count - 1000) }
+    }
+
+    /// Scroll the focused pane so the previous (-1) or next (+1) mark sits at the top; past the last, back to the bottom.
+    func jumpMark(_ d: Int) {
+        guard let p = selected?.focused, p.url == nil else { return }
+        let tv = p.view.term, t = tv.getTerminal()
+        let trimmed = t.buffer.totalLinesTrimmed
+        let top = trimmed + t.getTopVisibleRow()
+        let live = p.marks.filter { $0 >= trimmed }
+        if d < 0, let m = live.last(where: { $0 < top }) { tv.scrollTo(row: m - trimmed); return }
+        if d > 0, let m = live.first(where: { $0 > top }) { tv.scrollTo(row: m - trimmed); return }
+        if d > 0 { tv.scrollTo(row: Int.max / 2) }
+    }
+
+    /// ⌘K: drop the scrollback and let the shell redraw its prompt at the top.
+    func clearScrollback() {
+        guard let p = selected?.focused, p.url == nil else { return }
+        p.view.term.getTerminal().clearScrollback()
+        p.marks.removeAll()
+        p.view.term.send([0x0c])
     }
 
     /// Where a ⌘-clicked link goes: localhost pages into a browser pane, other URLs to the browser,
@@ -672,6 +703,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let was = p.title.trimmingCharacters(in: .whitespaces)
         let now = title.trimmingCharacters(in: .whitespaces)
         if was.isEmpty && !now.isEmpty { p.runStart = Date() }
+        if !was.isEmpty && now.isEmpty { addMark(p) }
         // Back at the shell prompt: whatever agent ran here has exited.
         if !was.isEmpty && now.isEmpty, p.agent != nil { setAgent(nil, pane: p) }
         if !was.isEmpty && now.isEmpty, let start = p.runStart {
@@ -758,7 +790,7 @@ enum ShellIntegration {
         [[ -f "${ZDOTDIR:-$HOME}/.zshenv" ]] && source "${ZDOTDIR:-$HOME}/.zshenv"
         if [[ -o interactive ]]; then
           autoload -Uz add-zsh-hook
-          _jmux_precmd() { printf '\\e]7;file://%s%s\\a' "${HOST}" "${PWD// /%20}"; printf '\\e]2;\\a'; }
+          _jmux_precmd() { printf '\\e]7;file://%s%s\\a' "${HOST}" "${PWD// /%20}"; printf '\\e]2;\\a'; printf '\\e]133;A\\a'; }
           _jmux_preexec() { printf '\\e]2;%s\\a' "${1%% *}"; }
           add-zsh-hook precmd _jmux_precmd
           add-zsh-hook preexec _jmux_preexec
