@@ -5,10 +5,11 @@ final class SocketServer {
     private let path: String
     private var fd: Int32 = -1
     private var source: DispatchSourceRead?
-    private let handler: ([String]) -> String
+    /// Runs on the main thread; calls back once with the reply (later, for page scripts and loads).
+    private let handler: ([String], @escaping (String) -> Void) -> Void
     private let queue = DispatchQueue(label: "jmux.socket")
 
-    init(path: String, handler: @escaping ([String]) -> String) {
+    init(path: String, handler: @escaping ([String], @escaping (String) -> Void) -> Void) {
         self.path = path
         self.handler = handler
     }
@@ -43,6 +44,11 @@ final class SocketServer {
         let c = Darwin.accept(fd, nil, nil)
         guard c >= 0 else { return }
         _ = fcntl(c, F_SETFD, FD_CLOEXEC)
+        // Each request on its own thread, so one waiting on a page doesn't hold up the rest.
+        DispatchQueue.global().async { [weak self] in self?.serve(c) }
+    }
+
+    private func serve(_ c: Int32) {
         var tv = timeval(tv_sec: 2, tv_usec: 0)
         setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         var data = Data()
@@ -55,8 +61,18 @@ final class SocketServer {
         }
         let line = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
         let fields = line.components(separatedBy: "\t")
-        var reply = ""
-        DispatchQueue.main.sync { reply = self.handler(fields) }
+        final class Box { var reply = "error: timed out" }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async {
+            var once = false
+            self.handler(fields) { r in
+                guard !once else { return }
+                once = true; box.reply = r; done.signal()
+            }
+        }
+        _ = done.wait(timeout: .now() + 65)
+        let reply = box.reply
         let out = Array((reply + "\n").utf8)
         _ = out.withUnsafeBytes { write(c, $0.baseAddress, out.count) }
         close(c)

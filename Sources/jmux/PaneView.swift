@@ -24,6 +24,15 @@ final class BrowserView: WKWebView, WKNavigationDelegate {
         let cfg = WKWebViewConfiguration()
         let relay = Relay()
         cfg.userContentController.add(relay, name: "jmux")
+        // Keep the page's console (and uncaught errors) for `jmux browser console`.
+        cfg.userContentController.addUserScript(WKUserScript(source: """
+            (() => { if (window.__jmuxConsole) return; const log = window.__jmuxConsole = [];
+              const keep = (level, args) => { log.push({level, text: args.map(a => { try { return typeof a === 'string' ? a : JSON.stringify(a) } catch (e) { return String(a) } }).join(' ')}); if (log.length > 500) log.shift(); };
+              for (const l of ['log', 'info', 'warn', 'error', 'debug']) { const o = console[l].bind(console); console[l] = (...a) => { keep(l, a); o(...a); }; }
+              addEventListener('error', e => keep('error', [e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')]));
+              addEventListener('unhandledrejection', e => keep('error', ['unhandled rejection: ' + (e.reason && e.reason.message || e.reason)]));
+            })();
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 400), configuration: cfg)
         relay.view = self
         navigationDelegate = self
@@ -54,7 +63,20 @@ final class BrowserView: WKWebView, WKNavigationDelegate {
         if u.isFileURL { loadFileURL(u, allowingReadAccessTo: URL(fileURLWithPath: "/")) } else { load(URLRequest(url: u)) }
     }
 
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { retries = 0 }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { retries = 0; loaded() }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError err: Error) { loaded() }
+
+    /// Callbacks for when the page in flight finishes (or fails) loading.
+    private var loadWaiters: [() -> Void] = []
+    private func loaded() { let w = loadWaiters; loadWaiters = []; w.forEach { $0() } }
+    func whenLoaded(timeout: Double, _ f: @escaping () -> Void) {
+        var fired = false
+        let once = { if !fired { fired = true; f() } }
+        loadWaiters.append(once)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in if self?.isLoading == false { once() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { once() }
+    }
+
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError err: Error) {
         guard let u = target, retries < 30, (err as NSError).code != NSURLErrorCancelled else { return }
         retries += 1

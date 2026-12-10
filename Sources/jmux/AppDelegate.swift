@@ -19,7 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         state.restore()
         palette.parent = window.window
         palette.onClosed = { [weak self] in if let p = self?.state.selected?.focused { self?.state.focus(p) } }
-        server = SocketServer(path: state.socketPath) { [weak self] f in self?.handle(f) ?? "error" }
+        server = SocketServer(path: state.socketPath) { [weak self] f, reply in
+            guard let self else { return reply("error") }
+            if f.first == "browser" { self.browserCommand(f, reply: reply) } else { reply(self.handle(f)) }
+        }
         server.start()
         state.startPortScan()
         let c = UNUserNotificationCenter.current()

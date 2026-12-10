@@ -58,7 +58,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 7.0.0 | Diff and review pane (⌥⌘D): uncommitted diff with untracked files, line comments sent to the agent as one message | done |
 | 7.1.0 | Preview pane: markdown rendered, images, text with line numbers; follows the file; ⌘-click .md/images or `jmux preview` | done |
 | 7.2.0 | Claude Code teammates as native splits: `tmux = true` puts a tmux stand-in on PATH (split, send-keys, capture, respawn, titles, formats) | done |
-| 8.0.0 | Browser automation for agents: page snapshot, click, fill, run JS, console | todo |
+| 8.0.0 | Browser automation for agents: `jmux browser` open, snapshot with refs, click, fill, press, eval, console, wait, screenshot | done |
 | 8.1.0 | Events stream and automations; project commands from `jmux.json` in the palette | todo |
 | 8.2.0 | Broadcast typing; several windows; break, join and swap panes | todo |
 | 9.0.0 | Remote machines: ssh workspaces relay agent hooks; saved hosts in one list | todo |

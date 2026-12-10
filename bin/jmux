@@ -71,6 +71,19 @@ case "$cmd" in
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
   preview) f=${1:?usage: jmux preview <file>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
            req preview "$f" "${2:-$JMUX_WORKSPACE_ID}" ;;
+  browser) # jmux browser <open|snapshot|click|fill|press|eval|console|wait|url|back|forward|reload|screenshot> [args] [--pane id] [--timeout s]
+    sub=${1:-snapshot}; [ $# -gt 0 ] && shift
+    bp=$JMUX_WORKSPACE_ID; to=""; a1=""; a2=""; n=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --pane) bp=$2; shift 2; continue ;;
+        --timeout) to=$2; shift 2; continue ;;
+      esac
+      n=$((n+1)); case $n in 1) a1=$1 ;; 2) a2=$1 ;; esac; shift
+    done
+    b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+    out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")")
+    printf '%s\n' "$out"; case "$out" in error:*) exit 1 ;; esac ;;
   review)  req review "${1:-$JMUX_WORKSPACE_ID}" ;;
   pin)     req pin "${1:-on}" "${2:-$JMUX_WORKSPACE_ID}" ;;
   unpin)   req pin off "${1:-$JMUX_WORKSPACE_ID}" ;;
@@ -151,6 +164,12 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux send <text> [pane-id]   type into a pane (\n for Enter)
   jmux rename <name>           rename this workspace
   jmux preview <file>          markdown, images or any text file in a pane that follows the file
+  jmux browser open <url>       open a page in a browser pane (waits for it to load)
+  jmux browser snapshot         the page as text: headings and controls with refs (e1, e2…)
+  jmux browser click <ref|css|text>       jmux browser fill <ref|css|text> <value>
+  jmux browser press <Enter|Tab|…>        jmux browser eval <js>
+  jmux browser console [--clear]          jmux browser wait text|selector <what> [--timeout s]
+  jmux browser url|back|forward|reload    jmux browser screenshot <file.png>
   jmux review [ws]             open the diff review pane (comment on lines, send to the agent)
   jmux pin | unpin [ws]        keep a workspace at the top of the sidebar
   jmux color <name|none> [ws]  colour its badge

@@ -283,6 +283,52 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Browser automation for agents (8.0)
+cat > "$DIR/page.html" <<'HTML'
+<!doctype html><title>QA Page</title>
+<h1>Sign in</h1>
+<label>Email <input id=email></label>
+<p id=echo>echo: </p>
+<button id=go onclick="document.getElementById('out').textContent='clicked '+document.getElementById('email').value; console.log('pressed', 42)">Press me</button>
+<p id=out>waiting</p>
+<a href="#next">Next page</a>
+<script>
+document.getElementById('email').addEventListener('input', e => document.getElementById('echo').textContent = 'echo: ' + e.target.value);
+console.warn('page loaded'); setTimeout(() => { document.body.insertAdjacentHTML('beforeend', '<p>later text</p>') }, 700);
+</script>
+HTML
+$CLI new /tmp web >/dev/null; sleep 0.8
+BP=$($CLI browser open "$DIR/page.html")
+check "browser open waits for the page and names its pane" "$BP" "^[0-9A-F-]\{36\}$"
+SNAP=$($CLI browser snapshot)
+check "snapshot has the title and headings" "$SNAP" 'heading 1 "Sign in"'
+check "...and controls with refs" "$SNAP" '^e[0-9]* button "Press me"'
+check "...labelled text fields" "$SNAP" '^e[0-9]* textbox "Email" value=""'
+check "...and links with targets" "$SNAP" 'link "Next page" → #next'
+REF=$(printf '%s\n' "$SNAP" | sed -n 's/^\(e[0-9]*\) textbox "Email".*/\1/p')
+check "fill by ref types into the field" "$($CLI browser fill "$REF" 'qa@example.invalid')" "^ok$"
+check "...and the page sees the input event" "$($CLI browser eval "document.getElementById('echo').textContent")" "^echo: qa@example.invalid$"
+check "click by visible text" "$($CLI browser click 'Press me')" "^ok$"
+check "...runs the page's handler" "$($CLI browser eval "document.getElementById('out').textContent")" "^clicked qa@example.invalid$"
+check "click by css selector" "$($CLI browser click '#go')" "^ok$"
+check "eval returns values as JSON" "$($CLI browser eval '({a: 1 + 2, b: [true]})')" '^{"a":3,"b":\[true\]}$'
+check "eval reports page errors" "$($CLI browser eval 'nope.x')" "^error: .*nope"
+check "console keeps the page's log" "$($CLI browser console)" "pressed 42"
+check "...with levels" "$($CLI browser console)" "^warn	page loaded"
+$CLI browser console --clear >/dev/null
+check "console --clear empties it" "$($CLI browser console)" ""
+check "wait text waits for it to appear" "$($CLI browser reload >/dev/null; $CLI browser wait text 'later text' --timeout 5)" "^ok$"
+check "wait gives up after --timeout" "$($CLI browser wait selector '#never' --timeout 1; echo "rc=$?")" "timed out.*rc=1\|rc=1"
+check "a missing target is an error" "$($CLI browser click 'no such thing at all')" "^error: nothing matches"
+check "url" "$($CLI browser url)" "page.html"
+$CLI browser screenshot "$SHOTS/browser-shot.png" >/dev/null
+check "screenshot writes a png" "$(file -b "$SHOTS/browser-shot.png" | cut -c1-3)" "PNG"
+$CLI snapshot "$SHOTS/browser.png" >/dev/null
+check "other commands still answer while a page is busy" "$( ($CLI browser eval 'new Promise(r => setTimeout(() => r(1), 1500))' >/dev/null &) ; sleep 0.2; $CLI ping)" "pong"
+sleep 1.5
+$CLI key w cmd,shift >/dev/null
+check "no browser pane is a clear error" "$($CLI browser snapshot --pane 1)" "^error: no browser pane"
+
 # tmux stand-in: Claude Code teammates as native splits (7.2)
 mkdir -p "$DIR/cfg/jmux"; printf 'tmux = true\n' > "$DIR/cfg/jmux/config"
 $CLI new /tmp tm >/dev/null; sleep 1
