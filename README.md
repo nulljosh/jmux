@@ -21,6 +21,7 @@
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **⌘-click anything.** A localhost link opens in a browser pane, `file.swift:42` opens in your editor (`editor = code -g {file}:{line}` in the config), a folder opens in Finder.
 - **Paste screenshots.** ⌘V with an image on the clipboard saves it and pastes the path, so an agent can read it. Copied files paste as paths too.
+- **Review the agent's work.** ⌥⌘D (or `jmux review`) opens the uncommitted diff beside the agent. Click any line to comment, then send the comments to the agent as one message.
 - **A workspace per branch.** `jmux worktree feature-x` checks the branch out in its own git worktree beside the repo and opens a workspace there, grouped with the repo, so several agents can work on separate branches at once. `jmux worktree remove` cleans it up and keeps the branch.
 - **Shells that outlive the app.** With `detach = true`, every shell runs in a small helper (`jmuxd`), so quitting, a crash or an update leaves your agents running and jmux reattaches to them, output and all.
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
@@ -94,6 +95,7 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⌘⌫ | Delete to line start |
 | ⌘F / ⌘G / ⇧⌘G | Find / next / previous |
 | ⌥⌘F | Search every pane, scrollback included |
+| ⌥⌘D | Review changes: comment on the diff, send to the agent |
 | ⌘↑ / ⌘↓ | Previous / next prompt or agent turn |
 | ⌘K | Clear scrollback |
 | ⌘B | Toggle sidebar |

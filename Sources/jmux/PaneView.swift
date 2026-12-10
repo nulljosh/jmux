@@ -6,10 +6,26 @@ import WebKit
 final class BrowserView: WKWebView, WKNavigationDelegate {
     var onFocus: (() -> Void)?
     var onTitle: ((String) -> Void)?
+    /// Messages from jmux's own pages (the review pane) via window.webkit.messageHandlers.jmux.
+    var onScript: (([String: Any]) -> Void)?
     private var titleObs: NSKeyValueObservation?
 
+    /// Breaks the WKUserContentController → handler retain cycle.
+    private final class Relay: NSObject, WKScriptMessageHandler {
+        weak var view: BrowserView?
+        func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+            // Only jmux's own file pages may talk to it, never a dev server or the web.
+            guard m.frameInfo.request.url?.isFileURL == true, let body = m.body as? [String: Any] else { return }
+            view?.onScript?(body)
+        }
+    }
+
     init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 400), configuration: WKWebViewConfiguration())
+        let cfg = WKWebViewConfiguration()
+        let relay = Relay()
+        cfg.userContentController.add(relay, name: "jmux")
+        super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 400), configuration: cfg)
+        relay.view = self
         navigationDelegate = self
         titleObs = observe(\.title) { [weak self] v, _ in self?.onTitle?(v.title ?? "") }
     }
@@ -32,7 +48,10 @@ final class BrowserView: WKWebView, WKNavigationDelegate {
     /// The page this pane shows; a dev server that isn't up yet is retried quietly for a minute.
     var target: URL?
     private var retries = 0
-    func open(_ u: URL) { target = u; retries = 0; load(URLRequest(url: u)) }
+    func open(_ u: URL) {
+        target = u; retries = 0
+        if u.isFileURL { loadFileURL(u, allowingReadAccessTo: u.deletingLastPathComponent()) } else { load(URLRequest(url: u)) }
+    }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) { retries = 0 }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError err: Error) {

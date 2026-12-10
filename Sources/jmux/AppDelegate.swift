@@ -167,6 +167,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.waiting.map { p in
                 "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"
             }.joined(separator: "\n")
+        case "review": // review [ws]: open (or refresh) the diff review pane
+            let id = arg(1) ?? ""
+            let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
+                ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
+            guard let ws, let p = state.openReview(ws) else { return "error: no workspace" }
+            return p.id.uuidString
+        case "review-js": // QA: run script in the focused browser pane
+            guard let b = state.selected?.focused.view.browser else { return "error: not a browser pane" }
+            b.evaluateJavaScript(arg(1) ?? "") { r, e in if let e { NSLog("review-js: \(e)") } }
+            return "ok"
         case "worktree": // worktree <branch> [dir] [command] · worktree-remove [ws]
             let dir = arg(2).flatMap { $0.isEmpty ? nil : $0 } ?? state.selected?.focused.cwd ?? Home.path
             switch state.newWorktree(branch: arg(1) ?? "", from: dir, command: arg(3).flatMap { $0.isEmpty ? nil : $0 }) {
@@ -342,6 +352,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func closeWorkspace(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p, workspace: true) } }
     @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
     @objc func searchAll(_ s: Any?) { openSearch() }
+    @objc func reviewChanges(_ s: Any?) { state.openReview() }
     @objc func previousMark(_ s: Any?) { state.jumpMark(-1) }
     @objc func nextMark(_ s: Any?) { state.jumpMark(1) }
     @objc func clearScrollback(_ s: Any?) { state.clearScrollback() }
@@ -443,6 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             find("Find Previous", "g", [.command, .shift], 3),
             find("Use Selection for Find", "e", .command, 7),
             item("Search All Panes…", #selector(searchAll(_:)), "f", [.command, .option]),
+            item("Review Changes", #selector(reviewChanges(_:)), "d", [.command, .option]),
         ])
         sub("View", [
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),

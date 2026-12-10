@@ -283,6 +283,27 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Diff review pane (7.0)
+RV="$DIR/rv"; git init -q -b main "$RV"; printf 'one\ntwo\nthree\n' > "$RV/a.txt"
+git -C "$RV" add a.txt; git -C "$RV" -c user.name=qa -c user.email=qa@example.invalid commit -q -m a
+printf 'one\nTWO <b>\nthree\n' > "$RV/a.txt"; printf 'brand new\n' > "$RV/new.txt"
+$CLI new "$RV" rv >/dev/null; sleep 1
+RVP=$($CLI list --json | python3 -c "import json,sys; print([w for w in json.load(sys.stdin) if w['name']=='rv'][0]['panes'][0]['id'])")
+$CLI agent working "$RVP" >/dev/null
+RP=$($CLI review); sleep 1.5
+check "review opens a pane beside the shell" "$($CLI list | grep ' rv ')" "rv"
+RH=$(ls "$DIR"/review/*.html | head -1)
+check "the diff shows the change, escaped" "$(cat "$RH")" "TWO &lt;b&gt;"
+check "...and the removed line" "$(grep -c 'class=del' "$RH")" 1
+check "...and untracked files" "$(cat "$RH")" "new.txt"
+$CLI review-js "comment(document.querySelector('tr.add[data-ref]')); document.querySelector('tr.comment textarea').value='use lowercase'; send()" >/dev/null; sleep 1
+check "a line comment goes to the agent" "$($CLI inbox "$RVP")" "queued	review	Review comments on your changes:"
+check "...naming the file and line" "$($CLI inbox "$RVP")" "a.txt:2: use lowercase"
+$CLI snapshot "$SHOTS/review.png" >/dev/null
+$CLI select "$($CLI list | grep -n ' rv ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+check "a review outside git is empty, not an error" "$($CLI review 1 | grep -c error)" 0
+sleep 0.5; $CLI key w cmd >/dev/null; sleep 0.3
+
 # A workspace per git worktree (6.3)
 WN=$($CLI list | wc -l | tr -d ' ')
 WT=$($CLI worktree feat-wt "$DIR/repo"); sleep 2

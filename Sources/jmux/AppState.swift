@@ -322,6 +322,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         }
         t.onFocus = onFocus
         p.view.browser?.onFocus = onFocus
+        p.view.browser?.onScript = { [weak self, weak p] body in
+            guard let self, let p else { return }
+            self.handleScript(body, from: p)
+        }
         p.view.browser?.onTitle = { [weak self, weak p] title in
             guard let self, let p, let ws = p.workspace else { return }
             p.webTitle = title
@@ -586,6 +590,36 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if notes.count > 200 { notes.removeLast() }
         ws.objectWillChange.send()
         objectWillChange.send()
+    }
+
+    // MARK: review
+
+    /// ⌥⌘D: the workspace's uncommitted changes as a page beside it. Running it again refreshes the page.
+    @discardableResult
+    func openReview(_ ws: Workspace? = nil) -> Pane? {
+        guard let ws = ws ?? selected else { return nil }
+        let dir = ws.panes.first(where: { $0.url == nil })?.cwd ?? ws.focused.cwd
+        let html = Review.html(Review.files(in: dir), title: ws.displayName)
+        let folder = supportDir.appendingPathComponent("review")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("\(ws.id.uuidString).html")
+        try? html.write(to: url, atomically: true, encoding: .utf8)
+        if selected !== ws { select(ws) }
+        openBrowser(url)
+        return ws.panes.first { $0.url == url }
+    }
+
+    /// A message from one of jmux's own pages.
+    func handleScript(_ body: [String: Any], from p: Pane) {
+        guard body["type"] as? String == "review", let ws = p.workspace,
+              let list = body["comments"] as? [[String: Any]] else { return }
+        let comments = list.compactMap { c -> (ref: String, text: String)? in
+            guard let r = c["ref"] as? String, let t = c["text"] as? String, !t.isEmpty else { return nil }
+            return (r, t)
+        }
+        guard !comments.isEmpty, let to = ws.agentPanes.first ?? ws.panes.first(where: { $0.url == nil }) else { return }
+        let state = message(Review.message(comments), to: to, from: "review")
+        p.view.browser?.evaluateJavaScript("sent('\(state.rawValue)')")
     }
 
     // MARK: worktrees
