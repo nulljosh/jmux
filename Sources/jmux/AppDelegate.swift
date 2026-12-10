@@ -6,7 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var window: MainWindowController!
     var server: SocketServer!
     let palette = PaletteController()
-    lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig() }
+    lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -223,7 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             return "ok"
         case "zoom": state.toggleZoom(); return "ok"
-        case "reload": state.reloadConfig(); return Theme.fontFamily ?? "default"
+        case "reload":
+            state.reloadConfig()
+            let bad = Keybinds.apply(to: NSApp.mainMenu)
+            return (Theme.fontFamily ?? "default") + (bad.isEmpty ? "" : "\tbad keybinds: " + bad.joined(separator: "; "))
         case "tab": state.newTab(); return state.selected?.focused.id.uuidString ?? "ok"
         case "tabs": // QA: tab count and selected index of the focused pane's stack
             guard let ws = state.selected, let st = ws.root.stack(for: ws.focused) else { return "0" }
@@ -431,5 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let wi = NSMenuItem(); wi.submenu = win; main.addItem(wi)
         NSApp.windowsMenu = win
         NSApp.mainMenu = main
+        let bad = Keybinds.apply(to: main)
+        if !bad.isEmpty { FileHandle.standardError.write("jmux: keybind lines that didn't apply: \(bad)\n".data(using: .utf8)!) }
     }
 }

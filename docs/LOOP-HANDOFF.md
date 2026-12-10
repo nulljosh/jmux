@@ -7,7 +7,7 @@ Claude works the roadmap toward v5 one step at a time: each feature is a minor v
 ## Where things stand (2026-12-10)
 
 - The loop restarted 2026-12-10 toward v10 (roadmap.md, "Releases to v10"). Each release goes to main with a tag; the Release workflow builds the zip.
-- 4.5.0 shipped read, status, progress, log, list --json; a blocked agent outranks unread notes. 4.6.0 shipped jmux msg and inbox (Stop hook hands queued messages over). 4.7.0 shipped jmux hooks setup (Claude + Codex) and Settings → Agents. 4.8.0 shipped pane keys, close guard, ⌘Z reopen; shifted menu keys are now capitals (⇧⌘W was hitting ⌘W). 4.9.0 shipped image paste, ⌘-click links, OSC 9;4 progress. 4.10.0 shipped prompt marks (⌘↑/⌘↓), ⌘K. 4.11.0 shipped bash integration, the SIGINT fix, and required CI QA. Next: 5.0.0 DMG, cask, keybindings, polish.
+- 4.5.0 shipped read, status, progress, log, list --json; a blocked agent outranks unread notes. 4.6.0 shipped jmux msg and inbox (Stop hook hands queued messages over). 4.7.0 shipped jmux hooks setup (Claude + Codex) and Settings → Agents. 4.8.0 shipped pane keys, close guard, ⌘Z reopen; shifted menu keys are now capitals (⇧⌘W was hitting ⌘W). 4.9.0 shipped image paste, ⌘-click links, OSC 9;4 progress. 4.10.0 shipped prompt marks (⌘↑/⌘↓), ⌘K. 4.11.0 shipped bash integration, the SIGINT fix, and required CI QA. 5.0.0 shipped DMG, cask, keybinds, menu-built palette. Next: 5.1.0 agent resume on relaunch.
 - The loop stops at 90% of the 5-hour or 7-day plan usage (`~/.claude/usage.json`), then runs /save.
 - QA's port check uses a per-run port now; something else on the iMac holds 8765.
 

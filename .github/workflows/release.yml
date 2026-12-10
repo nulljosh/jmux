@@ -1,5 +1,5 @@
 name: Release
-# Builds a universal (Apple Silicon + Intel) jmux.zip and attaches it to the release.
+# Builds a universal (Apple Silicon + Intel) jmux.zip and jmux.dmg and attaches them to the release.
 # Runs on a v* tag push, or by hand for an existing tag (re-uploads the zip).
 on:
   push: {tags: ["v*"]}
@@ -23,5 +23,9 @@ jobs:
         run: lipo -archs build/jmux.app/Contents/MacOS/jmux | tee /dev/stderr | grep -q 'x86_64 arm64\|arm64 x86_64'
       - name: Upload
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
-          gh release upload "$TAG" build/jmux.zip --clobber
+          # Releases build in whatever order runners free up: only the highest tag may become "latest".
+          top=$(git tag -l 'v*' --sort=-v:refname | head -1)
+          latest=false; [ "$TAG" = "$top" ] && latest=true
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes --latest=$latest
+          gh release upload "$TAG" build/jmux.zip build/jmux.dmg --clobber
+          [ "$latest" = true ] && gh release edit "$TAG" --latest || true

@@ -8,6 +8,16 @@ enum ConfigFile {
         return xdg + "/jmux/config"
     }
 
+    /// Every value of a key that may repeat (like `keybind`), in file order.
+    static func values(_ key: String) -> [String] {
+        guard let text = try? String(contentsOfFile: path) else { return [] }
+        return text.split(separator: "\n").compactMap { line in
+            let l = line.trimmingCharacters(in: .whitespaces)
+            guard !l.hasPrefix("#"), let eq = l.firstIndex(of: "="), l[..<eq].trimmingCharacters(in: .whitespaces) == key else { return nil }
+            return l[l.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+        }
+    }
+
     static func value(_ key: String) -> String? {
         guard let text = try? String(contentsOfFile: path) else { return nil }
         for line in text.split(separator: "\n", omittingEmptySubsequences: false).reversed() {

@@ -217,28 +217,35 @@ final class PaletteController: NSObject, NSWindowDelegate {
 extension AppDelegate {
     /// Everything the palette can do: actions first, then every workspace to jump to.
     func paletteItems() -> [PaletteItem] {
-        var items: [PaletteItem] = [
-            PaletteItem(title: "New Workspace", symbol: "plus", shortcut: "⌘N") { [weak self] in self?.state.newWorkspace() },
-            PaletteItem(title: "New Tab", symbol: "plus.rectangle.on.rectangle", shortcut: "⌘T") { [weak self] in self?.state.newTab() },
-            PaletteItem(title: "Split Right", symbol: "square.split.2x1", shortcut: "⌘D") { [weak self] in self?.state.split(vertical: false) },
-            PaletteItem(title: "Split Down", symbol: "square.split.1x2", shortcut: "⇧⌘D") { [weak self] in self?.state.split(vertical: true) },
-            PaletteItem(title: "Zoom Pane", symbol: "arrow.up.left.and.arrow.down.right", shortcut: "⇧⌘↩") { [weak self] in self?.state.toggleZoom() },
-            PaletteItem(title: "Jump to Latest Unread", symbol: "bell.badge", shortcut: "⇧⌘U") { [weak self] in self?.state.jumpToLatestUnread() },
-            PaletteItem(title: "Show Notifications", symbol: "bell", shortcut: "⇧⌘I") { [weak self] in self?.showNotes(nil) },
-            PaletteItem(title: "Mark All Read", symbol: "checkmark.circle", shortcut: "⇧⌘K") { [weak self] in self?.state.clearNotes() },
-            PaletteItem(title: "Rename Workspace…", symbol: "pencil", shortcut: "⇧⌘R") { [weak self] in self?.rename(nil) },
-            PaletteItem(title: "Rename Tab…", symbol: "pencil", shortcut: "⇧⌘T") { [weak self] in self?.renameTab(nil) },
-            PaletteItem(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") { [weak self] in self?.showSettings(nil) },
-            PaletteItem(title: "Toggle Sidebar", symbol: "sidebar.left", shortcut: "⌘B") { [weak self] in self?.window.toggleSidebar() },
-            PaletteItem(title: "Find…", symbol: "magnifyingglass", shortcut: "⌘F") { [weak self] in
-                let i = NSMenuItem(); i.tag = 1
-                self?.state.selected?.focused.view.term.performFindPanelAction(i)
-            },
-            PaletteItem(title: "Bigger Text", symbol: "textformat.size.larger", shortcut: "⌘=") { [weak self] in self?.biggerFont(nil) },
-            PaletteItem(title: "Smaller Text", symbol: "textformat.size.smaller", shortcut: "⌘-") { [weak self] in self?.smallerFont(nil) },
-            PaletteItem(title: "Close Pane", symbol: "xmark", shortcut: "⌘W") { [weak self] in self?.closePane(nil) },
-            PaletteItem(title: "Close Workspace", symbol: "xmark.square", shortcut: "⇧⌘W") { [weak self] in self?.closeWorkspace(nil) },
+        // Built from the menu, so every action is here with its current shortcut (keybinds included).
+        let skip: Set<String> = ["about-jmux", "hide-jmux", "hide-others", "quit-jmux", "copy", "paste", "select-all",
+                                 "minimize", "zoom", "command-palette", "enter-full-screen", "use-selection-for-find"]
+        let symbols: [String: String] = [
+            "new-workspace": "plus", "new-tab": "plus.rectangle.on.rectangle", "split-right": "square.split.2x1",
+            "split-down": "square.split.1x2", "zoom-pane": "arrow.up.left.and.arrow.down.right", "close-pane": "xmark",
+            "close-workspace": "xmark.square", "reopen-closed-pane": "arrow.uturn.backward", "jump-to-latest-unread": "bell.badge",
+            "show-notifications": "bell", "mark-all-read": "checkmark.circle", "rename-workspace": "pencil", "rename-tab": "pencil",
+            "settings": "gearshape", "toggle-sidebar": "sidebar.left", "find": "magnifyingglass", "find-next": "magnifyingglass",
+            "find-previous": "magnifyingglass", "bigger": "textformat.size.larger", "smaller": "textformat.size.smaller",
+            "last-workspace": "arrow.left.arrow.right", "previous-prompt": "chevron.up", "next-prompt": "chevron.down",
+            "clear-scrollback": "eraser",
         ]
+        var items: [PaletteItem] = Keybinds.items(NSApp.mainMenu).compactMap { mi in
+            let name = Keybinds.actionName(mi.title)
+            guard !skip.contains(name), !name.hasPrefix("workspace-") else { return nil }
+            let title = mi.title == "Bigger" ? "Bigger Text" : mi.title == "Smaller" ? "Smaller Text" : mi.title
+            let sym = symbols[name] ?? (name.hasPrefix("focus-pane") ? "rectangle.split.2x2" : "command")
+            return PaletteItem(title: title, symbol: sym, shortcut: Keybinds.display(mi)) { [weak self] in
+                if mi.action == NSSelectorFromString("performFindPanelAction:") {
+                    self?.state.selected?.focused.view.term.performFindPanelAction(mi)
+                } else {
+                    NSApp.sendAction(mi.action!, to: mi.target, from: mi)
+                }
+            }
+        }
+        items.append(PaletteItem(title: "Set Up Agent Hooks", symbol: "link", shortcut: nil) { [weak self] in
+            _ = try? Hooks.setupClaude(); _ = try? Hooks.setupCodex(); self?.showSettings(nil)
+        })
         for (i, ws) in state.workspaces.enumerated() {
             items.append(PaletteItem(title: ws.displayName, subtitle: ws.branch.map { "\($0) · \(ws.shortCwd)" } ?? ws.shortCwd,
                                      symbol: "rectangle.stack", shortcut: i < 9 ? "⌘\(i + 1)" : nil) { [weak self] in self?.state.select(ws) })

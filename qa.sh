@@ -273,6 +273,17 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; n=$($CLI read --lines 400 | wc -l); [ "$n" -lt 4 ] && echo yes || echo "$n lines")" yes
 $CLI key w cmd,shift >/dev/null
 
+# Keybinds from the config; the palette lists every menu action (5.0)
+mkdir -p "$DIR/cfg/jmux"; printf 'keybind = cmd+shift+y=split-right\nkeybind = cmd+d=none\nkeybind = cmd+j=no-such-action\n' > "$DIR/cfg/jmux/config"
+check "reload names a keybind that didn't apply" "$($CLI reload)" "no-such-action"
+KB=$(field 2)
+check "a keybind adds a shortcut" "$($CLI key y cmd,shift >/dev/null; field 2)" "$((KB + 1))"
+check "=none frees a shortcut" "$($CLI key d cmd)" unhandled
+$CLI key w cmd >/dev/null
+check "the palette lists menu actions" "$($CLI palette 'reopen closed')" "^Reopen Closed Pane"
+check "...and agent hook setup" "$($CLI palette 'agent hooks')" "^Set Up Agent Hooks"
+$CLI palette-close >/dev/null
+
 # Config reload (Settings writes ~/.config/jmux/config)
 mkdir -p "$DIR/cfg/jmux"; printf 'font-family = Menlo\n' > "$DIR/cfg/jmux/config"
 check "reload reads the jmux config" "$($CLI reload)" "Menlo"

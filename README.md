@@ -32,10 +32,11 @@
 ## Install
 
 ```sh
-git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install
+brew tap nulljosh/jmux https://github.com/nulljosh/jmux
+brew install --cask jmux
 ```
 
-Installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. Needs Xcode 15+. Or grab `jmux.zip` from the [latest release](https://github.com/nulljosh/jmux/releases/latest).
+Or download `jmux.dmg` from the [latest release](https://github.com/nulljosh/jmux/releases/latest) and drag it to Applications. To build it yourself (Xcode 15+): `git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install`, which installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. macOS 13 or later, Apple Silicon or Intel.
 
 ## Use
 
@@ -103,6 +104,7 @@ jmux reads `~/.config/ghostty/config`, then `~/.config/jmux/config` on top. Same
 
 ```ini
 command = fish               # what each pane runs; a line with spaces runs via /bin/sh -c
+keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees a shortcut
 theme = Catppuccin Mocha     # any Ghostty theme (Catppuccin Mocha ships with jmux)
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14
