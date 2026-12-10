@@ -283,6 +283,40 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# tmux stand-in: Claude Code teammates as native splits (7.2)
+mkdir -p "$DIR/cfg/jmux"; printf 'tmux = true\n' > "$DIR/cfg/jmux/config"
+$CLI new /tmp tm >/dev/null; sleep 1
+$CLI send 'echo "tp=$TMUX_PANE tx=${TMUX%%,*} tm=$(command -v tmux)"\n' >/dev/null; sleep 0.8
+check "tmux = true gives panes \$TMUX_PANE" "$($CLI read --lines 10)" "^tp=%[0-9]"
+check "...and a tmux on the PATH that is jmux's" "$($CLI read --lines 10 | tr -d '\n')" "tm=.*tmux-shim/tmux"
+TMX=build/jmux.app/Contents/Resources/tmux-shim/tmux
+LEAD=$($CLI read --lines 10 | sed -n 's/^tp=\(%[0-9]*\).*/\1/p' | tail -1)
+tx() { TMUX_PANE=$LEAD $TMX "$@"; }
+check "tmux -V" "$(tx -V)" "^tmux 3"
+check "display-message -p #{pane_id}" "$(tx display-message -p '#{pane_id}')" "^$LEAD$"
+check "...session and window" "$(tx display-message -p '#{session_name}:#{window_index} #{window_name}')" "^jmux:[0-9]* tm$"
+NEW=$(tx split-window -h -t "$LEAD" -P -F '#{pane_id}'); sleep 1
+check "split-window makes a jmux split and prints its id" "$NEW" "^%[0-9]*$"
+check "...in the same workspace" "$($CLI list --json | python3 -c "import json,sys; print([len(w['panes']) for w in json.load(sys.stdin) if w['name']=='tm'][0])")" "^2$"
+check "list-panes lists both" "$(tx list-panes -F '#{pane_id}' | wc -l | tr -d ' ')" 2
+tx send-keys -t "$NEW" 'echo teammate-$((40+2))' Enter; sleep 0.8
+check "send-keys types into the teammate" "$(tx capture-pane -p -t "$NEW")" "teammate-42"
+tx respawn-pane -k -t "$NEW" -e QA_TEAM=blue -e "QA_NOTE=it's ok" 'echo "team=$QA_TEAM note=$QA_NOTE"'; sleep 0.8
+check "respawn-pane runs a command there, with -e env" "$(tx capture-pane -p -t "$NEW")" "team=blue note=it's ok"
+tx select-pane -t "$NEW" -T "researcher"
+check "select-pane -T names the pane" "$(tx display-message -p -t "$NEW" '#{pane_title}')" "^researcher$"
+check "layout and style commands are accepted" "$(tx select-layout main-vertical; tx set-option -p pane-border-style fg=blue; tx resize-pane -t "$NEW" -x 30%; echo ok)" "^ok$"
+check "commands chain with ;" "$(tx display-message -p a \; display-message -p b | tr '\n' ' ')" "^a b $"
+check "an unknown command fails like tmux" "$(tx frobnicate 2>&1; echo "rc=$?")" "rc=1"
+check "a bad target fails" "$(tx send-keys -t %9999 x 2>&1; echo "rc=$?")" "rc=1"
+$CLI snapshot "$SHOTS/tmux.png" >/dev/null
+tx kill-pane -t "$NEW"; sleep 0.5
+check "kill-pane closes the split" "$(tx list-panes -F '#{pane_id}' | wc -l | tr -d ' ')" 1
+$CLI key w cmd,shift >/dev/null; rm -f "$DIR/cfg/jmux/config"
+$CLI new /tmp plain >/dev/null; sleep 1; $CLI send 'echo "tp=[$TMUX_PANE]"\n' >/dev/null; sleep 0.6
+check "without tmux = true there is no \$TMUX_PANE" "$($CLI read --lines 10)" "^tp=\[\]"
+$CLI key w cmd,shift >/dev/null
+
 # Markdown and file preview (7.1)
 PV="$DIR/pv"; mkdir -p "$PV"
 cat > "$PV/README.md" <<'MD'

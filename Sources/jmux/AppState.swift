@@ -298,7 +298,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         focus(ps[(i + d + ps.count) % ps.count])
     }
 
-    private func wire(_ p: Pane) {
+    func wire(_ p: Pane) {
         let t = p.view.term
         t.processDelegate = self
         p.view.onAction = { [weak self, weak p] action in
@@ -368,6 +368,12 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             "PATH=\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
         ]
         for k in ["SSH_AUTH_SOCK", "TMPDIR", "SHELL"] { if let v = base[k] { env.append("\(k)=\(v)") } }
+        if Self.tmuxShim, let shim = Bundle.main.resourceURL?.appendingPathComponent("tmux-shim").path {
+            // A `tmux` that forwards to jmux, so tools that split tmux panes (Claude Code teams) split jmux ones.
+            env.removeAll { $0.hasPrefix("PATH=") }
+            env += ["PATH=\(shim):\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
+                    "TMUX=\(supportDir.appendingPathComponent("tmux").path),\(getpid()),0", "TMUX_PANE=%\(p.num)"]
+        }
         if Home.path != NSHomeDirectory() {
             env.removeAll { $0.hasPrefix("HOME=") }
             env.append("HOME=\(Home.path)")

@@ -24,6 +24,7 @@
 - **Review the agent's work.** ⌥⌘D (or `jmux review`) opens the uncommitted diff beside the agent. Click any line to comment, then send the comments to the agent as one message.
 - **Preview files.** ⌘-click a markdown file or an image (or run `jmux preview <file>`) to open it rendered beside the shell. It refreshes whenever the file is saved. `preview = off` sends them to your editor instead.
 - **A workspace per branch.** `jmux worktree feature-x` checks the branch out in its own git worktree beside the repo and opens a workspace there, grouped with the repo, so several agents can work on separate branches at once. `jmux worktree remove` cleans it up and keeps the branch.
+- **Claude Code teams as splits.** With `tmux = true`, panes get a `tmux` that speaks to jmux, so tools that drive tmux panes, like Claude Code's agent teams, open their teammates as native jmux splits, named in each pane's header.
 - **Shells that outlive the app.** With `detach = true`, every shell runs in a small helper (`jmuxd`), so quitting, a crash or an update leaves your agents running and jmux reattaches to them, output and all.
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
@@ -113,6 +114,7 @@ jmux reads `~/.config/ghostty/config`, then `~/.config/jmux/config` on top. Same
 command = fish               # what each pane runs; a line with spaces runs via /bin/sh -c
 keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees a shortcut
 detach = true                # shells live in jmuxd and keep running when jmux quits
+tmux = true                  # a tmux stand-in, so Claude Code teammates open as jmux splits
 resume-agents = false        # don't resume agents after a relaunch
 restore-scrollback = false   # don't bring back each pane's recent text
 auto-name-command = claude -p --model haiku "Title this task in 2 to 5 words"   # prompt on stdin; default is a quick local guess

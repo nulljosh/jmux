@@ -167,6 +167,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.waiting.map { p in
                 "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"
             }.joined(separator: "\n")
+        case "tmux": // tmux <base64 JSON {"args": [...], "pane": "%N"}> from the tmux shim
+            guard let d = Data(base64Encoded: arg(1) ?? ""),
+                  let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  let argv = o["args"] as? [String] else { return "error: bad tmux request" }
+            let r = state.tmux(argv, caller: o["pane"] as? String ?? "")
+            return (r.ok ? "0" : "1") + r.out
         case "preview": // preview <file> [ws]: open it in a preview pane
             guard var path = arg(1), !path.isEmpty else { return "error: preview <file>" }
             if !path.hasPrefix("/") { path = ((state.selected?.focused.cwd ?? Home.path) as NSString).appendingPathComponent(path) }

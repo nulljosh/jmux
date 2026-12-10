@@ -331,6 +331,11 @@ final class PaneView: NSView {
         }
         let t = pane.title.trimmingCharacters(in: .whitespaces)
         let dir = pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent
+        if let n = pane.name, !n.isEmpty {
+            // A name given to the pane (Rename Tab, or a teammate's tmux title) leads; what runs there follows.
+            header.update(title: n, detail: t.isEmpty ? dir : t, focused: focused, unread: unread, agent: agent)
+            return
+        }
         header.update(title: t.isEmpty ? dir : t, detail: t.isEmpty ? nil : dir, focused: focused, unread: unread, agent: agent)
     }
 }

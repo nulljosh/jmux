@@ -333,6 +333,32 @@ func attach(_ sid: String, _ argv: [String]) -> Never {
     }
 }
 
+/// Run as `tmux` (a link in jmux's tmux-shim folder): forward the command line to jmux.
+func tmuxShim(_ argv: [String]) -> Never {
+    let env = ProcessInfo.processInfo.environment
+    guard let sock = env["JMUX_SOCKET"] else { FileHandle.standardError.write("tmux (jmux): JMUX_SOCKET not set\n".data(using: .utf8)!); exit(1) }
+    let body: [String: Any] = ["args": argv, "pane": env["TMUX_PANE"] ?? ""]
+    let b64 = (try? JSONSerialization.data(withJSONObject: body))?.base64EncodedString() ?? ""
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    var a = sockaddr(sock)
+    let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: Darwin.sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+    guard fd >= 0, ok == 0 else { FileHandle.standardError.write("no server running on \(sock)\n".data(using: .utf8)!); exit(1) }
+    noSigPipe(fd)
+    _ = writeAll(fd, Array("tmux\t\(b64)\n".utf8))
+    var reply: [UInt8] = []
+    var buf = [UInt8](repeating: 0, count: 65536)
+    while true { let n = read(fd, &buf, buf.count); if n <= 0 { break }; reply += buf[..<n] }
+    close(fd)
+    var s = String(decoding: reply, as: UTF8.self)
+    if s.hasSuffix("\n") { s.removeLast() }
+    let code: Int32 = s.hasPrefix("0") ? 0 : 1
+    let out = String(s.dropFirst())
+    if code == 0 { if !out.isEmpty { print(out) } } else { FileHandle.standardError.write((out + "\n").data(using: .utf8)!) }
+    exit(code)
+}
+
+if (CommandLine.arguments[0] as NSString).lastPathComponent == "tmux" { tmuxShim(Array(CommandLine.arguments.dropFirst())) }
+
 let args = Array(CommandLine.arguments.dropFirst())
 switch args.first {
 case "serve": serve()

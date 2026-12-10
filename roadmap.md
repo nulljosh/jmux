@@ -57,7 +57,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 6.3.0 | Worktree workspaces: `jmux worktree <branch>` makes a git worktree and a workspace on it, grouped with its repo; `jmux worktree remove` | done |
 | 7.0.0 | Diff and review pane (⌥⌘D): uncommitted diff with untracked files, line comments sent to the agent as one message | done |
 | 7.1.0 | Preview pane: markdown rendered, images, text with line numbers; follows the file; ⌘-click .md/images or `jmux preview` | done |
-| 7.2.0 | Claude Code teammates and subagents as native splits | todo |
+| 7.2.0 | Claude Code teammates as native splits: `tmux = true` puts a tmux stand-in on PATH (split, send-keys, capture, respawn, titles, formats) | done |
 | 8.0.0 | Browser automation for agents: page snapshot, click, fill, run JS, console | todo |
 | 8.1.0 | Events stream and automations; project commands from `jmux.json` in the palette | todo |
 | 8.2.0 | Broadcast typing; several windows; break, join and swap panes | todo |

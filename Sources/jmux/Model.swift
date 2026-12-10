@@ -17,6 +17,9 @@ enum AgentState: String, CaseIterable {
 
 final class Pane: ObservableObject, Identifiable {
     let id = UUID()
+    /// A small number for this run, tmux-style (%N in $TMUX_PANE).
+    let num: Int = { Pane.counter += 1; return Pane.counter }()
+    static var counter = 0
     weak var workspace: Workspace?
     @Published var title: String = ""
     @Published var cwd: String
@@ -253,6 +256,9 @@ struct Note: Identifiable {
 
 final class Workspace: ObservableObject, Identifiable {
     let id = UUID()
+    /// tmux-style window id (@N) for this run.
+    let num: Int = { Workspace.counter += 1; return Workspace.counter }()
+    static var counter = 0
     @Published var customName: String?
     let root: Node
     @Published var focused: Pane
