@@ -41,11 +41,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     // MARK: CLI
 
+    /// A pane by id; or a workspace by number or name (its most urgent agent pane, else its focused pane).
+    /// An id that matches nothing is nil, so `wait` on a closed pane ends instead of watching another one.
     private func targetPane(_ id: String?) -> Pane? {
-        if let id, !id.isEmpty {
-            for ws in state.workspaces { if let p = ws.panes.first(where: { $0.id.uuidString == id }) { return p } }
-        }
-        return state.selected?.focused
+        guard let id, !id.isEmpty else { return state.selected?.focused }
+        for ws in state.workspaces { if let p = ws.panes.first(where: { $0.id.uuidString == id }) { return p } }
+        let ws = Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
+            ?? state.workspaces.first { $0.displayName == id || $0.id.uuidString == id }
+        return ws.map { $0.agentPanes.first ?? $0.focused }
     }
 
     func handle(_ f: [String]) -> String {

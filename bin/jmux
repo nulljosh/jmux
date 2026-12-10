@@ -42,6 +42,25 @@ case "$cmd" in
   ping)    req ping ;;
   agent)   # jmux agent [working|blocked|idle|off] [pane-id]: set this pane's agent state, or print it
     req agent "${1:-}" "${2:-$JMUX_PANE_ID}" ;;
+  wait)    # jmux wait <pane|workspace> [--until blocked|idle|working|off|done] [--timeout secs]
+    target=""; until=done; limit=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --until) until=$2; shift 2 ;;
+        --timeout) limit=$2; shift 2 ;;
+        *) target=$1; shift ;;
+      esac
+    done
+    [ -n "$target" ] || { echo "usage: jmux wait <pane-id|workspace> [--until blocked|idle|working|off|done] [--timeout secs]" >&2; exit 2; }
+    start=$(date +%s)
+    while :; do
+      s=$(req agent "" "$target")
+      case "$s" in error*) echo "jmux: $s" >&2; exit 1 ;; esac
+      # done = the agent stopped working: it needs you, went idle or exited
+      if [ "$s" = "$until" ] || { [ "$until" = done ] && [ "$s" != working ]; }; then echo "$s"; exit 0; fi
+      if [ "$limit" -gt 0 ] && [ $(( $(date +%s) - start )) -ge "$limit" ]; then echo "$s"; exit 124; fi
+      sleep 0.5
+    done ;;
   claude-hook)  # reads Claude Code hook JSON on stdin; one command serves every hook event
     [ -n "$JMUX_PANE_ID" ] || exit 0
     json=$(cat)
@@ -79,6 +98,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux zoom                    zoom / unzoom the focused pane
   jmux clear                   mark all read
   jmux agent [working|blocked|idle|off]  set (or print) this pane's agent state
+  jmux wait <pane|ws> [--until blocked|idle|done] [--timeout s]  block until another agent stops working
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
 H
     ;;

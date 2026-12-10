@@ -15,7 +15,7 @@ Ordered by what you touch every day first, polish before novelty. One row per mi
 | 6 | Open a workspace that runs a command (`jmux new --cmd`, `jmux ssh host`) | cmux, Termius, Core Shell | S | 0.8.0 | done |
 | 7 | Linked pull request number + state on the branch line (via `gh`, when installed) | cmux | M | 0.9.0 | done |
 | 8 | Agent state per pane: working, blocked, idle (not just "rang") | herdr | M | 4.3.0 | done |
-| 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.4.0 | todo |
+| 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.4.0 | done |
 | 10 | Detach and reattach: panes keep running when the window closes | herdr | L | later | — |
 | 11 | Saved ssh machines in one combined list | herdr, Termius | M | later | — |
 | — | In-app browser pane (port chips open in it) | cmux | L | 4.0.0 | done |
@@ -39,7 +39,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 4.1.0 | Rename tab (⇧⌘T), ⌘⌫ clears the line, ⌘B fixed, Apache 2.0 | done |
 | 4.2.0 | ⇧⌘R selects the workspace name; themed rename field | done |
 | 4.3.0 | Agent state per pane: working, needs you, idle (Claude hooks + `jmux agent`) | done |
-| 4.4.0 | `jmux wait <pane> --until blocked\|idle` | todo |
+| 4.4.0 | `jmux wait <pane> --until blocked\|idle` | done |
 | 4.5.0 | Read any pane by id (`read-screen --lines N`), `set-status` / `set-progress` / `log`, `--json` | todo |
 | 4.6.0 | Agent-to-agent messages with an inbox (queued, delivered, read) | todo |
 | 4.7.0 | `jmux hooks setup`: writes Claude Code hooks; Codex and Gemini adapters | todo |

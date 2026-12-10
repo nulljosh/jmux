@@ -78,6 +78,13 @@ $CLI notes >/dev/null; $CLI agent blocked "$P" >/dev/null
 check "jmux agent sets a state" "$($CLI agent "" "$P")" blocked
 $CLI agent off "$P" >/dev/null
 check "jmux agent off clears it" "$($CLI agent "" "$P")" off
+$CLI agent working "$P" >/dev/null; ( sleep 1.5; $CLI agent blocked "$P" >/dev/null ) &
+check "wait returns when the agent needs you" "$($CLI wait "$P")" blocked
+check "wait --timeout gives up" "$($CLI agent working "$P" >/dev/null; r=$($CLI wait "$P" --until idle --timeout 1); echo "$r $?")" "working 124"
+$CLI agent idle "$P" >/dev/null
+check "wait on a workspace number" "$($CLI wait 2 --until idle --timeout 3)" idle
+check "wait on a missing pane fails" "$($CLI wait no-such-pane 2>&1)" "no pane"
+$CLI agent off "$P" >/dev/null
 check "notes list has 5 (nc listener and Stop hook too)" "$($CLI notes | wc -l | tr -d ' ')" 5
 $CLI send "sleep 3\\n" "$P" >/dev/null; sleep 4.5
 check "long command finishing rings" "$($CLI notes | head -1)" "Finished in 3s"
