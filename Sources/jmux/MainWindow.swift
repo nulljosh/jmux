@@ -6,6 +6,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private let split = NSSplitViewController()
     private let content = NSView()
     var sidebarItem: NSSplitViewItem!
+    /// The workspace this window shows: the selected one, unless that one has a window of its own.
+    private weak var shown: Workspace?
 
     init(state: AppState) {
         self.state = state
@@ -67,10 +69,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Rebuild the split tree for the selected workspace, reusing terminal views.
     /// Divider positions live in the model (`Node.fractions`), so they survive rebuilds and relaunches.
     func rebuild() {
+        state.windows.values.forEach { $0.rebuild() }
+        if let s = state.selected, let w = state.windows[ObjectIdentifier(s)] {
+            if w.window?.isKeyWindow == false { AppState.qa ? w.window?.orderBack(nil) : w.window?.makeKeyAndOrderFront(nil) }
+        } else { shown = state.selected }
+        let inMain = { (w: Workspace) in self.state.windows[ObjectIdentifier(w)] == nil && self.state.workspaces.contains { $0 === w } }
+        if shown.map(inMain) != true { shown = state.previous.flatMap { inMain($0) ? $0 : nil } ?? state.workspaces.first(where: inMain) }
         content.subviews.forEach { $0.removeFromSuperview() }
-        guard let ws = state.selected else { return }
+        guard let ws = shown else { window?.title = "jmux"; return }
         let v: NSView
-        if let z = ws.zoomed { z.view.removeFromSuperview(); v = z.view } else { v = build(ws.root) }
+        if let z = ws.zoomed { z.view.removeFromSuperview(); v = z.view } else { v = PaneLayout.build(ws.root, state: state, in: content.bounds) }
         v.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(v)
         NSLayoutConstraint.activate([
@@ -83,28 +91,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window?.title = ws.displayName
     }
 
-    private func build(_ n: Node) -> NSView {
-        if let p = n.pane {
-            p.view.removeFromSuperview()
-            p.view.translatesAutoresizingMaskIntoConstraints = true
-            return p.view
-        }
-        if n.tabbed {
-            let t = TabStackView(node: n, state: state)
-            t.frame = content.bounds
-            return t
-        }
-        let s = PaneSplitView(node: n)
-        s.frame = content.bounds
-        for k in n.children {
-            let v = build(k)
-            v.translatesAutoresizingMaskIntoConstraints = true
-            s.addSubview(v)
-        }
-        return s
-    }
-
     func windowDidBecomeKey(_ notification: Notification) {
+        // Back from a workspace window: commands and shortcuts act on what this window shows again.
+        if let s = shown, state.selected !== s { state.select(s) }
         if let ws = state.selected, ws.focused.unread {
             ws.focused.unread = false; ws.recount(); state.refreshRings(ws); state.updateBadge(); state.objectWillChange.send()
         }
@@ -163,6 +152,12 @@ final class PaneSplitView: NSSplitView, NSSplitViewDelegate {
 
 /// Reports terminal focus changes (SwiftTerm's becomeFirstResponder isn't overridable).
 final class FocusWindow: NSWindow {
+    /// Keys typed here count as typing, so Broadcast Input passes them on (text jmux sends itself doesn't).
+    override func sendEvent(_ e: NSEvent) {
+        guard e.type == .keyDown else { return super.sendEvent(e) }
+        TermView.typing = true; defer { TermView.typing = false }
+        super.sendEvent(e)
+    }
     override func makeFirstResponder(_ r: NSResponder?) -> Bool {
         let ok = super.makeFirstResponder(r)
         if ok, let t = r as? TermView { t.onFocus?() }

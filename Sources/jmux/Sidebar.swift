@@ -160,6 +160,14 @@ private struct Row: View {
                             .foregroundStyle(primary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        if ws.broadcast && ws.panes.count > 1 {
+                            Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(selected ? Color.white : Color.orange).help("Typing goes to every pane")
+                        }
+                        if ws.inWindow {
+                            Image(systemName: "macwindow").font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(secondary.opacity(0.8)).help("In its own window")
+                        }
                         if ws.pinned {
                             Image(systemName: "pin.fill").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(secondary.opacity(0.8)).rotationEffect(.degrees(45)).help("Pinned")

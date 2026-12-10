@@ -35,6 +35,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var socketPath: String { supportDir.appendingPathComponent("jmux.sock").path }
     /// Everything that happens, for `jmux events` and `on-<event>` automations (Events.swift).
     let eventLog = EventLog()
+    /// Workspaces moved to a window of their own (Panes.swift).
+    var windows: [ObjectIdentifier: WorkspaceWindowController] = [:]
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -70,6 +72,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func closeWorkspace(_ ws: Workspace, record: Bool = true) {
         emit("workspace-close", pane: ws.focused, workspace: ws)
+        closeWindow(of: ws)
         if record { remember(ws.focused, workspace: ws) }
         ws.panes.forEach(killSession)
         ws.panes.forEach { $0.view.term.terminate() }
@@ -350,6 +353,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             guard let self, let p else { return }
             self.setStatus(nil, progress: .some(v), pane: p)
         }
+        t.onInput = { [weak p] data in
+            guard let p, let ws = p.workspace, ws.broadcast else { return }
+            for o in ws.panes where o !== p && o.url == nil { o.view.term.sendQuiet(data) }
+        }
         t.onNotify = { [weak self, weak p] title, body in
             guard let self, let p else { return }
             self.notify(pane: p, title: title, body: body)
@@ -411,7 +418,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         ws.panes.forEach { p in
             // Tabs get a tab bar instead of a pane header.
             let header = multi && ws.root.stack(for: p) == nil
-            p.view.setRing(unread: p.unread, focused: p === ws.focused, multi: header, dim: multi, agent: p.agent)
+            p.view.setRing(unread: p.unread, focused: p === ws.focused, multi: header, dim: multi && !ws.broadcast, agent: p.agent,
+                           broadcast: ws.broadcast && ws.panes.count > 1)
         }
     }
 

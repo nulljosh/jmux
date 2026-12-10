@@ -95,6 +95,18 @@ final class TermView: LocalProcessTerminalView {
     var onOpenLink: ((String) -> Void)?
     var onProgress: ((Double?) -> Void)?
     var onShellPid: ((pid_t) -> Void)?
+    /// What you typed (keys and pastes, not text jmux sends for you), for Broadcast Input.
+    var onInput: ((ArraySlice<UInt8>) -> Void)?
+    /// True while a key event is being handled (set by FocusWindow, and by QA's synthetic typing).
+    static var typing = false
+
+    override func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        super.send(source: source, data: data)
+        if Self.typing { onInput?(data) }
+    }
+
+    /// Straight to this pane's shell, not passed on to other panes.
+    func sendQuiet(_ data: ArraySlice<UInt8>) { super.send(source: self, data: data) }
 
     // ⌘-click on a URL or a path: jmux decides where it opens (browser pane, editor, Finder).
     override func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
@@ -103,6 +115,7 @@ final class TermView: LocalProcessTerminalView {
 
     // ⌘V with an image (a screenshot) or copied files on the clipboard pastes their paths, so agents can read them.
     override func paste(_ sender: Any) {
+        Self.typing = true; defer { Self.typing = false }
         if let s = Self.pastePaths(from: .general) { send(txt: s); return }
         super.paste(sender)
     }
@@ -333,9 +346,13 @@ final class PaneView: NSView {
         return dirs.map { "\($0)/\(cmd)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    func setRing(unread: Bool, focused: Bool, multi: Bool, dim dimmed: Bool? = nil, agent: AgentState? = nil) {
+    func setRing(unread: Bool, focused: Bool, multi: Bool, dim dimmed: Bool? = nil, agent: AgentState? = nil, broadcast: Bool = false) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if unread {
+        if broadcast {
+            // Every pane that will receive what you type wears the same orange ring.
+            ring.borderWidth = 2
+            ring.borderColor = NSColor.systemOrange.cgColor
+        } else if unread {
             ring.borderWidth = 2
             ring.borderColor = Theme.accent.cgColor
         } else {

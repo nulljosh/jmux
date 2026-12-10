@@ -254,6 +254,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ]
                 if let b = ws.branch { w["branch"] = b }
                 if ws.pinned { w["pinned"] = true }
+                if ws.broadcast { w["broadcast"] = true }
+                if state.hasWindow(ws) { w["window"] = true }
                 if ws.worktree { w["worktree"] = true }
                 if let c = ws.color { w["color"] = c }
                 if let g = ws.group { w["group"] = g }
@@ -334,6 +336,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             return "ok"
         case "zoom": state.toggleZoom(); return "ok"
+        case "broadcast": // broadcast [on|off|toggle] [ws]: typing in one pane types in all of them
+            guard let ws = targetPane(arg(2))?.workspace ?? state.selected else { return "error: no workspace" }
+            switch arg(1) ?? "toggle" {
+            case "on": state.setBroadcast(true, ws)
+            case "off": state.setBroadcast(false, ws)
+            case "", "toggle": state.setBroadcast(nil, ws)
+            case "status": break
+            default: return "error: broadcast [on|off|toggle]"
+            }
+            return ws.broadcast ? "on" : "off"
+        case "swap-pane": // swap-pane [pane] [prev]
+            guard let p = targetPane(arg(1)) else { return "error: can't find pane" }
+            return state.swapPane(p, backward: arg(2) == "prev")
+        case "break-pane": // break-pane [pane]
+            guard let p = targetPane(arg(1)) else { return "error: can't find pane" }
+            return state.breakPane(p)
+        case "join-pane": // join-pane <ws> [pane] [down]
+            guard let t = arg(1), let target = targetPane(t)?.workspace else { return "error: join <workspace>" }
+            guard let p = targetPane(arg(2)) else { return "error: can't find pane" }
+            return state.joinPane(p, into: target, vertical: arg(3) == "down")
+        case "window": // window [ws] [main]: give a workspace its own window, or put it back
+            guard let ws = targetPane(arg(1))?.workspace ?? state.selected else { return "error: no workspace" }
+            return arg(2) == "main" ? state.returnToMain(ws) : state.moveToWindow(ws)
         case "reload":
             state.reloadConfig()
             let bad = Keybinds.apply(to: NSApp.mainMenu)
@@ -349,6 +374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let w = window.window, let t = state.selected?.focused.view.term else { return "error" }
             var s = arg(1) ?? ""
             s = s.replacingOccurrences(of: "\\r", with: "\r")
+            TermView.typing = true; defer { TermView.typing = false }
             for ch in s {
                 let c = String(ch)
                 let code: UInt16 = c == "\r" ? 36 : 0
@@ -430,6 +456,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NotificationCenter.default.post(name: .tabsChanged, object: nil)
     }
     @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
+    @objc func toggleBroadcast(_ s: Any?) { if let ws = state.selected { state.setBroadcast(nil, ws) } }
+    @objc func moveWorkspaceToWindow(_ s: Any?) {
+        guard let ws = state.selected else { return }
+        _ = state.hasWindow(ws) ? state.returnToMain(ws) : state.moveToWindow(ws)
+    }
+    @objc func breakPaneAction(_ s: Any?) { if let p = state.selected?.focused { _ = state.breakPane(p) } }
+    @objc func swapPaneAction(_ s: Any?) { if let p = state.selected?.focused { _ = state.swapPane(p) } }
     @objc func newTabAction(_ s: Any?) { state.newTab() }
     @objc func showSettings(_ s: Any?) { settings.showWindow(nil); settings.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
     @objc func nextTab(_ s: Any?) { state.cycleTab(1) }
@@ -504,6 +537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sub("View", [
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),
             item("Zoom Pane", #selector(zoomPane(_:)), "\r", [.command, .shift]),
+            item("Broadcast Input to All Panes", #selector(toggleBroadcast(_:)), "i", [.command, .option]),
             .separator(),
             item("Bigger", #selector(biggerFont(_:)), "="),
             item("Smaller", #selector(smallerFont(_:)), "-"),
@@ -546,6 +580,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let win = NSMenu(title: "Window")
         win.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
         win.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
+        win.addItem(.separator())
+        win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))
+        win.addItem(item("Move Pane to New Workspace", #selector(breakPaneAction(_:))))
+        win.addItem(item("Swap Pane with Next", #selector(swapPaneAction(_:))))
         let wi = NSMenuItem(); wi.submenu = win; main.addItem(wi)
         NSApp.windowsMenu = win
         NSApp.mainMenu = main

@@ -146,6 +146,12 @@ case "$cmd" in
           req notify "Claude Code" "${msg:-Needs your input}" "$JMUX_PANE_ID" ;;
       esac
     } 3>&1 >/dev/null ;;
+  broadcast) req broadcast "${1:-toggle}" "${2:-$JMUX_PANE_ID}" ;;   # jmux broadcast [on|off|toggle|status] [ws]
+  swap)    req swap-pane "$JMUX_PANE_ID" "${1:-next}" ;;              # jmux swap [prev]: trade places with the next pane
+  break)   req break-pane "${1:-$JMUX_PANE_ID}" ;;                     # jmux break: this pane into a workspace of its own
+  join)    j=${1:?usage: jmux join <workspace> [--down]}; d=""; [ "${2:-}" = --down ] && d=down
+           req join-pane "$j" "$JMUX_PANE_ID" "$d" ;;                  # jmux join <ws>: move this pane into that workspace
+  window)  req window "$JMUX_PANE_ID" "${1:-}" ;;                      # jmux window [main]: own window, or back
   events)  # jmux events [--since N] [--once] | jmux events head: follow what happens, one line each: seq, type, workspace, pane, detail
     since=""; once=0
     [ "${1:-}" = head ] && { req events head; exit 0; }
@@ -190,6 +196,11 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux jump                    jump to latest unread
   jmux notes                   list notifications
   jmux zoom                    zoom / unzoom the focused pane
+  jmux broadcast [on|off]      type into every pane of this workspace at once (⌥⌘I)
+  jmux swap [prev]             trade places with the next (or previous) pane
+  jmux break                   move this pane into a workspace of its own
+  jmux join <ws> [--down]      move this pane into another workspace
+  jmux window [main]           give this workspace its own window, or put it back
   jmux clear                   mark all read
   jmux agent [working|blocked|idle|off]  set (or print) this pane's agent state
   jmux wait <pane|ws> [--until blocked|idle|done] [--timeout s]  block until another agent stops working

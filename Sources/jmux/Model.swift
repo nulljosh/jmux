@@ -286,6 +286,10 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var autoName: String?
     /// Pinned workspaces stay at the top of the sidebar.
     @Published var pinned = false
+    /// Typing in one pane types in every pane of the workspace (Broadcast Input, ⌥⌘I).
+    @Published var broadcast = false
+    /// Shown in a window of its own rather than the main window.
+    @Published var inWindow = false
     /// A colour name from `Workspace.colors` for the number badge, or nil.
     @Published var color: String?
     /// Workspaces in the same group sit together under a header.

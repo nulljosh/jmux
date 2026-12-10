@@ -542,6 +542,53 @@ check "an unknown command says so" "$($CLI run nope)" "^error: no command nope"
 printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
 $CLI select "$($CLI list | grep -n ' evws' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
 
+# Broadcast input; swap, break and join panes; a workspace in its own window (8.3)
+bcj() { $CLI list --json | python3 -c "import json,sys; ws=json.load(sys.stdin); $1"; }
+$CLI new "$DIR" bc >/dev/null; sleep 0.8; $CLI split right >/dev/null; sleep 0.8
+P1=$(bcj "print([w['panes'] for w in ws if w['name']=='bc'][0][0]['id'])"); P2=$(bcj "print([w['panes'] for w in ws if w['name']=='bc'][0][1]['id'])")
+check "broadcast turns on" "$($CLI broadcast on)" "^on$"
+check "...and shows in list --json" "$(bcj "print([w.get('broadcast') for w in ws if w['name']=='bc'][0])")" "^True$"
+$CLI type 'echo bc-$((6*7))\r' >/dev/null
+i=0; until $CLI read "$P1" | grep -q "bc-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "typing in one pane types in every pane" "$($CLI read "$P1")" "bc-42"
+check "...including the one you're in" "$($CLI read "$P2")" "bc-42"
+$CLI snapshot "$SHOTS/broadcast.png" >/dev/null
+$CLI send 'echo sent-$((5*5))\n' "$P2" >/dev/null; sleep 1
+check "text jmux sends for you stays in its pane" "$($CLI read "$P1" | grep -c 'sent-25')/$($CLI read "$P2" | grep -c 'sent-25')" "^0/[12]$"
+$CLI broadcast off >/dev/null; $CLI type 'echo solo-$((3*3))\r' >/dev/null; sleep 1
+check "with broadcast off, typing stays put" "$($CLI read "$P1" | grep -c 'solo-9')/$($CLI read "$P2" | grep -c 'solo-9')" "^0/[12]$"
+$CLI swap >/dev/null; sleep 0.3
+check "swap trades places with the next pane" "$(bcj "print(' '.join(p['id'] for p in [w['panes'] for w in ws if w['name']=='bc'][0]))")" "^$P2 $P1$"
+NWS=$($CLI list | wc -l | tr -d ' ')
+check "break moves the pane into a workspace of its own" "$($CLI break)" "^ok$"
+sleep 0.5
+check "...one more workspace" "$($CLI list | wc -l | tr -d ' ')" "^$((NWS+1))$"
+check "...the old one keeps the other pane" "$(bcj "print(len([w['panes'] for w in ws if w['name']=='bc'][0]))")" "^1$"
+$CLI type 'echo still-$((2*4))\r' >/dev/null
+i=0; until $CLI read "$P2" | grep -q "still-8" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...and its shell carries on" "$($CLI read "$P2")" "still-8"
+check "join moves it back" "$($CLI join bc)" "^ok$"
+sleep 0.5
+check "...the emptied workspace goes away" "$($CLI list | wc -l | tr -d ' ')" "^$NWS$"
+check "...and bc has both panes again" "$(bcj "print(sorted(p['id'] for p in [w['panes'] for w in ws if w['name']=='bc'][0]) == sorted(['$P1','$P2']))")" "^True$"
+check "a workspace gets its own window" "$($CLI window)" "^ok$"
+sleep 0.5
+check "...marked in list --json" "$(bcj "print([w.get('window') for w in ws if w['name']=='bc'][0])")" "^True$"
+$CLI type 'echo win-$((7*7))\r' >/dev/null
+i=0; until $CLI read "$P2" | grep -q "win-49" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...where its panes still work" "$($CLI read "$P2")" "win-49"
+$CLI select 1 >/dev/null; sleep 0.3
+check "picking another workspace selects it" "$(bcj "print([w['name'] for w in ws if w['selected']][0] != 'bc')")" "^True$"
+$CLI select "$($CLI list | grep -n ' bc ' | cut -d: -f1)" >/dev/null; sleep 0.3
+check "picking it in the sidebar selects it again" "$(bcj "print([w['name'] for w in ws if w['selected']][0])")" "^bc$"
+check "window main puts it back" "$($CLI window main)" "^ok$"
+sleep 0.5
+check "...no longer in a window of its own" "$(bcj "print([w.get('window') for w in ws if w['name']=='bc'][0])")" "^None$"
+$CLI type 'echo back-$((8*8))\r' >/dev/null
+i=0; until $CLI read "$P2" | grep -q "back-64" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...and its panes still work in the main window" "$($CLI read "$P2")" "back-64"
+$CLI key w cmd,shift >/dev/null; sleep 0.3
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook
