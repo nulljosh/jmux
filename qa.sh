@@ -6,6 +6,7 @@ APP=build/jmux.app/Contents/MacOS/jmux
 DIR=$(mktemp -d /tmp/jmuxqa.XXXX)
 SHOTS=${1:-$DIR}
 mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
+unset JMUX_PANE_ID JMUX_WORKSPACE_ID  # when QA runs inside jmux, never aim at the real app's panes
 export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
 # Same colour theme as the real app, so QA windows and screenshots match it.
@@ -131,6 +132,11 @@ $CLI key w cmd >/dev/null
 check "⇧⌘P opens it" "$($CLI key p cmd,shift >/dev/null; $CLI palette-close)" ok
 
 # Layout + names survive a relaunch
+R=$(field 1)
+echo '{"hook_event_name":"UserPromptSubmit","session_id":"abc-123"}' | JMUX_PANE_ID=$R $CLI claude-hook
+check "a prompt saves how to resume the session" "$($CLI list --json)" '"resume":"claude --resume abc-123"'
+$CLI send "echo scrollback-probe\\n" "$R" >/dev/null; sleep 0.6
+$CLI agent working "$R" >/dev/null; $CLI resume-cmd "echo resumed-ok" "$R" >/dev/null
 $CLI rename "api server" >/dev/null
 $CLI quit >/dev/null; sleep 1; kill $PID 2>/dev/null; sleep 0.3
 launch
@@ -139,6 +145,10 @@ check "restore: name kept" "$($CLI list | sed -n 2p)" "api server"
 check "restore: selected ws kept" "$($CLI list | sed -n 2p | cut -c3)" "*"
 check "restore: 3 panes" "$(field 2)" 3
 check "restore: fractions" "$($CLI fractions)" "0.500,0.500"
+sleep 1.5
+check "restore: scrollback comes back" "$($CLI read --lines 200)" "scrollback-probe"
+check "restore: the agent resumes" "$($CLI read --lines 200)" "^resumed-ok"
+$CLI agent off "$($CLI state | cut -f1)" >/dev/null
 
 # Real key events: typing into the terminal and menu shortcuts
 $CLI type "echo typed-ok\\r" >/dev/null; sleep 0.8
@@ -270,7 +280,7 @@ $CLI send "seq 1 300\\n" >/dev/null; sleep 1.2
 check "⌘↑ jumps to the last prompt" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
 check "⌘↑ again goes one further back" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "echo before-marks"
 check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
-check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; n=$($CLI read --lines 400 | wc -l); [ "$n" -lt 4 ] && echo yes || echo "$n lines")" yes
+check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
 # Keybinds from the config; the palette lists every menu action (5.0)

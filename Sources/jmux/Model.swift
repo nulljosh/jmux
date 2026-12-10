@@ -30,6 +30,10 @@ final class Pane: ObservableObject, Identifiable {
     var ports: [Int] = []
     /// Scroll-invariant rows where a prompt came back or an agent turn started (⌘↑ / ⌘↓ jump between them).
     var marks: [Int] = []
+    /// How to bring this pane's agent back after a relaunch, like `claude --resume <id>` (set by hooks).
+    var resumeCommand: String?
+    /// Text saved at quit, shown above the new shell so the pane doesn't come back empty.
+    var savedScrollback: String?
     var runStart: Date?
     var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
     /// Set for a browser pane: it shows this page instead of a shell.
@@ -49,6 +53,14 @@ final class Pane: ObservableObject, Identifiable {
     }
 
     var shellPid: pid_t { view.term.process?.shellPid ?? 0 }
+
+    /// The last lines of the pane, scrollback included, without trailing blank lines.
+    func recentText(lines n: Int) -> String? {
+        guard url == nil else { return nil }
+        var ls = String(decoding: view.term.getTerminal().getBufferAsData(), as: UTF8.self).components(separatedBy: "\n")
+        while let l = ls.last, l.trimmingCharacters(in: .whitespaces).isEmpty { ls.removeLast() }
+        return ls.suffix(n).joined(separator: "\n")
+    }
 }
 
 /// Split tree node. A leaf holds a pane; a branch lays its children out in a row
@@ -169,16 +181,26 @@ final class Node {
 
     // MARK: persistence
 
-    func dict() -> [String: Any] {
-        if let p = pane { return p.url.map { ["cwd": p.cwd, "url": $0.absoluteString] } ?? ["cwd": p.cwd] }
-        if tabbed { return ["tabs": children.map { $0.dict() }, "selected": selected] }
-        return ["vertical": vertical, "fractions": fractions.map(Double.init), "children": children.map { $0.dict() }]
+    /// `full` adds each pane's recent text (done at quit, not on every save).
+    func dict(full: Bool = false) -> [String: Any] {
+        if let p = pane {
+            if let u = p.url { return ["cwd": p.cwd, "url": u.absoluteString] }
+            var d: [String: Any] = ["cwd": p.cwd]
+            if p.agent != nil, let r = p.resumeCommand { d["resume"] = r }
+            if full, let s = p.recentText(lines: 300), !s.isEmpty { d["scrollback"] = s }
+            return d
+        }
+        if tabbed { return ["tabs": children.map { $0.dict(full: full) }, "selected": selected] }
+        return ["vertical": vertical, "fractions": fractions.map(Double.init), "children": children.map { $0.dict(full: full) }]
     }
 
     static func from(_ d: [String: Any]) -> Node? {
         if let cwd = d["cwd"] as? String {
             let ok = FileManager.default.fileExists(atPath: cwd)
-            return Node(pane: Pane(cwd: ok ? cwd : Home.path, url: (d["url"] as? String).flatMap(URL.init(string:))))
+            let p = Pane(cwd: ok ? cwd : Home.path, url: (d["url"] as? String).flatMap(URL.init(string:)))
+            if ConfigFile.value("resume-agents") != "false" { p.resumeCommand = d["resume"] as? String }
+            if ConfigFile.value("restore-scrollback") != "false" { p.savedScrollback = d["scrollback"] as? String }
+            return Node(pane: p)
         }
         if let tabs = d["tabs"] as? [[String: Any]] {
             let kids = tabs.compactMap(Node.from).filter { $0.pane != nil }

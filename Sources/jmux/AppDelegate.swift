@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if ProcessInfo.processInfo.environment["JMUX_QA"] == nil { NSApp.activate(ignoringOtherApps: true) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { state.save(); server.stop() }
+    func applicationWillTerminate(_ n: Notification) { state.save(full: true); server.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
@@ -145,6 +145,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             pb.writeObjects([img])
             defer { pb.releaseGlobally() }
             return TermView.pastePaths(from: pb) ?? "none"
+        case "resume-cmd": // resume-cmd <command> [pane]: what to run in this pane after a relaunch ("" clears)
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            let c = (arg(1) ?? "").trimmingCharacters(in: .whitespaces)
+            p.resumeCommand = c.isEmpty ? nil : c
+            state.save()
+            return "ok"
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [
@@ -159,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     if let s = p.status { d["status"] = s }
                     if let v = p.progress { d["progress"] = v }
                     if let u = p.url { d["url"] = u.absoluteString }
+                    if let r = p.resumeCommand { d["resume"] = r }
                     let q = state.inbox.filter { $0.to === p && $0.state == .queued }.count
                     if q > 0 { d["queued"] = q }
                     return d

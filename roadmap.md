@@ -48,7 +48,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 4.10.0 | Prompt marks: ⌘↑/⌘↓ jump between prompts and agent turns; ⌘K clears scrollback; ⇧⌘G fixed | done |
 | 4.11.0 | bash shell integration (cwd, titles, rings); ^C works when jmux is started from a script; CI QA required again | done |
 | 5.0.0 | DMG, Homebrew cask (tap in this repo), `keybind =` config, palette built from the menu, release "latest" fix | done |
-| 5.1.0 | Agent resume on relaunch (`claude --resume` from the saved session id), scrollback restore | todo |
+| 5.1.0 | Agent resume on relaunch (`claude --resume` from the saved session id, `jmux resume` for others), scrollback restore | done |
 | 5.2.0 | Auto-name workspaces from the conversation; a hand-set name always wins | todo |
 | 5.3.0 | Decisions panel: approve or deny permission prompts and answer questions in one place | todo |
 | 6.0.0 | Detach and reattach: a background owner keeps panes alive across quit, crash and update | todo |

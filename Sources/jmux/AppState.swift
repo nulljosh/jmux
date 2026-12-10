@@ -364,7 +364,21 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             env.removeAll { $0.hasPrefix("HOME=") }
             env.append("HOME=\(Home.path)")
         }
+        if let s = p.savedScrollback {
+            // Old text first, dimmed, under a rule, then the new shell starts below it.
+            let body = s.replacingOccurrences(of: "\n", with: "\r\n")
+            p.view.term.feed(text: "\u{1b}[2m" + body + "\r\n── restored " + Self.restoredStamp() + " ──\u{1b}[0m\r\n")
+            p.savedScrollback = nil
+        }
         p.view.start(env: env, cwd: p.cwd)
+        if let r = p.resumeCommand, !r.isEmpty, p.url == nil {
+            // Typed ahead like `new --cmd`: the shell runs it once its prompt is up.
+            p.view.term.send(txt: r + "\r")
+        }
+    }
+
+    static func restoredStamp() -> String {
+        let f = DateFormatter(); f.dateFormat = "MMM d, HH:mm"; return f.string(from: Date())
     }
 
     func pane(for view: TerminalView) -> Pane? {
@@ -517,7 +531,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func setAgent(_ s: AgentState?, pane p: Pane) {
         guard p.agent != s else { return }
         p.agent = s
-        if s == nil { p.status = nil; p.progress = nil }
+        if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
         objectWillChange.send()
@@ -742,10 +756,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     // MARK: persistence — full layout, cwd per pane, names, selection
 
-    func save() {
+    func save(full: Bool = false) {
         guard !workspaces.isEmpty else { return }
         let list: [[String: Any]] = workspaces.map { ws in
-            ["name": ws.customName ?? "", "layout": ws.root.dict(),
+            ["name": ws.customName ?? "", "layout": ws.root.dict(full: full),
              "focus": ws.panes.firstIndex { $0 === ws.focused } ?? 0]
         }
         let sel = selected.flatMap { s in workspaces.firstIndex { $0 === s } } ?? 0

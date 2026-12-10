@@ -61,6 +61,8 @@ case "$cmd" in
     to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
     req msg "$*" "$to" "$JMUX_PANE_ID" ;;
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
+  resume)  # jmux resume "<command>": run it in this pane after jmux relaunches (any agent; "" clears)
+    req resume-cmd "${1:-}" "$JMUX_PANE_ID" ;;
   agent)   # jmux agent [working|blocked|idle|off] [pane-id]: set this pane's agent state, or print it
     req agent "${1:-}" "${2:-$JMUX_PANE_ID}" ;;
   wait)    # jmux wait <pane|workspace> [--until blocked|idle|working|off|done] [--timeout secs]
@@ -86,11 +88,14 @@ case "$cmd" in
     [ -n "$JMUX_PANE_ID" ] || exit 0
     json=$(cat)
     field() { printf '%s' "$json" | sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1; }
-    msg=$(field message); event=$(field hook_event_name); kind=$(field notification_type)
+    msg=$(field message); event=$(field hook_event_name); kind=$(field notification_type); sid=$(field session_id)
     [ -n "$event" ] || { [ "$1" = stop ] && event=Stop || event=Notification; }
     {
       case "$event" in
-        UserPromptSubmit|PreToolUse|PostToolUse) req agent working "$JMUX_PANE_ID" ;;
+        UserPromptSubmit|PreToolUse|PostToolUse)
+          req agent working "$JMUX_PANE_ID"
+          # Remember the session so a relaunch can pick it back up.
+          [ "$event" = UserPromptSubmit ] && [ -n "$sid" ] && req resume-cmd "claude --resume $sid" "$JMUX_PANE_ID" ;;
         Stop)
           # Queued messages from other agents: hand them over and keep Claude going instead of stopping.
           reply=$(req inbox-take "$JMUX_PANE_ID")
@@ -130,6 +135,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux wait <pane|ws> [--until blocked|idle|done] [--timeout s]  block until another agent stops working
   jmux msg <pane|ws> <text>    message another agent: typed now if idle, else handed over at its next stop
   jmux inbox [pane]            messages to this pane (queued or delivered)
+  jmux resume "<command>"      how to bring this pane's agent back after a relaunch
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
 H
