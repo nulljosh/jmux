@@ -181,3 +181,4 @@ thead th{font-weight:600}tbody th{font-weight:400;color:var(--text-2)}
 .phones{display:flex;gap:var(--s48);justify-content:center;margin-top:var(--s48)}
 .phones img{width:min(300px,40vw);height:auto;border:10px solid #16171c;border-radius:52px;box-shadow:0 30px 60px rgba(0,0,0,.22)}
 @media (max-width:734px){.phones{gap:var(--s16)}.phones img{border-width:6px;border-radius:34px}}
+.code-grid h3.next{margin-top:40px}

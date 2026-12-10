@@ -133,7 +133,7 @@
     <div class="wrap">
       <p class="label reveal">Command palette</p>
       <h2 class="reveal">Type what you want.</h2>
-      <p class="intro reveal">Every action and every workspace, fuzzy-matched as you type. Arrow keys, Return, done. <kbd>⌥⌘F</kbd> searches the text of every pane instead.</p>
+      <p class="intro reveal">Every action and every workspace, fuzzy-matched as you type. Arrow keys, Return, done. Put a <code>jmux.json</code> in a repo and its commands are here too: “Run Tests” opens them in a pane beside you. <kbd>⌥⌘F</kbd> searches the text of every pane instead.</p>
       <div class="palette-stage reveal">
         <img class="bg" src="img/hero.png" width="2400" height="1520" alt="" loading="lazy">
         <img class="fg" src="img/palette.png" width="1280" height="340" alt="The command palette filtering for “split”" loading="lazy">
@@ -154,6 +154,8 @@
 <span class="p">$ </span>jmux send 'npm test\n'
 <span class="p">$ </span>jmux wait api --until idle
 <span class="p">$ </span>jmux notify "Build" "Tests passed"
+<span class="p">$ </span>jmux events | grep blocked
+<span class="c">42  blocked  api  …  needs permission</span>
 <span class="p">$ </span>jmux list
 <span class="c">1 * api        ~/code/api     ● 1
 2   build-box  ~</span></pre>
@@ -166,6 +168,10 @@
 Codex: notify added</span></pre>
           <p>Or from Settings, under Agents.</p>
           <p class="note">Outside jmux the hook does nothing, so it's safe to leave on.</p>
+          <h3 class="next">Automations.</h3>
+          <p>Run a command when something happens: an agent gets blocked or finishes, a shell exits, a workspace opens.</p>
+          <pre><span class="c"># ~/.config/jmux/config</span>
+on-blocked = say "an agent needs you"</pre>
         </div>
       </div>
     </div>
@@ -198,7 +204,7 @@ Codex: notify added</span></pre>
         </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8z"/><path d="m12 16 3 3 6-6"/></svg>
-          <h3>Stays on your Mac.</h3><p>No account, no telemetry. The only network call is <code>gh</code>, if you use it.</p>
+          <h3>Stays on your Mac.</h3><p>No account, no telemetry. The iPhone link stays on your network, and the only internet call is <code>gh</code>, if you use it.</p>
         </div>
       </div>
     </div>
