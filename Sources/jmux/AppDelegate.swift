@@ -67,6 +67,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let s = AgentState(rawValue: a) else { return "error: agent working|blocked|idle|off" }
             state.setAgent(s, pane: p)
             return "ok"
+        case "read": // read [pane|workspace] [lines]: the last lines of a pane, scrollback included
+            guard let p = targetPane(arg(1)) else { return "error: no pane" }
+            guard p.url == nil else { return "error: browser pane" }
+            let t = p.view.term.getTerminal()
+            var lines = String(decoding: t.getBufferAsData(), as: UTF8.self).components(separatedBy: "\n")
+            while let l = lines.last, l.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
+            let n = Int(arg(2) ?? "") ?? t.rows
+            return lines.suffix(max(n, 1)).joined(separator: "\n")
+        case "status": // status <text> [pane]: empty clears
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            state.setStatus(arg(1) ?? "", progress: nil, pane: p)
+            return "ok"
+        case "progress": // progress <0..1|0..100%|off> [pane]
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            let a = (arg(1) ?? "").trimmingCharacters(in: .whitespaces)
+            if a.isEmpty || a == "off" { state.setStatus(nil, progress: .some(nil), pane: p); return "ok" }
+            let pct = a.hasSuffix("%")
+            guard var v = Double(pct ? String(a.dropLast()) : a) else { return "error: progress <0..1|N%|off>" }
+            if pct || v > 1 { v /= 100 }
+            state.setStatus(nil, progress: .some(v), pane: p)
+            return "ok"
+        case "log": // log <text> [pane]: a quiet note
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            state.log(pane: p, text: arg(1) ?? "")
+            return "ok"
+        case "list-json":
+            let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
+                var w: [String: Any] = [
+                    "index": i + 1, "id": ws.id.uuidString, "name": ws.displayName, "cwd": ws.focused.cwd,
+                    "selected": state.selected === ws, "unread": ws.unreadCount, "dirty": ws.dirty, "ports": ws.ports,
+                ]
+                if let b = ws.branch { w["branch"] = b }
+                if let pr = ws.pr { w["pr"] = ["number": pr.number, "state": pr.state] }
+                w["panes"] = ws.panes.map { p -> [String: Any] in
+                    var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]
+                    if let a = p.agent { d["agent"] = a.rawValue }
+                    if let s = p.status { d["status"] = s }
+                    if let v = p.progress { d["progress"] = v }
+                    if let u = p.url { d["url"] = u.absoluteString }
+                    return d
+                }
+                return w
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]) else { return "[]" }
+            return String(decoding: data, as: UTF8.self)
         case "new": // new [cwd] [name] [command]
             let cwd = arg(1).flatMap { $0.isEmpty ? nil : $0 }
             let ws = state.newWorkspace(cwd: cwd, name: arg(2).flatMap { $0.isEmpty ? nil : $0 }, command: arg(3))

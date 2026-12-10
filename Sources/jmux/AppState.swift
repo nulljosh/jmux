@@ -419,7 +419,27 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func setAgent(_ s: AgentState?, pane p: Pane) {
         guard p.agent != s else { return }
         p.agent = s
+        if s == nil { p.status = nil; p.progress = nil }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
+        objectWillChange.send()
+    }
+
+    /// Status line and progress from `jmux status` / `jmux progress`.
+    func setStatus(_ text: String?, progress: Double??, pane p: Pane) {
+        if let text { p.status = text.isEmpty ? nil : text }
+        if let progress { p.progress = progress.map { min(max($0, 0), 1) } }
+        p.workspace?.objectWillChange.send()
+        objectWillChange.send()
+    }
+
+    /// A quiet note: shows as the workspace's last line and in the list, without ringing.
+    func log(pane p: Pane, text: String) {
+        guard let ws = p.workspace else { return }
+        let n = Note(title: ws.displayName, body: text, pane: p, workspaceName: ws.displayName)
+        ws.lastNote = n
+        notes.insert(n, at: 0)
+        if notes.count > 200 { notes.removeLast() }
+        ws.objectWillChange.send()
         objectWillChange.send()
     }
 

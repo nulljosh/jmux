@@ -46,6 +46,9 @@ jmux send 'npm test\n'                        # type into the focused pane
 jmux notify "Build" "Tests passed"            # ring this pane
 jmux agent working                            # mark this pane's agent: working, blocked, idle or off
 jmux wait 2 && jmux send 'review it\n'        # wait until workspace 2's agent stops working, then act
+jmux read 2 --lines 40                        # what workspace 2's agent last printed
+jmux status "running migrations"; jmux progress 40%   # a line and a bar in the sidebar
+jmux list --json                              # workspaces, panes, agents and status for scripts
 ```
 
 Claude Code, in `~/.claude/settings.json`:

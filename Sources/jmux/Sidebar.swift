@@ -147,6 +147,13 @@ private struct Row: View {
                     }
                 }
                 status
+                if let v = ws.panes.lazy.compactMap(\.progress).first {
+                    ProgressView(value: v)
+                        .progressViewStyle(.linear)
+                        .controlSize(.small)
+                        .tint(selected ? .white : .accentColor)
+                        .help("\(Int((v * 100).rounded()))%")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -170,8 +177,8 @@ private struct Row: View {
     private var blocked: Bool { ws.panes.contains { $0.agent == .blocked } }
     private var badgeFill: Color {
         if selected { return Color.white.opacity(ws.unreadCount > 0 ? 1 : 0.22) }
-        if ws.unreadCount > 0 { return Color.accentColor }
-        return blocked ? Color.orange : Color.white.opacity(0.07)
+        if blocked { return Color.orange }
+        return ws.unreadCount > 0 ? Color.accentColor : Color.white.opacity(0.07)
     }
     private var badgeText: Color {
         if selected { return ws.unreadCount > 0 ? Color.accentColor : .white }
@@ -181,9 +188,17 @@ private struct Row: View {
     /// One line under the path: unread note › agent state › running command › last (read) note.
     @ViewBuilder private var status: some View {
         let agents = ws.agentPanes
-        if let n = ws.lastNote, ws.unreadCount > 0 {
+        if agents.first?.agent == .blocked {
+            // A blocked agent outranks everything: it is waiting on you. Say why when a note says so.
+            let why = agents.count == 1 && ws.unreadCount > 0 ? ws.lastNote.map { $0.body.isEmpty ? $0.title : $0.body } : nil
+            statusText(why.map { "Needs you · \($0)" } ?? Self.agentSummary(agents, name: ws.displayName),
+                       dot: selected ? .white : AgentState.blocked.color,
+                       color: selected ? .white : AgentState.blocked.color, weight: .medium)
+        } else if let n = ws.lastNote, ws.unreadCount > 0 {
             statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,
                        color: selected ? .white : .accentColor, weight: .medium)
+        } else if agents.isEmpty, let s = ws.panes.lazy.compactMap(\.status).first {
+            statusText(s, dot: selected ? .white : .green, color: secondary, weight: .regular)
         } else if let top = agents.first?.agent {
             statusText(Self.agentSummary(agents, name: ws.displayName), dot: selected ? .white : top.color,
                        color: top == .blocked && !selected ? top.color : secondary, weight: top == .blocked ? .medium : .regular)
@@ -200,7 +215,7 @@ private struct Row: View {
     static func agentSummary(_ agents: [Pane], name: String) -> String {
         guard agents.count > 1 else {
             guard let p = agents.first, let a = p.agent else { return "" }
-            let t = p.title.trimmingCharacters(in: .whitespaces)
+            let t = p.status ?? p.title.trimmingCharacters(in: .whitespaces)
             return t.isEmpty || t == name ? a.label : "\(a.label) · \(t)"
         }
         return AgentState.allCases.compactMap { s in

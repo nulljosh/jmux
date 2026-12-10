@@ -40,7 +40,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 4.2.0 | ⇧⌘R selects the workspace name; themed rename field | done |
 | 4.3.0 | Agent state per pane: working, needs you, idle (Claude hooks + `jmux agent`) | done |
 | 4.4.0 | `jmux wait <pane> --until blocked\|idle` | done |
-| 4.5.0 | Read any pane by id (`read-screen --lines N`), `set-status` / `set-progress` / `log`, `--json` | todo |
+| 4.5.0 | Read any pane by id (`read-screen --lines N`), `set-status` / `set-progress` / `log`, `--json` | done |
 | 4.6.0 | Agent-to-agent messages with an inbox (queued, delivered, read) | todo |
 | 4.7.0 | `jmux hooks setup`: writes Claude Code hooks; Codex and Gemini adapters | todo |
 | 4.8.0 | Pane keys: ⌥⌘arrows focus, resize, recent-first workspace switch; warn before closing an agent, undo close | todo |

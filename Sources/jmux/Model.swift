@@ -23,6 +23,10 @@ final class Pane: ObservableObject, Identifiable {
     @Published var unread = false
     /// What an agent in this pane is doing, set by `jmux agent` or a Claude Code hook. Nil: no agent.
     @Published var agent: AgentState?
+    /// A line an agent or script sets with `jmux status`; shown in the sidebar.
+    @Published var status: String?
+    /// 0...1 from `jmux progress`; a bar under the workspace row.
+    @Published var progress: Double?
     var ports: [Int] = []
     var runStart: Date?
     var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }

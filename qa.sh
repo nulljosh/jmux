@@ -89,6 +89,19 @@ check "notes list has 5 (nc listener and Stop hook too)" "$($CLI notes | wc -l |
 $CLI send "sleep 3\\n" "$P" >/dev/null; sleep 4.5
 check "long command finishing rings" "$($CLI notes | head -1)" "Finished in 3s"
 $CLI snapshot "$SHOTS/notify.png" >/dev/null
+$CLI send "echo read-probe-1\\n" "$P" >/dev/null; sleep 0.8
+check "read prints another pane by id" "$($CLI read "$P" --lines 80)" "read-probe-1"
+check "read --lines limits it" "$($CLI read "$P" --lines 2 | wc -l | tr -d ' ')" 2
+$CLI status "running migrations" "$P"; $CLI progress 50% "$P"
+check "status in list --json" "$($CLI list --json)" '"status":"running migrations"'
+check "progress in list --json" "$($CLI list --json)" '"progress":0.5'
+$CLI agent blocked "$P" >/dev/null
+check "a blocked agent shows its status" "$($CLI list --json)" '"agent":"blocked"'
+$CLI snapshot "$SHOTS/agent.png" >/dev/null
+JMUX_PANE_ID=$P $CLI log "quiet note"
+check "log adds a quiet note" "$($CLI notes | head -1)" "quiet note"
+$CLI agent off "$P" >/dev/null
+check "agent off clears status and progress" "$($CLI list --json | grep -c running.migrations)" 0
 $CLI jump >/dev/null
 check "jump to unread selects ws 2" "$($CLI list | sed -n 2p | cut -c3)" "*"
 check "jump focused the ringing pane" "$(field 1)" "$P"

@@ -31,7 +31,9 @@ case "$cmd" in
       q=$(printf '%s' "$2" | sed "s/'/'\\\\''/g"); run="ssh -t $host '$q'"
     fi
     req new "$HOME" "$host" "$run" ;;
-  list|ls) req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : ""), $7 }' ;;
+  list|ls)
+    if [ "$1" = --json ]; then req list-json; exit; fi
+    req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : ""), $7 }' ;;
   select)  req select "$1" ;;
   split)   req split "${1:-right}" ;;
   send)    req send "$1" "$2" ;;
@@ -40,6 +42,13 @@ case "$cmd" in
   jump)    req jump ;;
   clear)   req clear ;;
   ping)    req ping ;;
+  read)    # jmux read [pane|workspace] [--lines N]
+    target=""; n=""
+    while [ $# -gt 0 ]; do case "$1" in --lines|-n) n=$2; shift 2 ;; *) target=$1; shift ;; esac; done
+    req read "${target:-$JMUX_PANE_ID}" "$n" ;;
+  status)  req status "${1:-}" "${2:-$JMUX_PANE_ID}" >/dev/null ;;
+  progress) req progress "${1:-off}" "${2:-$JMUX_PANE_ID}" >/dev/null ;;
+  log)     req log "${1:?usage: jmux log <text>}" "$JMUX_PANE_ID" >/dev/null ;;
   agent)   # jmux agent [working|blocked|idle|off] [pane-id]: set this pane's agent state, or print it
     req agent "${1:-}" "${2:-$JMUX_PANE_ID}" ;;
   wait)    # jmux wait <pane|workspace> [--until blocked|idle|working|off|done] [--timeout secs]
@@ -87,7 +96,11 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux notify [title] <body>   ring this pane + sidebar badge
   jmux new [dir] [name] [--cmd "..."]   new workspace, optionally running a command
   jmux ssh <host> [--cmd "..."]         new workspace on a remote machine
-  jmux list                    list workspaces
+  jmux list [--json]           list workspaces (--json: panes, agents, status too)
+  jmux read [pane|ws] [--lines N]  print a pane's last lines, scrollback included
+  jmux status <text>           this pane's line in the sidebar ("" clears)
+  jmux progress <0..1|N%|off>  a progress bar on this workspace
+  jmux log <text>              a quiet note: sidebar line + list, no ring
   jmux select <n|id>           switch workspace
   jmux split [right|down]      split focused pane
   jmux browse <url|port>       open a page in a browser pane (3000 = localhost:3000)
