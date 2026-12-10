@@ -354,6 +354,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             "JMUX_PANE_ID=\(p.id.uuidString)",
             "JMUX_WORKSPACE_ID=\(p.workspace?.id.uuidString ?? "")",
             "JMUX_USER_ZDOTDIR=\(userZdot)",
+            "JMUX_BASH_INIT=\(supportDir.appendingPathComponent("bash/jmux.bash").path)",
             "ZDOTDIR=\(ShellIntegration.install(in: supportDir))",
             "XDG_DATA_DIRS=\(supportDir.appendingPathComponent("shell").path):\(base["XDG_DATA_DIRS"] ?? "/usr/local/share:/usr/share")",
             "PATH=\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
@@ -815,6 +816,23 @@ enum ShellIntegration {
         end
         """
         try? fish.write(to: f.appendingPathComponent("jmux.fish"), atomically: true, encoding: .utf8)
+        // bash: started with --init-file, so this stands in for login startup, then adds the hooks.
+        let b = dir.appendingPathComponent("bash")
+        try? FileManager.default.createDirectory(at: b, withIntermediateDirectories: true)
+        let bash = """
+        # jmux shell integration (auto-generated)
+        [ -f /etc/profile ] && . /etc/profile
+        if [ -f ~/.bash_profile ]; then . ~/.bash_profile; elif [ -f ~/.bash_login ]; then . ~/.bash_login; elif [ -f ~/.profile ]; then . ~/.profile; fi
+        _jmux_precmd() { local s=$?; printf '\\e]7;file://%s%s\\a' "$HOSTNAME" "${PWD// /%20}"; printf '\\e]2;\\a'; printf '\\e]133;A\\a'; _jmux_ran=; return $s; }
+        _jmux_preexec() {
+          [ -n "$COMP_LINE" ] || [ -n "$_jmux_ran" ] && return
+          case "$BASH_COMMAND" in _jmux_*) return ;; esac
+          _jmux_ran=1; printf '\\e]2;%s\\a' "${BASH_COMMAND%% *}"
+        }
+        PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND;}_jmux_precmd"
+        trap '_jmux_preexec' DEBUG
+        """
+        try? bash.write(to: b.appendingPathComponent("jmux.bash"), atomically: true, encoding: .utf8)
         return z.path
     }
 }

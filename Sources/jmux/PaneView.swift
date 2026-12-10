@@ -255,8 +255,14 @@ final class PaneView: NSView {
             }
         }
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let login = "-" + (shell as NSString).lastPathComponent
-        term.startProcess(executable: shell, args: [], environment: env, execName: login, currentDirectory: cwd)
+        let name = (shell as NSString).lastPathComponent
+        // bash ignores --init-file as a login shell, so it starts plain and the init file does the login part.
+        if name == "bash", let initFile = env.first(where: { $0.hasPrefix("JMUX_BASH_INIT=") })?.dropFirst(15),
+           FileManager.default.fileExists(atPath: String(initFile)) {
+            term.startProcess(executable: shell, args: ["--init-file", String(initFile)], environment: env, execName: "bash", currentDirectory: cwd)
+            return
+        }
+        term.startProcess(executable: shell, args: [], environment: env, execName: "-" + name, currentDirectory: cwd)
     }
 
     /// Find a bare command name on the pane's PATH (plus ~/.local/bin, where user installs live).

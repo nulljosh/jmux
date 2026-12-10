@@ -115,6 +115,6 @@ font-size = 14
 ./qa.sh      # headless checks on a private socket, prints PASS/FAIL and screenshots (also runs in CI)
 ```
 
-zsh (a `ZDOTDIR` shim) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
+zsh (a `ZDOTDIR` shim), bash (an `--init-file` that loads your profile first) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
 
 Next up is in [roadmap.md](roadmap.md). Apache 2.0 licence.

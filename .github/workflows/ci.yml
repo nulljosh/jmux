@@ -15,10 +15,12 @@ jobs:
   qa:
     runs-on: macos-15
     needs: build
-    continue-on-error: true  # 8 cwd/shell checks fail on the runner, pass locally
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
       - run: ./build.sh
-      - run: ./qa.sh | tee qa.log; ! grep -q '^FAIL' qa.log
+      - run: ./qa.sh "$RUNNER_TEMP/shots" | tee qa.log; ! grep -q '^FAIL' qa.log  # the runner's $SHELL is bash: this covers bash
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: qa-shots, path: "${{ runner.temp }}/shots"}
