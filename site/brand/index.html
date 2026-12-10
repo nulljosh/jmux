@@ -38,6 +38,8 @@
 .crop.row{background-position:left -10px top -48px}
 .crop.header{background-position:right 0 top -22px;background-size:1000px auto}
 .crop.palette{background:#141619 url(../img/palette.png) no-repeat center/90% auto}
+.crop.ios-wait{background:#f2f2f7 url(ios-waiting.png) no-repeat center/contain}
+.crop.ios-pane{background:#131519 url(ios-pane.png) no-repeat center top/cover}
 .crop.notes{background:#141619 url(../img/hero.png) no-repeat;background-size:1200px auto;background-position:left 0 top 0}
 .voice{display:grid;grid-template-columns:1fr 1fr;gap:var(--s24)}
 .voice ul{margin:0;padding-left:1.2em;color:var(--text-2)}
@@ -63,15 +65,15 @@
   <section class="bk-hero">
     <div class="wrap">
       <p class="label">Brand and design system</p>
-      <h1>One system, app and web.</h1>
-      <p class="lede" style="margin:0;text-align:left">The mark, colours, type, spacing and components jmux is built from. The web tokens live in <a href="../tokens.css">tokens.css</a>; the app mirrors them in its Swift theme.</p>
+      <h1>One system: Mac, iPhone and web.</h1>
+      <p class="lede" style="margin:0;text-align:left">The mark, colours, type, spacing and components jmux is built from. The web tokens live in <a href="../tokens.css">tokens.css</a>; the Mac app mirrors them in its Swift theme, and the iPhone app uses the same colours on stock iOS parts.</p>
     </div>
   </section>
 
   <section class="bk-sec" id="logo">
     <div class="wrap">
       <h2>Logo.</h2>
-      <p>A graphite tile with the sidebar rail on the left and a white j. The j's dot is the blue attention ring, the one thing jmux exists to show you. Keep clear space of a quarter of the tile on every side. Don't recolour it, outline it or put the j on its own.</p>
+      <p>A graphite tile with the sidebar rail on the left and a white j. On iPhone the same art fills the whole square and iOS rounds the corners; inside the app it appears as the rounded tile. The j's dot is the blue attention ring, the one thing jmux exists to show you. Keep clear space of a quarter of the tile on every side. Don't recolour it, outline it or put the j on its own.</p>
       <div class="logo-row">
         <div class="logo-tile light"><img src="icon.svg" alt="jmux icon on light"></div>
         <div class="logo-tile dark"><img src="icon.svg" alt="jmux icon on black"></div>
@@ -80,6 +82,7 @@
       <div class="dl">
         <a class="btn" href="icon.svg" download>Icon SVG</a>
         <a class="btn secondary" href="icon-1024.png" download>Icon PNG, 1024</a>
+        <a class="btn secondary" href="icon-ios-1024.png" download>iPhone icon, 1024</a>
         <a class="btn secondary" href="../tokens.css" download>tokens.css</a>
       </div>
     </div>
@@ -88,7 +91,7 @@
   <section class="bk-sec" id="colour">
     <div class="wrap">
       <h2>Colour.</h2>
-      <p>Black, white, cool greys and one blue. Blue means "this needs you": the ring, unread badges, the selected workspace. Green is only for things that are live: listening ports and open pull requests. No beige, no purple outside merged pull requests.</p>
+      <p>Black, white, cool greys and one blue, plus two agent colours. Blue means "look here": the ring, unread badges, the selected workspace, buttons. Orange means an agent is blocked and waiting on you, on the Mac and the iPhone alike, and it's the colour of Allow. Green is only for things that are live: a working agent, listening ports and open pull requests. No beige, no purple outside merged pull requests.</p>
       <div class="swatches">
         <div class="sw"><i style="background:var(--accent)"></i><b>Accent</b><code>#0071e3 / #2997ff</code></div>
         <div class="sw"><i style="background:var(--text)"></i><b>Text</b><code>#1d1d1f / #f5f5f7</code></div>
@@ -97,7 +100,8 @@
         <div class="sw"><i style="background:var(--app-bg)"></i><b>App background</b><code>#131519</code></div>
         <div class="sw"><i style="background:var(--app-sidebar)"></i><b>App sidebar</b><code>#1d1f24</code></div>
         <div class="sw"><i style="background:var(--app-ring)"></i><b>Attention ring</b><code>system accent</code></div>
-        <div class="sw"><i style="background:var(--app-port)"></i><b>Port, PR open</b><code>#30d158</code></div>
+        <div class="sw"><i style="background:#ff9f0a"></i><b>Needs you, Allow</b><code>system orange</code></div>
+        <div class="sw"><i style="background:var(--app-port)"></i><b>Working, port, PR open</b><code>#30d158</code></div>
         <div class="sw"><i style="background:var(--app-pr-merged)"></i><b>PR merged</b><code>#bf5af2</code></div>
         <div class="sw"><i style="background:var(--app-pr-closed)"></i><b>PR closed</b><code>#ff453a</code></div>
       </div>
@@ -113,6 +117,8 @@
       <div class="type-row"><span>Intro 21 / 400</span><span style="flex:1;font:400 21px/1.38 var(--font-text);color:var(--text-2)">A terminal that tells you which agent needs you.</span></div>
       <div class="type-row"><span>Body 17 / 400</span><span style="flex:1;font:400 17px/1.47 var(--font-text);color:var(--text)">Branch, folder, ports and the last thing each agent said.</span></div>
       <div class="type-row"><span>App sidebar 13 / 600</span><span style="flex:1;font:600 13px/1.3 var(--font-text);color:var(--text)">auth refactor</span></div>
+      <div class="type-row"><span>iPhone title 34 / 700</span><b style="font:700 34px/1.2 var(--font-display)">Agents</b></div>
+      <div class="type-row"><span>iPhone pane 11.5 mono</span><code style="flex:1;font:400 11.5px/1.5 var(--font-mono)">❯ 1. Yes</code></div>
       <div class="type-row"><span>Terminal 13 mono</span><code style="flex:1;font:400 13px/1.5 var(--font-mono)">acme-api ❯ npm test</code></div>
     </div>
   </section>
@@ -139,11 +145,13 @@
   <section class="bk-sec" id="components">
     <div class="wrap">
       <h2>Components.</h2>
-      <p>The four pieces everything else is made of.</p>
+      <p>The pieces everything else is made of, on the Mac and the iPhone.</p>
       <div class="comp">
         <div class="tile"><h3>Workspace row</h3><p>Index badge, name, branch with dirty mark and PR chip, folder, ports, one status line. Selected is a solid accent card; unread fills the badge.</p><div class="crop row"></div></div>
         <div class="tile"><h3>Pane header and ring</h3><p>Shown when a workspace is split: what's running, an unread dot, split and close. A pane that needs you gets a 2 point accent ring.</p><div class="crop header"></div></div>
         <div class="tile"><h3>Command palette</h3><p>Search field, fuzzy results, shortcut on the right. The selected row is the accent card again.</p><div class="crop palette"></div></div>
+        <div class="tile"><h3>Waiting card (iPhone)</h3><p>An orange dot, the workspace, what the agent asked, then Allow, Deny and Reply. It sits above the list, so the first thing you see is what's waiting on you.</p><div class="crop ios-wait"></div></div>
+        <div class="tile"><h3>Pane (iPhone)</h3><p>The pane read live in 11.5 point mono on the app background, under a Needs you bar with Deny and Allow. Capsule quick keys sit over the message box at the bottom.</p><div class="crop ios-pane"></div></div>
         <div class="tile"><h3>Toolbar</h3><p>Three 28 point buttons beside the traffic lights: sidebar, notifications with a badge, new workspace.</p><div class="crop notes"></div></div>
       </div>
     </div>
@@ -153,7 +161,7 @@
     <div class="wrap">
       <h2>Voice.</h2>
       <div class="voice">
-        <div><h3>Do</h3><ul><li>Short, declarative lines. A period at the end of headlines.</li><li>Say what it does for you: "rings the pane that needs you".</li><li>Name keys with symbols: ⇧⌘P.</li></ul></div>
+        <div><h3>Do</h3><ul><li>Short, declarative lines. A period at the end of headlines.</li><li>Say what it does for you: "rings the pane that needs you".</li><li>Name keys with symbols: ⇧⌘P.</li><li>On iPhone, plain stock words: Allow, Deny, Reply, Needs you.</li></ul></div>
         <div><h3>Don't</h3><ul><li>Em dashes, emoji, "seamless", "leverage", "AI-powered".</li><li>Call it a cmux replacement. It's for the Macs cmux can't run on.</li><li>Promise what isn't built.</li></ul></div>
       </div>
     </div>
