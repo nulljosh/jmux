@@ -107,6 +107,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let reason = q.map(\.prompt).joined(separator: "\n\n")
             let data = (try? JSONSerialization.data(withJSONObject: ["decision": "block", "reason": reason], options: [.sortedKeys])) ?? Data()
             return String(decoding: data, as: UTF8.self)
+        case "hooks": // hooks [status|setup|remove] [claude settings path] [codex config path]
+            let c = arg(2).flatMap { $0.isEmpty ? nil : $0 } ?? Hooks.claudePath
+            let x = arg(3).flatMap { $0.isEmpty ? nil : $0 } ?? Hooks.codexPath
+            do {
+                switch arg(1) ?? "" {
+                case "setup":
+                    let n = try Hooks.setupClaude(path: c)
+                    let codexOK = try Hooks.setupCodex(path: x)
+                    return "claude: \(n == 0 ? "already set up" : "added \(n) hooks")\ncodex: \(codexOK ? "set up" : "skipped, config.toml has its own notify")"
+                case "remove":
+                    return "claude: removed \(try Hooks.removeClaude(path: c))"
+                default: return Hooks.report(claude: c, codex: x)
+                }
+            } catch { return "error: \(error.localizedDescription)" }
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [

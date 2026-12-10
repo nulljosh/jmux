@@ -52,7 +52,7 @@ jmux list --json                              # workspaces, panes, agents and st
 jmux msg 2 "tests pass on my side, rebase"   # message workspace 2's agent: typed now if idle, else at its next stop
 ```
 
-Claude Code, in `~/.claude/settings.json`:
+Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → Agents → Set Up. It adds the hooks below to `~/.claude/settings.json` and a `notify` line to `~/.codex/config.toml`, keeps your other hooks, and saves the old file as `.jmux-backup`. `jmux hooks remove` takes them out again. By hand:
 
 ```json
 "hooks": {

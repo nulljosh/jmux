@@ -49,6 +49,14 @@ case "$cmd" in
   status)  req status "${1:-}" "${2:-$JMUX_PANE_ID}" >/dev/null ;;
   progress) req progress "${1:-off}" "${2:-$JMUX_PANE_ID}" >/dev/null ;;
   log)     req log "${1:?usage: jmux log <text>}" "$JMUX_PANE_ID" >/dev/null ;;
+  hooks)   # jmux hooks [setup|remove] [--claude settings.json] [--codex config.toml]
+    act=""; cf=""; xf=""
+    while [ $# -gt 0 ]; do case "$1" in --claude) cf=$2; shift 2 ;; --codex) xf=$2; shift 2 ;; *) act=$1; shift ;; esac; done
+    req hooks "$act" "$cf" "$xf" ;;
+  codex-hook)  # Codex `notify`: JSON in $1 after each turn
+    [ -n "$JMUX_PANE_ID" ] || exit 0
+    m=$(printf '%s' "$1" | sed -n 's/.*"last-assistant-message"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1 | cut -c1-200)
+    { req agent idle "$JMUX_PANE_ID"; req notify "Codex" "${m:-Turn finished}" "$JMUX_PANE_ID"; } >/dev/null ;;
   msg)     # jmux msg <pane|workspace> <text>: to another agent (typed now if idle, else at its next stop)
     to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
     req msg "$*" "$to" "$JMUX_PANE_ID" ;;
@@ -122,6 +130,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux wait <pane|ws> [--until blocked|idle|done] [--timeout s]  block until another agent stops working
   jmux msg <pane|ws> <text>    message another agent: typed now if idle, else handed over at its next stop
   jmux inbox [pane]            messages to this pane (queued or delivered)
+  jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
 H
     ;;

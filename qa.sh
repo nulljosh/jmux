@@ -197,6 +197,26 @@ $CLI key w cmd >/dev/null
 check "⌘W closes the browser pane" "$($CLI web | grep -c localhost)" "0"
 kill $WPID 2>/dev/null
 
+# Agent hooks setup (temp files, never the real ~/.claude)
+HC="$DIR/claude/settings.json"; XC="$DIR/codex/config.toml"; mkdir -p "$DIR/claude" "$DIR/codex"
+printf '{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}' > "$HC"
+printf '[profiles.x]\nmodel = "o3"\n' > "$XC"
+check "hooks status before setup" "$($CLI hooks --claude "$HC" --codex "$XC" | head -1)" "not installed"
+check "hooks setup adds five" "$($CLI hooks setup --claude "$HC" --codex "$XC" | head -1)" "added 5 hooks"
+check "setup keeps your other hooks" "$(grep -c 'say done' "$HC")" 1
+check "setup keeps your other settings" "$(grep -c '"model"' "$HC")" 1
+check "setup keeps a backup" "$(test -f "$HC.jmux-backup" && echo yes)" yes
+check "setup twice changes nothing" "$($CLI hooks setup --claude "$HC" --codex "$XC" | head -1)" "already set up"
+check "codex notify goes above any table" "$(head -1 "$XC")" "^notify = "
+check "hooks status after setup" "$($CLI hooks --claude "$HC" --codex "$XC" | cut -f2 | tr '\n' ' ')" "^installed installed"
+check "remove takes out only jmux" "$($CLI hooks remove --claude "$HC" | head -1)" "removed 5"
+check "...leaving the other hook" "$(grep -c 'say done' "$HC") $(grep -c 'claude-hook' "$HC")" "1 0"
+Q=$(field 1)
+JMUX_PANE_ID=$Q $CLI codex-hook '{"type":"agent-turn-complete","last-assistant-message":"Refactor done"}'
+check "codex-hook rings with its last message" "$($CLI notes | head -1)" "Refactor done"
+check "codex-hook marks the agent idle" "$($CLI agent "" "$Q")" idle
+$CLI agent off "$Q" >/dev/null
+
 # Config reload (Settings writes ~/.config/jmux/config)
 mkdir -p "$DIR/cfg/jmux"; printf 'font-family = Menlo\n' > "$DIR/cfg/jmux/config"
 check "reload reads the jmux config" "$($CLI reload)" "Menlo"

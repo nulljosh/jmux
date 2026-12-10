@@ -42,7 +42,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 4.4.0 | `jmux wait <pane> --until blocked\|idle` | done |
 | 4.5.0 | Read any pane by id (`read-screen --lines N`), `set-status` / `set-progress` / `log`, `--json` | done |
 | 4.6.0 | Agent-to-agent messages with an inbox (queued, delivered) | done |
-| 4.7.0 | `jmux hooks setup`: writes Claude Code hooks; Codex and Gemini adapters | todo |
+| 4.7.0 | `jmux hooks setup` + Settings → Agents: Claude Code hooks and Codex notify (Gemini later) | done |
 | 4.8.0 | Pane keys: ⌥⌘arrows focus, resize, recent-first workspace switch; warn before closing an agent, undo close | todo |
 | 4.9.0 | Paste an image as a file path; ⌘-click file:line, folders and URLs | todo |
 | 4.10.0 | Prompt marks (OSC 133) to jump between agent turns; ⌘K clears scrollback; find next | todo |

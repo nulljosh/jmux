@@ -1,0 +1,168 @@
+import SwiftUI
+
+/// Wires coding agents to jmux so panes know when an agent is working, blocked or idle.
+/// Claude Code: hook entries in ~/.claude/settings.json. Codex: `notify` in ~/.codex/config.toml.
+/// Edits are additive and idempotent, and the old file is kept as `<file>.jmux-backup`.
+enum Hooks {
+    static let events = ["UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"]
+    static let marker = "jmux claude-hook"
+
+    static var claudePath: String {
+        let dir = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] ?? Home.path + "/.claude"
+        return dir + "/settings.json"
+    }
+    static var codexPath: String { (ProcessInfo.processInfo.environment["CODEX_HOME"] ?? Home.path + "/.codex") + "/config.toml" }
+
+    /// The CLI path to put in hooks: the ~/.local/bin link when there is one (it survives updates), else the bundle's copy.
+    static var cli: String {
+        let link = Home.path + "/.local/bin/jmux"
+        if FileManager.default.isExecutableFile(atPath: link) { return "$HOME/.local/bin/jmux" }
+        return Bundle.main.resourcePath.map { $0 + "/bin/jmux" } ?? "jmux"
+    }
+
+    // MARK: Claude Code
+
+    private static func load(_ path: String) throws -> [String: Any] {
+        guard let d = FileManager.default.contents(atPath: path), !d.isEmpty else { return [:] }
+        guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+            throw NSError(domain: "jmux", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(path) is not a JSON object"])
+        }
+        return o
+    }
+
+    private static func save(_ o: [String: Any], to path: String) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        if fm.fileExists(atPath: path) {
+            let bak = path + ".jmux-backup"
+            try? fm.removeItem(atPath: bak)
+            try fm.copyItem(atPath: path, toPath: bak)
+        }
+        let d = try JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try d.write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+
+    private static func hasJmux(_ groups: [[String: Any]]) -> Bool {
+        groups.contains { g in
+            (g["hooks"] as? [[String: Any]] ?? []).contains { ($0["command"] as? String ?? "").contains(marker) }
+        }
+    }
+
+    /// Events that already call jmux.
+    static func claudeInstalled(path: String = claudePath) -> [String] {
+        let hooks = (try? load(path))?["hooks"] as? [String: Any] ?? [:]
+        return events.filter { hasJmux(hooks[$0] as? [[String: Any]] ?? []) }
+    }
+
+    /// Add the jmux hook to every event that lacks it. Returns how many were added.
+    @discardableResult
+    static func setupClaude(path: String = claudePath, cli: String = cli) throws -> Int {
+        var o = try load(path)
+        var hooks = o["hooks"] as? [String: Any] ?? [:]
+        var added = 0
+        for e in events {
+            var groups = hooks[e] as? [[String: Any]] ?? []
+            guard !hasJmux(groups) else { continue }
+            groups.append(["hooks": [["type": "command", "command": "\(cli) claude-hook || true"]]])
+            hooks[e] = groups
+            added += 1
+        }
+        guard added > 0 else { return 0 }
+        o["hooks"] = hooks
+        try save(o, to: path)
+        return added
+    }
+
+    /// Take the jmux entries out again, leaving every other hook alone.
+    @discardableResult
+    static func removeClaude(path: String = claudePath) throws -> Int {
+        var o = try load(path)
+        guard var hooks = o["hooks"] as? [String: Any] else { return 0 }
+        var removed = 0
+        for (e, v) in hooks {
+            guard let groups = v as? [[String: Any]] else { continue }
+            let kept = groups.compactMap { g -> [String: Any]? in
+                let hs = (g["hooks"] as? [[String: Any]] ?? []).filter { !($0["command"] as? String ?? "").contains(marker) }
+                if hs.count == (g["hooks"] as? [[String: Any]] ?? []).count { return g }
+                removed += 1
+                if hs.isEmpty { return nil }
+                var g = g; g["hooks"] = hs; return g
+            }
+            if kept.isEmpty { hooks.removeValue(forKey: e) } else { hooks[e] = kept }
+        }
+        guard removed > 0 else { return 0 }
+        if hooks.isEmpty { o.removeValue(forKey: "hooks") } else { o["hooks"] = hooks }
+        try save(o, to: path)
+        return removed
+    }
+
+    // MARK: Codex
+
+    static func codexInstalled(path: String = codexPath) -> Bool {
+        (try? String(contentsOfFile: path, encoding: .utf8))?.contains("codex-hook") == true
+    }
+
+    /// Codex runs `notify` after each turn. A top-level key has to come before any [table], so it goes first.
+    /// Returns false when the file already sets its own notify (jmux won't overwrite it).
+    @discardableResult
+    static func setupCodex(path: String = codexPath, cli: String = cli) throws -> Bool {
+        let old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+        if old.contains("codex-hook") { return true }
+        if old.split(separator: "\n").contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("notify") }) { return false }
+        let exe = cli.replacingOccurrences(of: "$HOME", with: Home.path)
+        let line = "notify = [\"\(exe)\", \"codex-hook\"]  # added by jmux\n"
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        if fm.fileExists(atPath: path) { try? fm.removeItem(atPath: path + ".jmux-backup"); try fm.copyItem(atPath: path, toPath: path + ".jmux-backup") }
+        try (line + old).write(toFile: path, atomically: true, encoding: .utf8)
+        return true
+    }
+
+    /// One line per agent, for `jmux hooks` and Settings.
+    static func report(claude: String = claudePath, codex: String = codexPath) -> String {
+        let c = claudeInstalled(path: claude)
+        let cs = c.count == events.count ? "installed" : c.isEmpty ? "not installed" : "partly installed (\(c.joined(separator: ", ")))"
+        return "claude\t\(cs)\t\(claude)\ncodex\t\(codexInstalled(path: codex) ? "installed" : "not installed")\t\(codex)"
+    }
+}
+
+/// Settings → Agents: one button that wires Claude Code and Codex to jmux.
+struct HooksSection: View {
+    @State private var claude = Hooks.claudeInstalled().count == Hooks.events.count
+    @State private var codex = Hooks.codexInstalled()
+    @State private var error: String?
+
+    var body: some View {
+        Section {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Claude Code")
+                    Text(claude ? "Hooks installed" : "Not set up").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if claude {
+                    Button("Remove") { run { try Hooks.removeClaude() } }
+                } else {
+                    Button("Set Up") { run { try Hooks.setupClaude() } }
+                }
+            }
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Codex")
+                    Text(codex ? "Notify installed" : "Not set up").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if !codex { Button("Set Up") { run { if try !Hooks.setupCodex() { error = "config.toml already has its own notify." } } } }
+            }
+            if let error { Text(error).font(.caption).foregroundStyle(.red) }
+        } header: { Text("Agents") } footer: {
+            Text("Lets panes show working, needs you and idle. Your other hooks stay; the old file is kept as .jmux-backup.").font(.caption)
+        }
+    }
+
+    private func run(_ f: () throws -> Void) {
+        do { error = nil; try f() } catch { self.error = error.localizedDescription }
+        claude = Hooks.claudeInstalled().count == Hooks.events.count
+        codex = Hooks.codexInstalled()
+    }
+}
