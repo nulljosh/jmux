@@ -8,6 +8,8 @@ SHOTS=${1:-$DIR}
 mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
 export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
+# Same colour theme as the real app, so QA windows and screenshots match it.
+grep -E '^[[:space:]]*theme[[:space:]]*=' "$HOME/.config/ghostty/config" 2>/dev/null | tail -1 >> "$DIR/cfg/ghostty/config"
 printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$DIR/gh"; chmod +x "$DIR/gh"; export JMUX_GH="$DIR/gh"
 CLI=bin/jmux
 fails=0; PID=

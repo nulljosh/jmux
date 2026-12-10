@@ -14,7 +14,7 @@
 
 ## Features
 
-- **Sidebar workspaces.** Name, git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status.
+- **Sidebar workspaces.** Name, git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place.
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **Splits that remember.** Layout, sizes and folders restore on relaunch. Zoom any pane.
@@ -23,6 +23,7 @@
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
 
 - **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
+- **Updates itself.** Settings → Check for Updates downloads the latest release, swaps it in and relaunches.
 - **Runs what you run.** Claude Code, Codex, Aider, Gemini CLI, a plain build. Reads your Ghostty config. No account, no telemetry.
 
 ## Install

@@ -78,8 +78,12 @@ private struct Row: View {
             VStack(alignment: .leading, spacing: 3) {
                 if renaming {
                     TextField("Name", text: $draft, onCommit: commit)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
                         .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(primary)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(primary.opacity(0.12)))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(primary.opacity(0.35), lineWidth: 1))
                         .focused($fieldFocused)
                         .onAppear {
                             // Pull focus off the terminal, then select the old name so typing replaces it.
