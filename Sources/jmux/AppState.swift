@@ -7,6 +7,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     @Published var workspaces: [Workspace] = []
     @Published var selected: Workspace?
     @Published var notes: [Note] = []
+    /// Agent-to-agent messages, newest last.
+    var inbox: [Message] = []
     var onLayoutChange: (() -> Void)?
     private var portTimer: Timer?
 
@@ -430,6 +432,30 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if let progress { p.progress = progress.map { min(max($0, 0), 1) } }
         p.workspace?.objectWillChange.send()
         objectWillChange.send()
+    }
+
+    /// Send a message to a pane's agent. An idle agent gets it typed at its prompt now; a working or
+    /// blocked one gets it from its Stop hook (`takeMessages`). A pane with no agent only queues it,
+    /// so text never runs as a shell command.
+    func message(_ text: String, to p: Pane, from: String) -> Message.State {
+        let m = Message(from: from, text: text, to: p)
+        inbox.append(m)
+        if inbox.count > 500 { inbox.removeFirst(inbox.count - 500) }
+        if p.agent == .idle, p.url == nil {
+            p.view.term.send(txt: m.prompt.replacingOccurrences(of: "\n", with: " "))
+            p.view.term.send(txt: "\r")
+            m.state = .delivered
+            setAgent(.working, pane: p)
+        }
+        log(pane: p, text: "\(m.state == .delivered ? "Message" : "Queued message") from \(from.isEmpty ? "you" : from)")
+        return m.state
+    }
+
+    /// Queued messages for a pane, marked delivered; the Stop hook hands them to the agent.
+    func takeMessages(for p: Pane) -> [Message] {
+        let q = inbox.filter { $0.to === p && $0.state == .queued }
+        q.forEach { $0.state = .delivered }
+        return q
     }
 
     /// A quiet note: shows as the workspace's last line and in the list, without ringing.

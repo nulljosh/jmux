@@ -49,6 +49,10 @@ case "$cmd" in
   status)  req status "${1:-}" "${2:-$JMUX_PANE_ID}" >/dev/null ;;
   progress) req progress "${1:-off}" "${2:-$JMUX_PANE_ID}" >/dev/null ;;
   log)     req log "${1:?usage: jmux log <text>}" "$JMUX_PANE_ID" >/dev/null ;;
+  msg)     # jmux msg <pane|workspace> <text>: to another agent (typed now if idle, else at its next stop)
+    to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
+    req msg "$*" "$to" "$JMUX_PANE_ID" ;;
+  inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
   agent)   # jmux agent [working|blocked|idle|off] [pane-id]: set this pane's agent state, or print it
     req agent "${1:-}" "${2:-$JMUX_PANE_ID}" ;;
   wait)    # jmux wait <pane|workspace> [--until blocked|idle|working|off|done] [--timeout secs]
@@ -79,7 +83,11 @@ case "$cmd" in
     {
       case "$event" in
         UserPromptSubmit|PreToolUse|PostToolUse) req agent working "$JMUX_PANE_ID" ;;
-        Stop) req agent idle "$JMUX_PANE_ID"; req notify "Claude Code" "${msg:-Finished}" "$JMUX_PANE_ID" ;;
+        Stop)
+          # Queued messages from other agents: hand them over and keep Claude going instead of stopping.
+          reply=$(req inbox-take "$JMUX_PANE_ID")
+          if [ -n "$reply" ]; then req agent working "$JMUX_PANE_ID"; printf '%s\n' "$reply" >&3
+          else req agent idle "$JMUX_PANE_ID"; req notify "Claude Code" "${msg:-Finished}" "$JMUX_PANE_ID"; fi ;;
         SessionEnd) req agent off "$JMUX_PANE_ID" ;;
         SessionStart|SubagentStop|PreCompact) : ;;
         *)  # Notification: a permission prompt blocks; "waiting for your input" after a finish is still idle
@@ -89,7 +97,7 @@ case "$cmd" in
           esac
           req notify "Claude Code" "${msg:-Needs your input}" "$JMUX_PANE_ID" ;;
       esac
-    } >/dev/null ;;
+    } 3>&1 >/dev/null ;;
   ""|help|-h|--help)
     cat <<'H'
 jmux — vertical-tab terminal for agents (macOS 13+)
@@ -112,6 +120,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux clear                   mark all read
   jmux agent [working|blocked|idle|off]  set (or print) this pane's agent state
   jmux wait <pane|ws> [--until blocked|idle|done] [--timeout s]  block until another agent stops working
+  jmux msg <pane|ws> <text>    message another agent: typed now if idle, else handed over at its next stop
+  jmux inbox [pane]            messages to this pane (queued or delivered)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
 H
     ;;

@@ -102,6 +102,21 @@ JMUX_PANE_ID=$P $CLI log "quiet note"
 check "log adds a quiet note" "$($CLI notes | head -1)" "quiet note"
 $CLI agent off "$P" >/dev/null
 check "agent off clears status and progress" "$($CLI list --json | grep -c running.migrations)" 0
+$CLI agent idle "$P" >/dev/null
+check "msg to an idle agent is typed now" "$($CLI msg "$P" 'sleep 1.5; echo msg-typed-ok')" delivered
+check "delivering marks it working" "$($CLI agent "" "$P")" working
+sleep 2.5
+check "the idle agent got the text" "$($CLI read "$P" --lines 5)" "msg-typed-ok"
+$CLI agent working "$P" >/dev/null
+check "msg to a working agent queues" "$($CLI msg "$P" 'review the diff')" queued
+check "inbox shows it queued" "$($CLI inbox "$P" | tail -1)" "^queued"
+check "queued count in list --json" "$($CLI list --json)" '"queued":1'
+check "Stop hook hands the message over" "$(echo '{"hook_event_name":"Stop"}' | JMUX_PANE_ID=$P $CLI claude-hook)" '"decision":"block".*review the diff'
+check "...and keeps the agent working" "$($CLI agent "" "$P")" working
+check "inbox shows it delivered" "$($CLI inbox "$P" | tail -1)" "^delivered"
+check "Stop with nothing queued goes idle" "$(echo '{"hook_event_name":"Stop"}' | JMUX_PANE_ID=$P $CLI claude-hook; $CLI agent "" "$P")" "^idle$"
+check "msg to a pane with no agent only queues" "$($CLI agent off "$P" >/dev/null; $CLI msg "$P" 'ls')" queued
+check "msg to a missing pane fails" "$($CLI msg no-such-pane hi)" "no pane"
 $CLI jump >/dev/null
 check "jump to unread selects ws 2" "$($CLI list | sed -n 2p | cut -c3)" "*"
 check "jump focused the ringing pane" "$(field 1)" "$P"

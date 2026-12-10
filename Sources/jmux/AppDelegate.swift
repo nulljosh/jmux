@@ -92,6 +92,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let p = targetPane(arg(2)) else { return "error: no pane" }
             state.log(pane: p, text: arg(1) ?? "")
             return "ok"
+        case "msg": // msg <text> <to pane|workspace> [from pane]
+            guard let to = targetPane(arg(2)), !(arg(2) ?? "").isEmpty else { return "error: no pane" }
+            guard let text = arg(1), !text.isEmpty else { return "error: msg <pane> <text>" }
+            let from = targetPane(arg(3)).flatMap { (arg(3) ?? "").isEmpty ? nil : $0.workspace?.displayName } ?? ""
+            return state.message(text, to: to, from: from).rawValue
+        case "inbox": // inbox [pane]: state, from, text of messages to that pane
+            guard let p = targetPane(arg(1)) else { return "error: no pane" }
+            return state.inbox.filter { $0.to === p }.map { "\($0.state.rawValue)\t\($0.from)\t\($0.text)" }.joined(separator: "\n")
+        case "inbox-take": // the Stop hook's reply: Claude Code keeps going with the queued messages
+            guard let p = targetPane(arg(1)), !(arg(1) ?? "").isEmpty else { return "" }
+            let q = state.takeMessages(for: p)
+            guard !q.isEmpty else { return "" }
+            let reason = q.map(\.prompt).joined(separator: "\n\n")
+            let data = (try? JSONSerialization.data(withJSONObject: ["decision": "block", "reason": reason], options: [.sortedKeys])) ?? Data()
+            return String(decoding: data, as: UTF8.self)
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [
@@ -106,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     if let s = p.status { d["status"] = s }
                     if let v = p.progress { d["progress"] = v }
                     if let u = p.url { d["url"] = u.absoluteString }
+                    let q = state.inbox.filter { $0.to === p && $0.state == .queued }.count
+                    if q > 0 { d["queued"] = q }
                     return d
                 }
                 return w

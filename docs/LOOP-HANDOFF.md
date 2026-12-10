@@ -7,7 +7,7 @@ Claude works the roadmap toward v5 one step at a time: each feature is a minor v
 ## Where things stand (2026-12-10)
 
 - The loop restarted 2026-12-10 toward v10 (roadmap.md, "Releases to v10"). Each release goes to main with a tag; the Release workflow builds the zip.
-- 4.5.0 shipped read, status, progress, log, list --json; a blocked agent outranks unread notes. Next: 4.6.0 agent messages.
+- 4.5.0 shipped read, status, progress, log, list --json; a blocked agent outranks unread notes. 4.6.0 shipped jmux msg and inbox (Stop hook hands queued messages over). Next: 4.7.0 jmux hooks setup.
 - The loop stops at 90% of the 5-hour or 7-day plan usage (`~/.claude/usage.json`), then runs /save.
 - QA's port check uses a per-run port now; something else on the iMac holds 8765.
 

@@ -192,6 +192,21 @@ final class Node {
     }
 }
 
+/// A message from one agent (or you) to another pane's agent.
+final class Message {
+    enum State: String { case queued, delivered }
+    let id = UUID()
+    let from: String
+    let text: String
+    weak var to: Pane?
+    var state: State = .queued
+    let date = Date()
+    init(from: String, text: String, to: Pane) { self.from = from; self.text = text; self.to = to }
+
+    /// What the receiving agent reads.
+    var prompt: String { from.isEmpty ? text : "Message from \(from): \(text)" }
+}
+
 struct Note: Identifiable {
     let id = UUID()
     let title: String

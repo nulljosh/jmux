@@ -15,7 +15,7 @@
 ## Features
 
 - **Sidebar workspaces.** Name, git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place.
-- **Agent state.** Each pane shows whether its agent is working, needs you or is idle, in the sidebar and the pane header. A workspace with a blocked agent turns orange. Claude Code hooks set it, and `jmux agent` sets it for any other agent. `jmux wait` lets one agent wait for another.
+- **Agent state.** Each pane shows whether its agent is working, needs you or is idle, in the sidebar and the pane header. A workspace with a blocked agent turns orange. Claude Code hooks set it, and `jmux agent` sets it for any other agent. `jmux wait` lets one agent wait for another, and `jmux msg` hands it a message through its Stop hook instead of typing over its work.
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **Splits that remember.** Layout, sizes and folders restore on relaunch. Zoom any pane.
@@ -49,6 +49,7 @@ jmux wait 2 && jmux send 'review it\n'        # wait until workspace 2's agent s
 jmux read 2 --lines 40                        # what workspace 2's agent last printed
 jmux status "running migrations"; jmux progress 40%   # a line and a bar in the sidebar
 jmux list --json                              # workspaces, panes, agents and status for scripts
+jmux msg 2 "tests pass on my side, rebase"   # message workspace 2's agent: typed now if idle, else at its next stop
 ```
 
 Claude Code, in `~/.claude/settings.json`:
