@@ -52,7 +52,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 5.2.0 | Auto-name workspaces from the first prompt (local guess, or `auto-name-command`); a hand-set name always wins | done |
 | 5.3.0 | Decisions panel (⇧⌘I "Waiting on you"): Allow, Deny, reply; `jmux allow / deny / reply / waiting` | done |
 | 6.0.0 | Detach and reattach (`detach = true`): jmuxd owns the shells; panes reattach with their output after quit, crash or update | done |
-| 6.1.0 | Search every pane's scrollback (⌥⌘F) | todo |
+| 6.1.0 | Search every pane's scrollback (⌥⌘F), newest first; picking a match scrolls to it | done |
 | 6.2.0 | Workspace groups, pins and colours | todo |
 | 6.3.0 | A workspace per git worktree (`new --worktree`) | todo |
 | 7.0.0 | Diff and review pane: read the agent's diff, comment, send comments back | todo |

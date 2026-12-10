@@ -16,8 +16,12 @@ final class PaletteModel: ObservableObject {
     @Published var selection = 0
     var items: [PaletteItem] = []
     var onClose: () -> Void = {}
+    /// Set for search mode (⌥⌘F): results come from this instead of fuzzy-matching `items`.
+    var search: ((String) -> [PaletteItem])?
+    var placeholder = "Search actions and workspaces"
 
     var filtered: [PaletteItem] {
+        if let search { return query.trimmingCharacters(in: .whitespaces).count < 2 ? [] : search(query) }
         let q = query.lowercased().filter { !$0.isWhitespace }
         guard !q.isEmpty else { return items }
         return items.compactMap { item -> (PaletteItem, Int)? in
@@ -67,7 +71,7 @@ struct PaletteView: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search actions and workspaces", text: $model.query)
+                TextField(model.placeholder, text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($focused)
@@ -157,10 +161,12 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     var isOpen: Bool { panel != nil }
 
-    func open(items: [PaletteItem], query: String = "") {
+    func open(items: [PaletteItem], query: String = "", search: ((String) -> [PaletteItem])? = nil, placeholder: String? = nil) {
         guard let parent, panel == nil else { return }
         let m = PaletteModel()
         m.items = items
+        m.search = search
+        if let placeholder { m.placeholder = placeholder }
         m.query = query
         m.onClose = { [weak self] in self?.close() }
         let host = NSHostingView(rootView: PaletteView(model: m).padding(40))  // room for the shadow
@@ -215,6 +221,32 @@ final class PaletteController: NSObject, NSWindowDelegate {
 }
 
 extension AppDelegate {
+    /// ⌥⌘F: every pane's text, scrollback included, searched as you type. Newest matches first.
+    func openSearch(query: String = "") {
+        if palette.isOpen { palette.close() }
+        let snapshot: [(Pane, [String])] = state.workspaces.flatMap { $0.panes }.compactMap { p in
+            guard p.url == nil else { return nil }
+            return (p, String(decoding: p.view.term.getTerminal().getBufferAsData(), as: UTF8.self).components(separatedBy: "\n"))
+        }
+        palette.open(items: [], query: query, search: { [weak self] q in
+            let needle = q.lowercased()
+            var hits: [PaletteItem] = []
+            for (p, lines) in snapshot {
+                for (i, line) in lines.enumerated().reversed() where line.lowercased().contains(needle) {
+                    let text = line.trimmingCharacters(in: .whitespaces)
+                    let ws = p.workspace?.displayName ?? ""
+                    hits.append(PaletteItem(title: String(text.prefix(140)), subtitle: ws, symbol: "text.magnifyingglass", shortcut: nil) { [weak self, weak p] in
+                        guard let self, let p else { return }
+                        self.state.reveal(p)
+                        DispatchQueue.main.async { p.view.term.scrollTo(row: max(0, i - 3)) }
+                    })
+                    if hits.count >= 200 { break }
+                }
+            }
+            return hits
+        }, placeholder: "Search every pane")
+    }
+
     /// Everything the palette can do: actions first, then every workspace to jump to.
     func paletteItems() -> [PaletteItem] {
         // Built from the menu, so every action is here with its current shortcut (keybinds included).

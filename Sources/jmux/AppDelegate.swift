@@ -238,6 +238,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if palette.isOpen { palette.close() }
             palette.open(items: paletteItems(), query: arg(1) ?? "")
             return palette.model?.filtered.prefix(3).map(\.title).joined(separator: "|") ?? ""
+        case "search": // QA: search every pane, return the top matches as text · workspace
+            openSearch(query: arg(1) ?? "")
+            return palette.model?.filtered.prefix(3).map { "\($0.title) · \($0.subtitle ?? "")" }.joined(separator: "|") ?? ""
         case "palette-run": palette.model?.runSelected(); return "ok"
         case "palette-close": palette.close(); return "ok"
         case "palette-snapshot":
@@ -308,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func closePane(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p) } }
     @objc func closeWorkspace(_ s: Any?) { if let p = state.selected?.focused { state.requestClose(p, workspace: true) } }
     @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
+    @objc func searchAll(_ s: Any?) { openSearch() }
     @objc func previousMark(_ s: Any?) { state.jumpMark(-1) }
     @objc func nextMark(_ s: Any?) { state.jumpMark(1) }
     @objc func clearScrollback(_ s: Any?) { state.clearScrollback() }
@@ -408,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             find("Find Next", "g", .command, 2),
             find("Find Previous", "g", [.command, .shift], 3),
             find("Use Selection for Find", "e", .command, 7),
+            item("Search All Panes…", #selector(searchAll(_:)), "f", [.command, .option]),
         ])
         sub("View", [
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),

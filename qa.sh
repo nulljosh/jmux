@@ -283,6 +283,16 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Search every pane (6.1)
+$CLI new /tmp findme >/dev/null; sleep 0.8; $CLI send "echo needle-in-haystack-42\\n" >/dev/null; $CLI send "seq 1 200\\n" >/dev/null; sleep 1
+$CLI select 1 >/dev/null
+check "⌥⌘F finds text in another workspace" "$($CLI search "haystack-42")" "^needle-in-haystack-42 · findme"
+check "...including scrollback" "$($CLI search "echo needle")" "echo needle-in-haystack-42"
+$CLI search "needle-in-haystack-42" >/dev/null; $CLI palette-run >/dev/null; sleep 0.5
+check "picking a match opens its workspace" "$($CLI list | grep '^ *[0-9]* \*')" "findme"
+check "...scrolled to it" "$($CLI screen)" "needle-in-haystack-42"
+$CLI key w cmd,shift >/dev/null
+
 # Answering blocked agents from anywhere (5.3)
 $CLI new /tmp decide >/dev/null; sleep 0.8; DP=$(field 1); $CLI select 1 >/dev/null
 $CLI agent blocked "$DP" >/dev/null

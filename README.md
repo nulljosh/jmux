@@ -24,7 +24,7 @@
 - **Shells that outlive the app.** With `detach = true`, every shell runs in a small helper (`jmuxd`), so quitting, a crash or an update leaves your agents running and jmux reattaches to them, output and all.
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
-- **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F).
+- **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
 
 - **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
@@ -92,6 +92,7 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⇧⌘R | Rename workspace |
 | ⌘⌫ | Delete to line start |
 | ⌘F / ⌘G / ⇧⌘G | Find / next / previous |
+| ⌥⌘F | Search every pane, scrollback included |
 | ⌘↑ / ⌘↓ | Previous / next prompt or agent turn |
 | ⌘K | Clear scrollback |
 | ⌘B | Toggle sidebar |
