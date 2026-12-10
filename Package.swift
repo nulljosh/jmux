@@ -12,6 +12,11 @@ let package = Package(
             name: "jmux",
             dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
             path: "Sources/jmux"
+        ),
+        .executableTarget(
+            name: "jmuxd",
+            dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
+            path: "Sources/jmuxd"
         )
     ]
 )

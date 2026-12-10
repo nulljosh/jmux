@@ -337,6 +337,32 @@ check "snapshot" "$(test -s "$SHOTS/main.png" && echo yes)" yes
 
 $CLI quit >/dev/null; sleep 0.5
 kill $PID 2>/dev/null
+
+# Detach and reattach (6.0): with detach = true, shells live in jmuxd and outlast the app
+D2=$(mktemp -d /tmp/jmuxqd.XXXX); mkdir -p "$D2/cfg/jmux" "$D2/cfg/ghostty"
+cp "$DIR/cfg/ghostty/config" "$D2/cfg/ghostty/config"; printf 'detach = true\n' > "$D2/cfg/jmux/config"
+export JMUX_QA_DIR="$D2" JMUX_SOCKET="$D2/jmux.sock" XDG_CONFIG_HOME="$D2/cfg" JMUXD_SOCKET="$D2/jmuxd.sock"
+JMUXD=build/jmux.app/Contents/MacOS/jmuxd
+launch; sleep 1
+$CLI send "export QA_MARK=survived; cd /tmp\\n" >/dev/null; sleep 1
+check "detach: the shell lives in jmuxd" "$($JMUXD list | wc -l | tr -d ' ')" 1
+DPORT=$((40000 + $$ % 9000 + 7)); $CLI send "nc -l $DPORT\\n" >/dev/null; sleep 5.5
+check "detach: ports are still found" "$(field 6)" "$DPORT"
+$CLI send '\003' >/dev/null; sleep 0.5
+$CLI quit >/dev/null; sleep 1; kill $PID 2>/dev/null; sleep 0.5
+check "detach: quitting jmux leaves the shell running" "$($JMUXD list | wc -l | tr -d ' ')" 1
+launch; sleep 1.5
+$CLI send 'echo "mark=$QA_MARK"\n' >/dev/null; sleep 1
+check "detach: a relaunch reattaches the same shell" "$($CLI read --lines 30)" "^mark=survived"
+check "detach: its earlier output comes back too" "$($CLI read --lines 300)" "export QA_MARK"
+$CLI new /tmp extra >/dev/null; sleep 1.2
+check "detach: a new pane gets its own session" "$($JMUXD list | wc -l | tr -d ' ')" 2
+$CLI key w cmd,shift >/dev/null; sleep 1
+check "detach: closing a pane ends its session" "$($JMUXD list | wc -l | tr -d ' ')" 1
+$CLI snapshot "$SHOTS/detach.png" >/dev/null
+$CLI quit >/dev/null; sleep 0.5; kill $PID 2>/dev/null
+for s in $($JMUXD list | cut -f1); do $JMUXD kill "$s" >/dev/null; done
+
 grep -i "error\|exception\|ambiguous" "$DIR/log" | head -3
 echo "shots: $SHOTS"
 [ $fails -eq 0 ] && echo "ALL PASS" || { echo "$fails FAILED"; exit 1; }

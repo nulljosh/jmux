@@ -16,7 +16,7 @@ Ordered by what you touch every day first, polish before novelty. One row per mi
 | 7 | Linked pull request number + state on the branch line (via `gh`, when installed) | cmux | M | 0.9.0 | done |
 | 8 | Agent state per pane: working, blocked, idle (not just "rang") | herdr | M | 4.3.0 | done |
 | 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.4.0 | done |
-| 10 | Detach and reattach: panes keep running when the window closes | herdr | L | later | — |
+| 10 | Detach and reattach: panes keep running when the window closes | herdr | L | 6.0.0 | done |
 | 11 | Saved ssh machines in one combined list | herdr, Termius | M | later | — |
 | — | In-app browser pane (port chips open in it) | cmux | L | 4.0.0 | done |
 
@@ -50,8 +50,8 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 5.0.0 | DMG, Homebrew cask (tap in this repo), `keybind =` config, palette built from the menu, release "latest" fix | done |
 | 5.1.0 | Agent resume on relaunch (`claude --resume` from the saved session id, `jmux resume` for others), scrollback restore | done |
 | 5.2.0 | Auto-name workspaces from the first prompt (local guess, or `auto-name-command`); a hand-set name always wins | done |
-| 5.3.0 | Decisions panel (⇧⌘I \"Waiting on you\"): Allow, Deny, reply; `jmux allow / deny / reply / waiting` | done |
-| 6.0.0 | Detach and reattach: a background owner keeps panes alive across quit, crash and update | todo |
+| 5.3.0 | Decisions panel (⇧⌘I "Waiting on you"): Allow, Deny, reply; `jmux allow / deny / reply / waiting` | done |
+| 6.0.0 | Detach and reattach (`detach = true`): jmuxd owns the shells; panes reattach with their output after quit, crash or update | done |
 | 6.1.0 | Search every pane's scrollback (⌥⌘F) | todo |
 | 6.2.0 | Workspace groups, pins and colours | todo |
 | 6.3.0 | A workspace per git worktree (`new --worktree`) | todo |

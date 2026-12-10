@@ -21,6 +21,7 @@
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **⌘-click anything.** A localhost link opens in a browser pane, `file.swift:42` opens in your editor (`editor = code -g {file}:{line}` in the config), a folder opens in Finder.
 - **Paste screenshots.** ⌘V with an image on the clipboard saves it and pastes the path, so an agent can read it. Copied files paste as paths too.
+- **Shells that outlive the app.** With `detach = true`, every shell runs in a small helper (`jmuxd`), so quitting, a crash or an update leaves your agents running and jmux reattaches to them, output and all.
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F).
@@ -106,6 +107,7 @@ jmux reads `~/.config/ghostty/config`, then `~/.config/jmux/config` on top. Same
 ```ini
 command = fish               # what each pane runs; a line with spaces runs via /bin/sh -c
 keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees a shortcut
+detach = true                # shells live in jmuxd and keep running when jmux quits
 resume-agents = false        # don't resume agents after a relaunch
 restore-scrollback = false   # don't bring back each pane's recent text
 auto-name-command = claude -p --model haiku "Title this task in 2 to 5 words"   # prompt on stdin; default is a quick local guess

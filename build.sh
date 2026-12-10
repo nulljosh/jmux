@@ -12,6 +12,7 @@ APP=build/jmux.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin"
 cp "$BIN/jmux" "$APP/Contents/MacOS/jmux"
+cp "$BIN/jmuxd" "$APP/Contents/MacOS/jmuxd"
 cp bin/jmux "$APP/Contents/Resources/bin/jmux"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"

@@ -34,6 +34,10 @@ final class Pane: ObservableObject, Identifiable {
     var resumeCommand: String?
     /// Text saved at quit, shown above the new shell so the pane doesn't come back empty.
     var savedScrollback: String?
+    /// The jmuxd session this pane's shell lives in (kept across relaunches).
+    var sessionID = UUID().uuidString
+    /// The shell's pid when it lives in jmuxd (the pane's own process is then the attach client).
+    var detachedPid: pid_t = 0
     var runStart: Date?
     var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
     /// Set for a browser pane: it shows this page instead of a shell.
@@ -52,7 +56,7 @@ final class Pane: ObservableObject, Identifiable {
         return (u.host ?? u.absoluteString) + (u.port.map { ":\($0)" } ?? "")
     }
 
-    var shellPid: pid_t { view.term.process?.shellPid ?? 0 }
+    var shellPid: pid_t { detachedPid > 0 ? detachedPid : view.term.process?.shellPid ?? 0 }
 
     /// The last lines of the pane, scrollback included, without trailing blank lines.
     func recentText(lines n: Int) -> String? {
@@ -185,7 +189,8 @@ final class Node {
     func dict(full: Bool = false) -> [String: Any] {
         if let p = pane {
             if let u = p.url { return ["cwd": p.cwd, "url": u.absoluteString] }
-            var d: [String: Any] = ["cwd": p.cwd]
+            var d: [String: Any] = ["cwd": p.cwd, "session": p.sessionID]
+            if let a = p.agent { d["agent"] = a.rawValue }
             if p.agent != nil, let r = p.resumeCommand { d["resume"] = r }
             if full, let s = p.recentText(lines: 300), !s.isEmpty { d["scrollback"] = s }
             return d
@@ -200,6 +205,12 @@ final class Node {
             let p = Pane(cwd: ok ? cwd : Home.path, url: (d["url"] as? String).flatMap(URL.init(string:)))
             if ConfigFile.value("resume-agents") != "false" { p.resumeCommand = d["resume"] as? String }
             if ConfigFile.value("restore-scrollback") != "false" { p.savedScrollback = d["scrollback"] as? String }
+            if let s = d["session"] as? String, !s.isEmpty { p.sessionID = s }
+            // Its shell is still running in jmuxd: nothing to resume or replay, the session itself comes back.
+            if AppState.detach, AppState.liveSessions.contains(p.sessionID) {
+                p.resumeCommand = nil; p.savedScrollback = nil
+                p.agent = (d["agent"] as? String).flatMap(AgentState.init(rawValue:))
+            }
             return Node(pane: p)
         }
         if let tabs = d["tabs"] as? [[String: Any]] {

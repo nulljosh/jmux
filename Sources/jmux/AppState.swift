@@ -67,6 +67,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func closeWorkspace(_ ws: Workspace, record: Bool = true) {
         if record { remember(ws.focused, workspace: ws) }
+        ws.panes.forEach(killSession)
         ws.panes.forEach { $0.view.term.terminate() }
         guard let i = workspaces.firstIndex(where: { $0 === ws }) else { return }
         workspaces.remove(at: i)
@@ -205,6 +206,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func closePane(_ p: Pane) {
         guard let ws = p.workspace else { return }
         remember(p, workspace: ws)
+        killSession(p)
         p.view.term.terminate()
         notes.removeAll { $0.pane === p }
         guard ws.root.remove(p) else { closeWorkspace(ws, record: false); return }
@@ -334,6 +336,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             guard let self, let p else { return }
             _ = self.openLink(link, from: p)
         }
+        t.onShellPid = { [weak p] pid in p?.detachedPid = pid }
         t.onProgress = { [weak self, weak p] v in
             guard let self, let p else { return }
             self.setStatus(nil, progress: .some(v), pane: p)
@@ -355,6 +358,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             "JMUX_WORKSPACE_ID=\(p.workspace?.id.uuidString ?? "")",
             "JMUX_USER_ZDOTDIR=\(userZdot)",
             "JMUX_BASH_INIT=\(supportDir.appendingPathComponent("bash/jmux.bash").path)",
+            "JMUXD_SOCKET=\(supportDir.appendingPathComponent("jmuxd.sock").path)",
             "ZDOTDIR=\(ShellIntegration.install(in: supportDir))",
             "XDG_DATA_DIRS=\(supportDir.appendingPathComponent("shell").path):\(base["XDG_DATA_DIRS"] ?? "/usr/local/share:/usr/share")",
             "PATH=\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
@@ -846,7 +850,27 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         }
     }
 
+    /// `detach = true` in the config: shells live in jmuxd and outlast the app.
+    static var detach: Bool { ConfigFile.value("detach") == "true" }
+
+    /// jmuxd sessions alive right now (read once at restore).
+    static var liveSessions: Set<String> = []
+
+    static func jmuxdList() -> Set<String> {
+        guard let d = PaneView.jmuxd else { return [] }
+        let out = run(d, ["list"]) ?? ""
+        return Set(out.split(separator: "\n").compactMap { $0.split(separator: "\t").first.map(String.init) })
+    }
+
+    /// End a pane's jmuxd session (closing a pane, as opposed to quitting the app).
+    func killSession(_ p: Pane) {
+        guard Self.detach, p.url == nil, let d = PaneView.jmuxd else { return }
+        let id = p.sessionID
+        DispatchQueue.global().async { _ = Self.run(d, ["kill", id]) }
+    }
+
     func restore() {
+        if Self.detach { Self.liveSessions = Self.jmuxdList() }
         var sel = 0
         if let data = try? Data(contentsOf: sessionURL),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {

@@ -52,6 +52,7 @@ final class TermView: LocalProcessTerminalView {
     var onNotify: ((String, String) -> Void)?
     var onOpenLink: ((String) -> Void)?
     var onProgress: ((Double?) -> Void)?
+    var onShellPid: ((pid_t) -> Void)?
 
     // ⌘-click on a URL or a path: jmux decides where it opens (browser pane, editor, Finder).
     override func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
@@ -115,6 +116,12 @@ final class TermView: LocalProcessTerminalView {
                 return
             }
             DispatchQueue.main.async { self?.onNotify?("", s) }
+        }
+        // OSC 7777 ; pid=N   from jmuxd's attach client: the real shell's pid, for port and process lookups.
+        t.registerOscHandler(code: 7777) { [weak self] data in
+            let s = String(decoding: data, as: UTF8.self)
+            guard s.hasPrefix("pid="), let pid = Int32(s.dropFirst(4)) else { return }
+            DispatchQueue.main.async { self?.onShellPid?(pid) }
         }
         // OSC 777 ; notify ; title ; body   (rxvt / Ghostty)
         t.registerOscHandler(code: 777) { [weak self] data in
@@ -243,26 +250,37 @@ final class PaneView: NSView {
         started = true
         if let b = browser, let u = pane.url { b.open(u); return }
         term.installOscHandlers()
+        var (exe, args, argv0) = Self.program(env: env)
+        // With `detach = true` the shell lives in jmuxd and this pane runs a client that attaches to it,
+        // so quitting or updating jmux leaves the shell (and any agent in it) running.
+        if AppState.detach, let d = Self.jmuxd {
+            args = ["attach", pane.sessionID, "--", argv0, exe] + args
+            exe = d; argv0 = "jmuxd"
+        }
+        term.startProcess(executable: exe, args: args, environment: env, execName: argv0, currentDirectory: cwd)
+    }
+
+    /// The jmuxd binary next to jmux in the app bundle.
+    static var jmuxd: String? {
+        let p = (Bundle.main.executablePath.map { ($0 as NSString).deletingLastPathComponent } ?? "") + "/jmuxd"
+        return FileManager.default.isExecutableFile(atPath: p) ? p : nil
+    }
+
+    /// What a pane runs: the config's `command`, else the login shell. (executable, args, argv[0])
+    static func program(env: [String]) -> (String, [String], String) {
         if let cmd = Theme.command, !cmd.isEmpty {
-            if cmd.contains(" ") {
-                // A command line (like Ghostty's): let sh parse it.
-                term.startProcess(executable: "/bin/sh", args: ["-c", cmd], environment: env, execName: "sh", currentDirectory: cwd)
-                return
-            }
-            if let exe = Self.resolve(cmd, env: env) {
-                term.startProcess(executable: exe, args: [], environment: env, execName: "-" + (exe as NSString).lastPathComponent, currentDirectory: cwd)
-                return
-            }
+            // A command line (like Ghostty's): let sh parse it.
+            if cmd.contains(" ") { return ("/bin/sh", ["-c", cmd], "sh") }
+            if let exe = resolve(cmd, env: env) { return (exe, [], "-" + (exe as NSString).lastPathComponent) }
         }
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let name = (shell as NSString).lastPathComponent
         // bash ignores --init-file as a login shell, so it starts plain and the init file does the login part.
         if name == "bash", let initFile = env.first(where: { $0.hasPrefix("JMUX_BASH_INIT=") })?.dropFirst(15),
            FileManager.default.fileExists(atPath: String(initFile)) {
-            term.startProcess(executable: shell, args: ["--init-file", String(initFile)], environment: env, execName: "bash", currentDirectory: cwd)
-            return
+            return (shell, ["--init-file", String(initFile)], "bash")
         }
-        term.startProcess(executable: shell, args: [], environment: env, execName: "-" + name, currentDirectory: cwd)
+        return (shell, [], "-" + name)
     }
 
     /// Find a bare command name on the pane's PATH (plus ~/.local/bin, where user installs live).
