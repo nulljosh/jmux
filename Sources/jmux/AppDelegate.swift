@@ -155,6 +155,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let p = targetPane(arg(2)), let ws = p.workspace else { return "error: no pane" }
             state.autoName(ws, from: arg(1) ?? "")
             return ws.displayName
+        case "decide": // decide allow|deny|reply [pane] [text]
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            switch arg(1) ?? "" {
+            case "allow": return state.decide(p, .allow)
+            case "deny": return state.decide(p, .deny)
+            case "reply": return state.decide(p, .reply(arg(3) ?? ""))
+            default: return "error: decide allow|deny|reply"
+            }
+        case "waiting": // panes whose agent waits on you: id, workspace, why
+            return state.waiting.map { p in
+                "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"
+            }.joined(separator: "\n")
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [

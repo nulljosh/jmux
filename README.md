@@ -16,6 +16,7 @@
 
 - **Sidebar workspaces.** Name (taken from the agent's first prompt until you set one), git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place.
 - **Agent state.** Each pane shows whether its agent is working, needs you or is idle, in the sidebar and the pane header. A workspace with a blocked agent turns orange. Claude Code hooks set it, and `jmux agent` sets it for any other agent. `jmux wait` lets one agent wait for another, and `jmux msg` hands it a message through its Stop hook instead of typing over its work.
+- **Answer from anywhere.** The notifications panel (⇧⌘I) lists every agent waiting on you with Allow, Deny and a reply box, and so do `jmux allow`, `deny` and `reply`.
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **⌘-click anything.** A localhost link opens in a browser pane, `file.swift:42` opens in your editor (`editor = code -g {file}:{line}` in the config), a folder opens in Finder.

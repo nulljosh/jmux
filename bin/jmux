@@ -61,6 +61,10 @@ case "$cmd" in
     to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
     req msg "$*" "$to" "$JMUX_PANE_ID" ;;
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
+  allow)   req decide allow "${1:?usage: jmux allow <pane|workspace>}" ;;
+  deny)    req decide deny "${1:?usage: jmux deny <pane|workspace>}" ;;
+  reply)   to=${1:?usage: jmux reply <pane|workspace> <text>}; shift; req decide reply "$to" "$*" ;;
+  waiting) req waiting ;;
   resume)  # jmux resume "<command>": run it in this pane after jmux relaunches (any agent; "" clears)
     req resume-cmd "${1:-}" "$JMUX_PANE_ID" ;;
   agent)   # jmux agent [working|blocked|idle|off] [pane-id]: set this pane's agent state, or print it
@@ -138,6 +142,9 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux wait <pane|ws> [--until blocked|idle|done] [--timeout s]  block until another agent stops working
   jmux msg <pane|ws> <text>    message another agent: typed now if idle, else handed over at its next stop
   jmux inbox [pane]            messages to this pane (queued or delivered)
+  jmux waiting                 agents waiting on you
+  jmux allow|deny <pane|ws>    answer a permission prompt without switching to it
+  jmux reply <pane|ws> <text>  answer an agent's question
   jmux resume "<command>"      how to bring this pane's agent back after a relaunch
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)

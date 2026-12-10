@@ -237,6 +237,42 @@ private struct Row: View {
     }
 }
 
+/// One blocked agent in the notifications panel: why it stopped, and Allow / Deny / a reply.
+@MainActor
+private struct DecisionRow: View {
+    @ObservedObject var state: AppState
+    let pane: Pane
+    let close: () -> Void
+    @State private var reply = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Circle().fill(Color.orange).frame(width: 7, height: 7)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(pane.workspace?.displayName ?? "Agent").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    if let why = pane.workspace?.lastNote?.body ?? pane.status, !why.isEmpty {
+                        Text(why).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                Spacer()
+                Button("Show") { state.reveal(pane); close() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 6) {
+                TextField("Reply…", text: $reply, onCommit: {
+                    guard !reply.isEmpty else { return }
+                    state.decide(pane, .reply(reply)); reply = ""
+                })
+                .textFieldStyle(.roundedBorder).font(.system(size: 11)).controlSize(.small)
+                Button("Deny") { state.decide(pane, .deny) }.controlSize(.small)
+                Button("Allow") { state.decide(pane, .allow) }.controlSize(.small).keyboardShortcut(.defaultAction)
+            }
+            .padding(.leading, 15)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+}
+
 @MainActor
 struct NotesPanel: View {
     @ObservedObject var state: AppState
@@ -254,7 +290,15 @@ struct NotesPanel: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             Divider()
-            if state.notes.isEmpty {
+            if !state.waiting.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Waiting on you").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
+                        .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 2)
+                    ForEach(state.waiting) { p in DecisionRow(state: state, pane: p, close: close) }
+                }
+                Divider()
+            }
+            if state.notes.isEmpty && state.waiting.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "bell.slash").font(.system(size: 20)).foregroundStyle(.tertiary)
                     Text("Nothing needs you").font(.system(size: 12)).foregroundStyle(.secondary)

@@ -580,6 +580,38 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         objectWillChange.send()
     }
 
+    // MARK: decisions
+
+    enum Decision { case allow, deny, reply(String) }
+
+    /// Panes whose agent is waiting on you, newest note first.
+    var waiting: [Pane] { workspaces.flatMap { $0.panes }.filter { $0.agent == .blocked } }
+
+    /// Answer a blocked agent without switching to it. Allow and deny press the agent's own keys
+    /// (`allow-keys` / `deny-keys` in the config; Claude Code's are 1 and Escape); a reply is typed and sent.
+    @discardableResult
+    func decide(_ p: Pane, _ d: Decision) -> String {
+        guard p.agent == .blocked else { return "error: not waiting" }
+        func keys(_ k: String) -> String {
+            k.replacingOccurrences(of: "\\e", with: "\u{1b}").replacingOccurrences(of: "\\r", with: "\r")
+        }
+        switch d {
+        case .allow:
+            p.view.term.send(txt: keys(ConfigFile.value("allow-keys") ?? "1"))
+            setAgent(.working, pane: p)
+        case .deny:
+            p.view.term.send(txt: keys(ConfigFile.value("deny-keys") ?? "\\e"))
+            setAgent(.idle, pane: p)
+        case .reply(let text):
+            p.view.term.send(txt: text.replacingOccurrences(of: "\n", with: " "))
+            p.view.term.send(txt: "\r")
+            setAgent(.working, pane: p)
+        }
+        if p.unread { p.unread = false; p.workspace?.recount(); if let ws = p.workspace { refreshRings(ws) }; updateBadge() }
+        objectWillChange.send()
+        return "ok"
+    }
+
     // MARK: auto names
 
     /// Name a workspace from the first prompt its agent gets, unless it has a name already.

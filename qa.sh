@@ -283,6 +283,21 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Answering blocked agents from anywhere (5.3)
+$CLI new /tmp decide >/dev/null; sleep 0.8; DP=$(field 1); $CLI select 1 >/dev/null
+$CLI agent blocked "$DP" >/dev/null
+check "waiting lists the blocked agent" "$($CLI waiting)" "$DP	decide"
+check "allow answers it" "$($CLI allow "$DP")" ok
+check "...and it goes back to work" "$($CLI agent "" "$DP")" working
+check "allow on an agent that isn't waiting refuses" "$($CLI allow "$DP")" "not waiting"
+$CLI agent blocked "$DP" >/dev/null
+check "deny leaves it idle" "$($CLI deny "$DP" >/dev/null; $CLI agent "" "$DP")" idle
+$CLI send '\003' "$DP" >/dev/null; sleep 0.5  # clear the keys allow/deny left on the shell's line
+$CLI agent blocked "$DP" >/dev/null; $CLI reply "$DP" "echo reply-typed" >/dev/null; sleep 0.8
+check "reply types the answer" "$($CLI read "$DP" --lines 6)" "^reply-typed"
+check "nothing waits after that" "[$($CLI waiting)]" "^\[\]$"
+$CLI select "$($CLI list | grep -n decide | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook
