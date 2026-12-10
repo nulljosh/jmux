@@ -1,0 +1,45 @@
+name: jmux-ios
+options:
+  bundleIdPrefix: com.jaybulb
+  deploymentTarget:
+    iOS: "16.0"
+  projectFormat: xcode15_0
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: QMM486NPYC
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  jmux:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Shared
+      - path: Assets.xcassets
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: jmux
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocalNetworkUsageDescription: jmux finds and talks to jmux on your Mac over your local network.
+        NSBonjourServices: [_jmux._tcp]
+        NSCameraUsageDescription: jmux scans the pairing code that jmux on your Mac shows.
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.jaybulb.jmux.pair
+            CFBundleURLSchemes: [jmux]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jaybulb.jmux.ios
+        PRODUCT_NAME: jmux
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"

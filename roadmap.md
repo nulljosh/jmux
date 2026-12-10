@@ -59,8 +59,9 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 7.1.0 | Preview pane: markdown rendered, images, text with line numbers; follows the file; ⌘-click .md/images or `jmux preview` | done |
 | 7.2.0 | Claude Code teammates as native splits: `tmux = true` puts a tmux stand-in on PATH (split, send-keys, capture, respawn, titles, formats) | done |
 | 8.0.0 | Browser automation for agents: `jmux browser` open, snapshot with refs, click, fill, press, eval, console, wait, screenshot | done |
-| 8.1.0 | Events stream and automations; project commands from `jmux.json` in the palette | todo |
-| 8.2.0 | Broadcast typing; several windows; break, join and swap panes | todo |
+| 8.1.0 | jmux for iPhone: pair by QR (TLS with a pre-shared key, Bonjour), see every agent, answer blocked ones, read and type into panes | done |
+| 8.2.0 | Events stream and automations; project commands from `jmux.json` in the palette | todo |
+| 8.3.0 | Broadcast typing; several windows; break, join and swap panes | todo |
 | 9.0.0 | Remote machines: ssh workspaces relay agent hooks; saved hosts in one list | todo |
 | 9.1.0 | Theme gallery, automatic light and dark, quick terminal on a hotkey | todo |
 | 9.2.0 | Keep the Mac awake while agents work; session recording (asciicast) | todo |

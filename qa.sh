@@ -347,7 +347,8 @@ check "...in the same workspace" "$($CLI list --json | python3 -c "import json,s
 check "list-panes lists both" "$(tx list-panes -F '#{pane_id}' | wc -l | tr -d ' ')" 2
 tx send-keys -t "$NEW" 'echo teammate-$((40+2))' Enter; sleep 0.8
 check "send-keys types into the teammate" "$(tx capture-pane -p -t "$NEW")" "teammate-42"
-tx respawn-pane -k -t "$NEW" -e QA_TEAM=blue -e "QA_NOTE=it's ok" 'echo "team=$QA_TEAM note=$QA_NOTE"'; sleep 0.8
+tx respawn-pane -k -t "$NEW" -e QA_TEAM=blue -e "QA_NOTE=it's ok" 'echo "team=$QA_TEAM note=$QA_NOTE"'
+i=0; until tx capture-pane -p -t "$NEW" | grep -q "team=blue" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done  # slow CI runners
 check "respawn-pane runs a command there, with -e env" "$(tx capture-pane -p -t "$NEW")" "team=blue note=it's ok"
 tx select-pane -t "$NEW" -T "researcher"
 check "select-pane -T names the pane" "$(tx display-message -p -t "$NEW" '#{pane_title}')" "^researcher$"
@@ -476,6 +477,43 @@ $CLI agent blocked "$DP" >/dev/null; $CLI reply "$DP" "echo reply-typed" >/dev/n
 check "reply types the answer" "$($CLI read "$DP" --lines 6)" "^reply-typed"
 check "nothing waits after that" "[$($CLI waiting)]" "^\[\]$"
 $CLI select "$($CLI list | grep -n decide | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+
+# jmux on iPhone: the remote link (8.1)
+PROBE=build/remote-probe
+[ "$PROBE" -nt ios/Shared/RemoteClient.swift ] || swiftc -O ios/Shared/RemoteClient.swift ios/Probe/main.swift -o "$PROBE" 2>/dev/null
+RPORT=$((20000 + $$ % 9000 + 11))
+check "remote is off until you turn it on" "$($CLI remote)" "^off$"
+mkdir -p "$DIR/cfg/jmux"; printf 'remote = true\nremote-port = %s\n' "$RPORT" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 1
+RL=$($CLI remote | cut -f2)
+check "turning it on listens on the configured port" "$($CLI remote | cut -f1)" "^$RPORT$"
+check "the pairing link carries the key and port" "$RL" "^jmux://pair?k=.*&p=$RPORT$"
+check "the key file is yours alone" "$(stat -f %Lp "$DIR/remote.key")" "^600$"
+export PROBE_HOST=127.0.0.1
+check "a paired phone connects and says hello" "$($PROBE "$RL" hello)" "^jmux [0-9]"
+check "...and sees the workspaces" "$($PROBE "$RL" list-json)" '"name":"tmp"'
+BADL=$(printf '%s' "$RL" | sed 's/k=[^&]*/k=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/')
+BADOUT=$($PROBE "$BADL" list-json); BADRC=$?
+check "a phone with the wrong key is refused" "$BADOUT rc=$BADRC" "error: .*rc=1"
+check "a phone can't quit jmux or run anything else" "$($PROBE "$RL" quit)" "^error: not allowed"
+check "...or reach the tmux and browser commands" "$($PROBE "$RL" browser snapshot)" "^error: not allowed"
+$CLI new /tmp phone >/dev/null; sleep 0.8; PHP=$(field 1); $CLI select 1 >/dev/null
+$CLI agent blocked "$PHP" >/dev/null
+check "the phone sees who's waiting" "$($PROBE "$RL" waiting)" "$PHP	phone"
+check "...and can allow it" "$($PROBE "$RL" decide allow "$PHP")" "^ok$"
+check "...which puts it back to work" "$($CLI agent "" "$PHP")" "^working$"
+$CLI send '\003' "$PHP" >/dev/null; sleep 0.4
+check "the phone can type into a pane" "$($PROBE "$RL" send 'echo from-the-phone\r' "$PHP" >/dev/null; sleep 0.8; $CLI read "$PHP" --lines 6)" "^from-the-phone"
+check "...and read it back" "$($PROBE "$RL" read "$PHP" 6)" "from-the-phone"
+OLDL=$RL; $CLI remote new-key >/dev/null
+i=0; until [ "$($CLI remote)" != off ] || [ $i -gt 50 ]; do sleep 0.1; i=$((i+1)); done; RL=$($CLI remote | cut -f2)
+check "a new code unpairs the old phone" "$($PROBE "$OLDL" ping; echo "rc=$?")" "rc=1"
+check "...and the new code works" "$($PROBE "$RL" ping)" "^pong$"
+check "...and no shell holds the phone's port (sockets are close-on-exec)" "[$(lsof -nP -a -c zsh -c bash -iTCP:$RPORT 2>/dev/null)]" "^\[\]$"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
+check "turning it off stops listening" "$($CLI remote)" "^off$"
+check "...and phones can't connect" "$($PROBE "$RL" ping; echo "rc=$?")" "rc=1"
+unset PROBE_HOST
+$CLI select "$($CLI list | grep -n ' phone ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

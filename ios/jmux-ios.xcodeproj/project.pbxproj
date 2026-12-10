@@ -1,0 +1,217 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		36779060DD3DC4EDE8C8B5A0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC4064E6A23AAEB908344D7F /* Assets.xcassets */; };
+		53D67B01E5E3E83DCA4DFBD6 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33335C92E09E93CB55A6C93C /* Model.swift */; };
+		9EBBDA838ADE301E6718F7A0 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5985143C8794AEA83FDBEE93 /* Views.swift */; };
+		C7B0DCB6D7C597EA3D176C01 /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B593596E6C264E3D79D248 /* RemoteClient.swift */; };
+		F7B01B86111043EEAE9106A1 /* JmuxApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D430B6775744A00B917362AF /* JmuxApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		33335C92E09E93CB55A6C93C /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
+		5985143C8794AEA83FDBEE93 /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		74B593596E6C264E3D79D248 /* RemoteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteClient.swift; sourceTree = "<group>"; };
+		7DA95708246406AD69F8ED9F /* jmux.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = jmux.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC4064E6A23AAEB908344D7F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D430B6775744A00B917362AF /* JmuxApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JmuxApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		38382B23CC529C557B0BDDC4 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				D430B6775744A00B917362AF /* JmuxApp.swift */,
+				33335C92E09E93CB55A6C93C /* Model.swift */,
+				5985143C8794AEA83FDBEE93 /* Views.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		990241BB52A7F36480B2855F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				74B593596E6C264E3D79D248 /* RemoteClient.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		9A5569F65F0F6E8F2F00BD63 = {
+			isa = PBXGroup;
+			children = (
+				BC4064E6A23AAEB908344D7F /* Assets.xcassets */,
+				990241BB52A7F36480B2855F /* Shared */,
+				38382B23CC529C557B0BDDC4 /* Sources */,
+				FF994661AEFEBE765C9CF00D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FF994661AEFEBE765C9CF00D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7DA95708246406AD69F8ED9F /* jmux.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D7D8584BC319E43CC846607A /* jmux */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 643758C580191F3192D45013 /* Build configuration list for PBXNativeTarget "jmux" */;
+			buildPhases = (
+				67FF2657F666A39981F2B711 /* Sources */,
+				EABB17297D00415952D2EFBD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = jmux;
+			packageProductDependencies = (
+			);
+			productName = jmux;
+			productReference = 7DA95708246406AD69F8ED9F /* jmux.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B9970A922393C852C64C67AE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					D7D8584BC319E43CC846607A = {
+						DevelopmentTeam = QMM486NPYC;
+					};
+				};
+			};
+			buildConfigurationList = A0C6F7D24817AA64059DF52D /* Build configuration list for PBXProject "jmux-ios" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9A5569F65F0F6E8F2F00BD63;
+			minimizedProjectReferenceProxies = 1;
+			productRefGroup = FF994661AEFEBE765C9CF00D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D7D8584BC319E43CC846607A /* jmux */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EABB17297D00415952D2EFBD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				36779060DD3DC4EDE8C8B5A0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		67FF2657F666A39981F2B711 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7B01B86111043EEAE9106A1 /* JmuxApp.swift in Sources */,
+				53D67B01E5E3E83DCA4DFBD6 /* Model.swift in Sources */,
+				C7B0DCB6D7C597EA3D176C01 /* RemoteClient.swift in Sources */,
+				9EBBDA838ADE301E6718F7A0 /* Views.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		6BEF0A3D3BB0789F9EE537DE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = QMM486NPYC;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6DB3656442A0F11DF1A0A8F2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = QMM486NPYC;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E52E1071F8465C7B3CF3154B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jaybulb.jmux.ios;
+				PRODUCT_NAME = jmux;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FDC33FB08F6CDB7656D6FC6C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jaybulb.jmux.ios;
+				PRODUCT_NAME = jmux;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		643758C580191F3192D45013 /* Build configuration list for PBXNativeTarget "jmux" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E52E1071F8465C7B3CF3154B /* Debug */,
+				FDC33FB08F6CDB7656D6FC6C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A0C6F7D24817AA64059DF52D /* Build configuration list for PBXProject "jmux-ios" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6DB3656442A0F11DF1A0A8F2 /* Debug */,
+				6BEF0A3D3BB0789F9EE537DE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B9970A922393C852C64C67AE /* Project object */;
+}

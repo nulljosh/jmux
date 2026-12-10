@@ -226,7 +226,15 @@ extension AppDelegate {
         if palette.isOpen { palette.close() }
         let snapshot: [(Pane, [String])] = state.workspaces.flatMap { $0.panes }.compactMap { p in
             guard p.url == nil else { return nil }
-            return (p, String(decoding: p.view.term.getTerminal().getBufferAsData(), as: UTF8.self).components(separatedBy: "\n"))
+            let t = p.view.term.getTerminal()
+            // A row that fills the full width wrapped onto the next one: join them so a long line matches whole.
+            var lines: [String] = []
+            var full = false
+            for row in String(decoding: t.getBufferAsData(), as: UTF8.self).components(separatedBy: "\n") {
+                if full, !lines.isEmpty { lines[lines.count - 1] += row } else { lines.append(row) }
+                full = row.count >= t.cols
+            }
+            return (p, lines)
         }
         palette.open(items: [], query: query, search: { [weak self] q in
             let needle = q.lowercased()

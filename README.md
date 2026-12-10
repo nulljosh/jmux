@@ -3,6 +3,7 @@
 <p align="center">
 <a href="https://github.com/nulljosh/jmux/actions/workflows/ci.yml"><img src="https://github.com/nulljosh/jmux/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS 13+">
+<img src="https://img.shields.io/badge/iOS-16%2B-black?logo=apple" alt="iOS 16+">
 <img src="https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift 5.9">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
 <a href="https://github.com/nulljosh/jmux/releases/latest"><img src="https://img.shields.io/github/v/release/nulljosh/jmux" alt="Release"></a>
@@ -10,13 +11,14 @@
 
 <p align="center"><b>Every agent. One window.</b> A vertical-tab terminal that tells you which coding agent needs you.<br>Native AppKit + SwiftUI on <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. No Electron.</p>
 
-<p align="center"><img src="site/img/hero.png" alt="jmux with four workspaces in the sidebar, an agent pane asking a question and two split terminals"></p>
+<p align="center"><img src="site/img/hero.png" alt="jmux with four workspaces in the sidebar: a pinned one where an agent is working beside a review of its diff and a test watcher, two grouped under acme-web, and one in orange that needs you"></p>
 
 ## Features
 
 - **Sidebar workspaces.** Name (taken from the agent's first prompt until you set one), git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place. Right-click to pin one to the top, colour its badge or put it in a group.
 - **Agent state.** Each pane shows whether its agent is working, needs you or is idle, in the sidebar and the pane header. A workspace with a blocked agent turns orange. Claude Code hooks set it, and `jmux agent` sets it for any other agent. `jmux wait` lets one agent wait for another, and `jmux msg` hands it a message through its Stop hook instead of typing over its work.
 - **Answer from anywhere.** The notifications panel (⇧⌘I) lists every agent waiting on you with Allow, Deny and a reply box, and so do `jmux allow`, `deny` and `reply`.
+- **On your iPhone.** The jmux iPhone app pairs with your Mac by QR code and shows every agent, which one needs you, and each pane's output, live. Allow, deny or reply from the couch; type into any pane. See [On your iPhone](#on-your-iphone).
 - **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
 - **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
 - **⌘-click anything.** A localhost link opens in a browser pane, `file.swift:42` opens in your editor (`editor = code -g {file}:{line}` in the config), a folder opens in Finder.
@@ -45,6 +47,15 @@ brew install --cask jmux
 
 Or download `jmux.dmg` from the [latest release](https://github.com/nulljosh/jmux/releases/latest) and drag it to Applications. To build it yourself (Xcode 15+): `git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install`, which installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. macOS 13 or later, Apple Silicon or Intel.
 
+## On your iPhone
+
+The iPhone app isn't on the App Store yet. Install it from this repo: open `ios/jmux-ios.xcodeproj` in Xcode 15 or later, pick your iPhone and press Run (iOS 16+).
+
+1. In jmux, open Settings (⌘,) and turn on **Allow the iPhone app** (or put `remote = true` in the config).
+2. Open the jmux iPhone app and scan the code Settings shows, or copy the link to your phone and tap Paste Link.
+
+The phone finds your Mac by name on the local network, and uses the address in the code elsewhere (Tailscale, a VPN). The link is TLS with the code's 32-byte key as a pre-shared key, so a phone without the code can't connect at all. A paired phone can list workspaces, read panes, answer blocked agents, send messages and type; it can't quit jmux, change settings or run the other socket commands. **New Code** in Settings unpairs every phone at once.
+
 ## Use
 
 ```sh
@@ -60,6 +71,13 @@ jmux read 2 --lines 40                        # what workspace 2's agent last pr
 jmux status "running migrations"; jmux progress 40%   # a line and a bar in the sidebar
 jmux list --json                              # workspaces, panes, agents and status for scripts
 jmux msg 2 "tests pass on my side, rebase"   # message workspace 2's agent: typed now if idle, else at its next stop
+jmux waiting; jmux allow 2; jmux deny 2; jmux reply 2 "use the staging db"   # answer blocked agents
+jmux review                                   # the uncommitted diff beside the agent, with line comments
+jmux preview README.md                        # markdown, images or any text file, refreshed on save
+jmux worktree feature-x --cmd claude          # a workspace on its own git worktree (jmux worktree remove)
+jmux pin; jmux color teal; jmux group api     # keep it on top, colour its badge, group it
+jmux browser open localhost:3000              # then: snapshot, click e3, fill e4 "hi", eval, console, screenshot
+jmux resume                                   # print how this pane's agent comes back after a relaunch
 ```
 
 Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → Agents → Set Up. It adds the hooks below to `~/.claude/settings.json` and a `notify` line to `~/.codex/config.toml`, keeps your other hooks, and saves the old file as `.jmux-backup`. `jmux hooks remove` takes them out again. By hand:
@@ -69,7 +87,8 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
   "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
   "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
   "Notification":     [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
-  "Stop":             [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }]
+  "Stop":             [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
+  "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }]
 }
 ```
 
@@ -116,9 +135,15 @@ command = fish               # what each pane runs; a line with spaces runs via 
 keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees a shortcut
 detach = true                # shells live in jmuxd and keep running when jmux quits
 tmux = true                  # a tmux stand-in, so Claude Code teammates open as jmux splits
+remote = true                # let the jmux iPhone app connect (remote-port = 7377 by default)
+editor = code -g {file}:{line}   # what ⌘-clicking file:line opens
+preview = off                # ⌘-clicked markdown and images go to the editor instead of a preview pane
+allow-keys = 1               # what Allow types at a blocked agent (deny-keys = \e)
+worktree-dir = ~/worktrees   # where jmux worktree puts checkouts (default: <repo>-worktrees beside the repo)
 resume-agents = false        # don't resume agents after a relaunch
 restore-scrollback = false   # don't bring back each pane's recent text
 auto-name-command = claude -p --model haiku "Title this task in 2 to 5 words"   # prompt on stdin; default is a quick local guess
+auto-name = off              # keep folder names
 theme = Catppuccin Mocha     # any Ghostty theme (Catppuccin Mocha ships with jmux)
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14
@@ -127,8 +152,16 @@ font-size = 14
 ## Develop
 
 ```sh
-./build.sh   # build build/jmux.app
-./qa.sh      # headless checks on a private socket, prints PASS/FAIL and screenshots (also runs in CI)
+./build.sh            # build build/jmux.app (jmux, the jmuxd helper and the tmux stand-in)
+./qa.sh               # headless checks on a private socket, prints PASS/FAIL and screenshots (also runs in CI)
+scripts/shots.sh out  # the landing page screenshots, staged in an off-screen jmux
+```
+
+The iPhone app is in `ios/` (SwiftUI, iOS 16+, `xcodegen` spec):
+
+```sh
+cd ios && xcodegen generate && xcodebuild -scheme jmux -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/ios-dd CODE_SIGNING_ALLOWED=NO build
+ios/qa.sh out         # pairs it on a booted simulator with an off-screen jmux; PASS/FAIL plus screenshots of every screen
 ```
 
 zsh (a `ZDOTDIR` shim), bash (an `--init-file` that loads your profile first) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.

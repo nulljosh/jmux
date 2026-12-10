@@ -223,6 +223,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     /// Re-read Ghostty + jmux config and re-theme every open pane (fonts, colours); commands apply to new panes.
     func reloadConfig() {
+        RemoteServer.shared.apply()
         Theme.reset()
         Theme.loadConfig()
         for ws in workspaces {

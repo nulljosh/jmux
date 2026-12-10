@@ -24,6 +24,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if f.first == "browser" { self.browserCommand(f, reply: reply) } else { reply(self.handle(f)) }
         }
         server.start()
+        // The iPhone app: same commands, through the remote allowlist.
+        RemoteServer.shared.supportDir = state.supportDir
+        RemoteServer.shared.handler = { [weak self] f, reply in
+            guard let self else { return reply("error") }
+            reply(self.handle(f))
+        }
+        RemoteServer.shared.apply()
         state.startPortScan()
         let c = UNUserNotificationCenter.current()
         c.delegate = self
@@ -66,6 +73,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let arg = { (i: Int) -> String? in f.count > i ? f[i] : nil }
         switch f.first ?? "" {
         case "ping": return "pong"
+        case "remote": // QA: the listener's port and pairing link, or "off"
+            if arg(1) == "new-key" { RemoteServer.shared.resetPairing() }
+            let r = RemoteServer.shared
+            return r.port == 0 ? "off" : "\(r.port)\t\(r.pairingLink)"
         case "notify": // notify <title> <body> [pane]
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
             state.notify(pane: p, title: arg(1) ?? "", body: arg(2) ?? "")
@@ -233,9 +244,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 if let c = ws.color { w["color"] = c }
                 if let g = ws.group { w["group"] = g }
                 if let pr = ws.pr { w["pr"] = ["number": pr.number, "state": pr.state] }
+                if let n = ws.lastNote { w["note"] = n.body.isEmpty ? n.title : n.body }
                 w["panes"] = ws.panes.map { p -> [String: Any] in
                     var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]
                     if let a = p.agent { d["agent"] = a.rawValue }
+                    if let n = p.name { d["name"] = n }
                     if let s = p.status { d["status"] = s }
                     if let v = p.progress { d["progress"] = v }
                     if let u = p.url { d["url"] = u.absoluteString }
