@@ -61,6 +61,10 @@ case "$cmd" in
     to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
     req msg "$*" "$to" "$JMUX_PANE_ID" ;;
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
+  pin)     req pin "${1:-on}" "${2:-$JMUX_WORKSPACE_ID}" ;;
+  unpin)   req pin off "${1:-$JMUX_WORKSPACE_ID}" ;;
+  color|colour) req color "${1:?usage: jmux color <red|orange|yellow|green|teal|blue|purple|pink|gray|none> [ws]}" "${2:-$JMUX_WORKSPACE_ID}" ;;
+  group)   req group "${1:-}" "${2:-$JMUX_WORKSPACE_ID}" ;;
   allow)   req decide allow "${1:?usage: jmux allow <pane|workspace>}" ;;
   deny)    req decide deny "${1:?usage: jmux deny <pane|workspace>}" ;;
   reply)   to=${1:?usage: jmux reply <pane|workspace> <text>}; shift; req decide reply "$to" "$*" ;;
@@ -134,6 +138,9 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux browse <url|port>       open a page in a browser pane (3000 = localhost:3000)
   jmux send <text> [pane-id]   type into a pane (\n for Enter)
   jmux rename <name>           rename this workspace
+  jmux pin | unpin [ws]        keep a workspace at the top of the sidebar
+  jmux color <name|none> [ws]  colour its badge
+  jmux group <name> [ws]       put it in a group ("" takes it out)
   jmux jump                    jump to latest unread
   jmux notes                   list notifications
   jmux zoom                    zoom / unzoom the focused pane

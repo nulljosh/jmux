@@ -584,6 +584,29 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         objectWillChange.send()
     }
 
+    // MARK: pins, colours, groups
+
+    /// Pinned first; each group together where its first member is; otherwise the order you left it in.
+    func arrange() {
+        let firstOfGroup = Dictionary(workspaces.enumerated().compactMap { i, w in w.group.map { ($0, i) } }, uniquingKeysWith: { a, _ in a })
+        let order = workspaces.enumerated().sorted { a, b in
+            let ka = (a.element.pinned ? 0 : 1, a.element.group.flatMap { firstOfGroup[$0] } ?? a.offset, a.offset)
+            let kb = (b.element.pinned ? 0 : 1, b.element.group.flatMap { firstOfGroup[$0] } ?? b.offset, b.offset)
+            return ka < kb
+        }.map(\.element)
+        if order.map(ObjectIdentifier.init) != workspaces.map(ObjectIdentifier.init) { workspaces = order }
+        save(); objectWillChange.send()
+    }
+
+    func setPinned(_ ws: Workspace, _ on: Bool) { ws.pinned = on; ws.objectWillChange.send(); arrange() }
+    func setColor(_ ws: Workspace, _ c: String?) { ws.color = c; ws.objectWillChange.send(); save(); objectWillChange.send() }
+    func setGroup(_ ws: Workspace, _ g: String?) {
+        let g = g?.trimmingCharacters(in: .whitespaces)
+        ws.group = (g?.isEmpty ?? true) ? nil : g
+        ws.objectWillChange.send(); arrange()
+    }
+    var groups: [String] { var seen: [String] = []; for w in workspaces { if let g = w.group, !seen.contains(g) { seen.append(g) } }; return seen }
+
     // MARK: decisions
 
     enum Decision { case allow, deny, reply(String) }
@@ -840,7 +863,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func save(full: Bool = false) {
         guard !workspaces.isEmpty else { return }
         let list: [[String: Any]] = workspaces.map { ws in
-            ["name": ws.customName ?? "", "auto": ws.autoName ?? "", "layout": ws.root.dict(full: full),
+            ["name": ws.customName ?? "", "auto": ws.autoName ?? "", "pinned": ws.pinned, "color": ws.color ?? "", "group": ws.group ?? "",
+             "layout": ws.root.dict(full: full),
              "focus": ws.panes.firstIndex { $0 === ws.focused } ?? 0]
         }
         let sel = selected.flatMap { s in workspaces.firstIndex { $0 === s } } ?? 0
@@ -880,6 +904,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
                 let n = item["name"] as? String ?? ""
                 let ws = newWorkspace(name: n.isEmpty ? nil : n, root: root, select: false)
                 if let a = item["auto"] as? String, !a.isEmpty { ws.autoName = a }
+                ws.pinned = item["pinned"] as? Bool ?? false
+                if let c = item["color"] as? String, !c.isEmpty { ws.color = c }
+                if let g = item["group"] as? String, !g.isEmpty { ws.group = g }
                 let f = item["focus"] as? Int ?? 0
                 if ws.panes.indices.contains(f) { ws.focused = ws.panes[f] }
             }

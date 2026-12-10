@@ -276,6 +276,13 @@ final class Workspace: ObservableObject, Identifiable {
 
     /// A title taken from the first prompt an agent got here. A name you set by hand wins over it.
     @Published var autoName: String?
+    /// Pinned workspaces stay at the top of the sidebar.
+    @Published var pinned = false
+    /// A colour name from `Workspace.colors` for the number badge, or nil.
+    @Published var color: String?
+    /// Workspaces in the same group sit together under a header.
+    @Published var group: String?
+    static let colors = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "gray"]
 
     var displayName: String {
         if let n = customName, !n.isEmpty { return n }

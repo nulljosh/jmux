@@ -167,6 +167,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.waiting.map { p in
                 "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"
             }.joined(separator: "\n")
+        case "pin", "color", "group": // pin on|off|toggle [ws] · color <name|none> [ws] · group <name|""> [ws]
+            let id = arg(2) ?? ""
+            let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
+                ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
+            guard let ws else { return "error: no workspace" }
+            let v = arg(1) ?? ""
+            switch f[0] {
+            case "pin": state.setPinned(ws, v == "toggle" ? !ws.pinned : v != "off")
+            case "color":
+                guard v == "none" || v.isEmpty || Workspace.colors.contains(v) else { return "error: colours are " + Workspace.colors.joined(separator: ", ") }
+                state.setColor(ws, v == "none" || v.isEmpty ? nil : v)
+            default: state.setGroup(ws, v)
+            }
+            return "ok"
         case "list-json":
             let obj: [[String: Any]] = state.workspaces.enumerated().map { i, ws in
                 var w: [String: Any] = [
@@ -174,6 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     "selected": state.selected === ws, "unread": ws.unreadCount, "dirty": ws.dirty, "ports": ws.ports,
                 ]
                 if let b = ws.branch { w["branch"] = b }
+                if ws.pinned { w["pinned"] = true }
+                if let c = ws.color { w["color"] = c }
+                if let g = ws.group { w["group"] = g }
                 if let pr = ws.pr { w["pr"] = ["number": pr.number, "state": pr.state] }
                 w["panes"] = ws.panes.map { p -> [String: Any] in
                     var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]

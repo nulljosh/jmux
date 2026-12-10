@@ -283,6 +283,22 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Pins, colours, groups (6.2)
+GN=$($CLI list | wc -l | tr -d ' ')
+$CLI new /tmp gA >/dev/null; $CLI new /tmp gB >/dev/null; $CLI new /tmp gC >/dev/null; sleep 0.8
+$CLI pin on gC >/dev/null
+check "a pinned workspace moves to the top" "$($CLI list | head -1)" "gC"
+check "...and remembers it" "$($CLI list --json)" '"pinned":true'
+$CLI group api gA >/dev/null; $CLI group api 2 >/dev/null
+check "a group gathers its workspaces together" "$($CLI list | sed -n 3p)" "gA"
+check "group shows in json" "$($CLI list --json)" '"group":"api"'
+$CLI color teal gB >/dev/null
+check "colour shows in json" "$($CLI list --json)" '"color":"teal"'
+check "an unknown colour is refused" "$($CLI color plaid gB)" "error"
+$CLI snapshot "$SHOTS/groups.png" >/dev/null
+for w in gA gB gC; do $CLI select "$($CLI list | grep -n " $w " | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; done
+check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$GN"
+
 # Search every pane (6.1)
 $CLI new /tmp findme >/dev/null; sleep 0.8; $CLI send "echo needle-in-haystack-42\\n" >/dev/null; $CLI send "seq 1 200\\n" >/dev/null; sleep 1
 $CLI select 1 >/dev/null

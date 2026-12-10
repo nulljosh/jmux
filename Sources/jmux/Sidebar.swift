@@ -13,6 +13,17 @@ struct Sidebar: View {
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(Array(state.workspaces.enumerated()), id: \.element.id) { i, ws in
+                        if ws.group == nil, i > 0, state.workspaces[i - 1].group != nil {
+                            // A group ended: a rule, so what follows doesn't read as part of it.
+                            Divider().padding(.horizontal, 8).padding(.vertical, 6)
+                        }
+                        if let g = ws.group, i == 0 || state.workspaces[i - 1].group != g {
+                            Text(g.uppercased())
+                                .font(.system(size: 10, weight: .semibold)).tracking(0.6)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 8).padding(.top, i == 0 ? 2 : 10).padding(.bottom, 2)
+                        }
                         Row(ws: ws, index: i, selected: state.selected === ws, renaming: renaming === ws, draft: $draft,
                             openPort: { state.openPort($0, in: ws) }) {
                             ws.customName = draft.trimmingCharacters(in: .whitespaces).isEmpty ? nil : draft
@@ -29,6 +40,21 @@ struct Sidebar: View {
                         .onDrop(of: [.text], delegate: ReorderDrop(target: ws, state: state, dragging: $dragging))
                         .contextMenu {
                             Button("Rename…") { draft = ws.displayName; renaming = ws }
+                            Button(ws.pinned ? "Unpin" : "Pin to Top") { state.setPinned(ws, !ws.pinned) }
+                            Menu("Colour") {
+                                ForEach(Workspace.colors, id: \.self) { c in
+                                    Button { state.setColor(ws, c) } label: { Text(c.capitalized) + Text(ws.color == c ? "  ✓" : "") }
+                                }
+                                Divider()
+                                Button("None") { state.setColor(ws, nil) }
+                            }
+                            Menu("Group") {
+                                ForEach(state.groups, id: \.self) { g in
+                                    Button { state.setGroup(ws, g) } label: { Text(g) + Text(ws.group == g ? "  ✓" : "") }
+                                }
+                                Button("New Group…") { if let g = Self.askGroupName() { state.setGroup(ws, g) } }
+                                if ws.group != nil { Divider(); Button("Remove from Group") { state.setGroup(ws, nil) } }
+                            }
                             Button("Split Right") { state.select(ws); state.split(vertical: false) }
                             Button("Split Down") { state.select(ws); state.split(vertical: true) }
                             Divider()
@@ -44,6 +70,40 @@ struct Sidebar: View {
         .background(Color(nsColor: Theme.sidebar))
         .onReceive(NotificationCenter.default.publisher(for: .renameWorkspace)) { _ in
             if let s = state.selected { draft = s.displayName; renaming = s }
+        }
+    }
+}
+
+extension Sidebar {
+    /// A small sheet-less prompt for a new group's name.
+    static func askGroupName() -> String? {
+        let a = NSAlert()
+        a.messageText = "New Group"
+        a.informativeText = "Workspaces in a group sit together in the sidebar."
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 22))
+        f.placeholderString = "Frontend"
+        a.accessoryView = f
+        a.addButton(withTitle: "Create"); a.addButton(withTitle: "Cancel")
+        a.window.initialFirstResponder = f
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
+        let s = f.stringValue.trimmingCharacters(in: .whitespaces)
+        return s.isEmpty ? nil : s
+    }
+}
+
+extension Color {
+    /// The sidebar's colour names.
+    static func named(_ n: String) -> Color {
+        switch n {
+        case "red": return .red
+        case "orange": return .orange
+        case "yellow": return .yellow
+        case "green": return .green
+        case "teal": return .teal
+        case "blue": return .blue
+        case "purple": return .purple
+        case "pink": return .pink
+        default: return .gray
         }
     }
 }
@@ -100,6 +160,10 @@ private struct Row: View {
                             .foregroundStyle(primary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        if ws.pinned {
+                            Image(systemName: "pin.fill").font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(secondary.opacity(0.8)).rotationEffect(.degrees(45)).help("Pinned")
+                        }
                         if ws.panes.count > 1 {
                             HStack(spacing: 2) {
                                 Image(systemName: ws.zoomed != nil ? "arrow.up.left.and.arrow.down.right" : "square.split.2x1")
@@ -178,11 +242,12 @@ private struct Row: View {
     private var badgeFill: Color {
         if selected { return Color.white.opacity(ws.unreadCount > 0 ? 1 : 0.22) }
         if blocked { return Color.orange }
-        return ws.unreadCount > 0 ? Color.accentColor : Color.white.opacity(0.07)
+        if ws.unreadCount > 0 { return Color.accentColor }
+        return ws.color.map { Color.named($0).opacity(0.85) } ?? Color.white.opacity(0.07)
     }
     private var badgeText: Color {
         if selected { return ws.unreadCount > 0 ? Color.accentColor : .white }
-        return ws.unreadCount > 0 || blocked ? .white : .secondary
+        return ws.unreadCount > 0 || blocked || ws.color != nil ? .white : .secondary
     }
 
     /// One line under the path: unread note › agent state › running command › last (read) note.
