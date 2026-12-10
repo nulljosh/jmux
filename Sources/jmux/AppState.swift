@@ -410,10 +410,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let job = DispatchWorkItem { [weak self] in
             let out = Self.run("/usr/bin/git", ["-C", dir, "status", "--porcelain", "-b"]) ?? ""
             let (branch, dirty) = Self.parseStatus(out)
+            // A linked worktree has its own git dir, separate from the shared one.
+            let dirs = branch == nil ? [] : (Self.run("/usr/bin/git", ["-C", dir, "rev-parse", "--git-dir", "--git-common-dir"]) ?? "")
+                .split(separator: "\n").map { URL(fileURLWithPath: String($0), relativeTo: URL(fileURLWithPath: dir)).standardizedFileURL.path }
+            let linked = dirs.count == 2 && dirs[0] != dirs[1]
             DispatchQueue.main.async {
                 guard let self else { return }
-                if ws.branch != branch || ws.dirty != dirty {
-                    ws.branch = branch; ws.dirty = dirty; self.objectWillChange.send()
+                if ws.branch != branch || ws.dirty != dirty || ws.worktree != linked {
+                    ws.branch = branch; ws.dirty = dirty; ws.worktree = linked; self.objectWillChange.send()
                 }
                 if let b = branch { self.refreshPR(ws, dir: dir, branch: b) } else { ws.pr = nil }
             }
@@ -582,6 +586,62 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if notes.count > 200 { notes.removeLast() }
         ws.objectWillChange.send()
         objectWillChange.send()
+    }
+
+    // MARK: worktrees
+
+    /// A new workspace on its own git worktree of the repo at `dir`, in `<repo>-worktrees/<branch>` beside it.
+    /// Uses the branch if it exists, else creates it. The workspace joins a group named after the repo.
+    struct Failure: Error { let message: String }
+
+    func newWorktree(branch: String, from dir: String, command: String? = nil) -> Result<Workspace, Failure> {
+        let b = branch.trimmingCharacters(in: .whitespaces)
+        guard !b.isEmpty else { return .failure(Failure(message: "give a branch name")) }
+        guard let top = Self.run("/usr/bin/git", ["-C", dir, "rev-parse", "--show-toplevel"])?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !top.isEmpty else { return .failure(Failure(message: "not in a git repo: \(dir)")) }
+        let repo = (top as NSString).lastPathComponent
+        let base = ConfigFile.value("worktree-dir").map { ($0 as NSString).expandingTildeInPath }
+            ?? ((top as NSString).deletingLastPathComponent as NSString).appendingPathComponent("\(repo)-worktrees")
+        let path = (base as NSString).appendingPathComponent(b.replacingOccurrences(of: "/", with: "-"))
+        if !FileManager.default.fileExists(atPath: path) {
+            try? FileManager.default.createDirectory(atPath: base, withIntermediateDirectories: true)
+            let exists = Self.status("/usr/bin/git", ["-C", top, "show-ref", "--verify", "--quiet", "refs/heads/\(b)"]) == 0
+            let args = exists ? ["-C", top, "worktree", "add", path, b] : ["-C", top, "worktree", "add", "-b", b, path]
+            let (code, err) = Self.runWithError("/usr/bin/git", args)
+            guard code == 0 else { return .failure(Failure(message: err.trimmingCharacters(in: .whitespacesAndNewlines))) }
+        }
+        let ws = newWorkspace(cwd: path, name: b, command: command)
+        ws.group = repo
+        arrange()
+        return .success(ws)
+    }
+
+    /// Close a worktree workspace and remove its worktree (git refuses if it has changes; the branch stays).
+    func removeWorktree(_ ws: Workspace) -> String {
+        guard ws.worktree || Self.isLinkedWorktree(ws.focused.cwd) else { return "error: not a worktree" }
+        guard let top = Self.run("/usr/bin/git", ["-C", ws.focused.cwd, "rev-parse", "--show-toplevel"])?
+                .trimmingCharacters(in: .whitespacesAndNewlines) else { return "error: not in git" }
+        let (code, err) = Self.runWithError("/usr/bin/git", ["-C", top, "worktree", "remove", top])
+        guard code == 0 else { return "error: " + err.trimmingCharacters(in: .whitespacesAndNewlines) }
+        closeWorkspace(ws, record: false)
+        return "ok"
+    }
+
+    static func isLinkedWorktree(_ dir: String) -> Bool {
+        let d = (run("/usr/bin/git", ["-C", dir, "rev-parse", "--git-dir", "--git-common-dir"]) ?? "").split(separator: "\n")
+            .map { URL(fileURLWithPath: String($0), relativeTo: URL(fileURLWithPath: dir)).standardizedFileURL.path }
+        return d.count == 2 && d[0] != d[1]
+    }
+
+    static func status(_ exe: String, _ args: [String]) -> Int32 { runWithError(exe, args).0 }
+
+    static func runWithError(_ exe: String, _ args: [String]) -> (Int32, String) {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = args
+        let err = Pipe(); p.standardError = err; p.standardOutput = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return (127, "can't run \(exe)") }
+        let data = err.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (p.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 
     // MARK: pins, colours, groups

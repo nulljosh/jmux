@@ -54,7 +54,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 6.0.0 | Detach and reattach (`detach = true`): jmuxd owns the shells; panes reattach with their output after quit, crash or update | done |
 | 6.1.0 | Search every pane's scrollback (⌥⌘F), newest first; picking a match scrolls to it | done |
 | 6.2.0 | Workspace groups (headers), pins (stay on top) and badge colours; right-click or `jmux pin / color / group` | done |
-| 6.3.0 | A workspace per git worktree (`new --worktree`) | todo |
+| 6.3.0 | Worktree workspaces: `jmux worktree <branch>` makes a git worktree and a workspace on it, grouped with its repo; `jmux worktree remove` | done |
 | 7.0.0 | Diff and review pane: read the agent's diff, comment, send comments back | todo |
 | 7.1.0 | Markdown and file preview pane | todo |
 | 7.2.0 | Claude Code teammates and subagents as native splits | todo |

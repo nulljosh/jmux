@@ -16,14 +16,22 @@ case "$cmd" in
     if [ $# -ge 2 ]; then req notify "$1" "$2" "$JMUX_PANE_ID"; else req notify "" "${1:-Done}" "$JMUX_PANE_ID"; fi ;;
   new)     # jmux new [dir] [name] [--cmd "command"]
     dir=""; name=""; run=""
+    wt=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --cmd) run=$2; shift 2 ;;
         --name) name=$2; shift 2 ;;
+        --worktree) wt=$2; shift 2 ;;
         *) if [ -z "$dir" ]; then dir=$1; else name=$1; fi; shift ;;
       esac
     done
-    req new "${dir:-$PWD}" "$name" "$run" ;;
+    if [ -n "$wt" ]; then req worktree "$wt" "${dir:-$PWD}" "$run"; else req new "${dir:-$PWD}" "$name" "$run"; fi ;;
+  worktree) # jmux worktree <branch> [--cmd "..."] | jmux worktree remove [ws]
+    if [ "$1" = remove ]; then req worktree-remove "${2:-$JMUX_WORKSPACE_ID}"; exit; fi
+    b=${1:?usage: jmux worktree <branch> [dir] [--cmd "..."] | jmux worktree remove [ws]}; shift; run=""; wdir=$PWD
+    if [ -n "$1" ] && [ "$1" != --cmd ]; then wdir=$1; shift; fi
+    [ "$1" = --cmd ] && run=$2
+    req worktree "$b" "$wdir" "$run" ;;
   ssh)     # jmux ssh <host> [--cmd "remote command"]
     host=$1; [ -n "$host" ] || { echo "usage: jmux ssh <host> [--cmd \"...\"]" >&2; exit 1; }
     shift; run="ssh $host"
@@ -128,6 +136,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux notify [title] <body>   ring this pane + sidebar badge
   jmux new [dir] [name] [--cmd "..."]   new workspace, optionally running a command
   jmux ssh <host> [--cmd "..."]         new workspace on a remote machine
+  jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
   jmux list [--json]           list workspaces (--json: panes, agents, status too)
   jmux read [pane|ws] [--lines N]  print a pane's last lines, scrollback included
   jmux status <text>           this pane's line in the sidebar ("" clears)

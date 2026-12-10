@@ -283,6 +283,23 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# A workspace per git worktree (6.3)
+WN=$($CLI list | wc -l | tr -d ' ')
+WT=$($CLI worktree feat-wt "$DIR/repo"); sleep 2
+check "worktree makes a workspace" "$($CLI list | grep -c feat-wt)" 1
+check "...in its own folder" "$(test -d "$DIR/repo-worktrees/feat-wt" && echo yes)" yes
+check "...on that branch" "$(field 5)" "feat-wt"
+check "...marked as a worktree" "$($CLI list --json)" '"worktree":true'
+check "...grouped with its repo" "$($CLI list --json)" '"group":"repo"'
+check "a second one for the same branch reuses the folder" "$($CLI worktree feat-wt "$DIR/repo" | grep -c error)" 0
+$CLI key w cmd,shift >/dev/null
+check "worktree outside git says so" "$($CLI worktree x /)" "error: not in a git repo"
+$CLI select "$($CLI list | grep -n feat-wt | cut -d: -f1)" >/dev/null
+check "worktree remove closes it" "$($CLI worktree-remove)" ok
+check "...and removes the folder" "$(test -d "$DIR/repo-worktrees/feat-wt" && echo still || echo gone)" gone
+check "...keeping the branch" "$(git -C "$DIR/repo" branch --list feat-wt | tr -d ' *')" feat-wt
+check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$WN"
+
 # Pins, colours, groups (6.2)
 GN=$($CLI list | wc -l | tr -d ' ')
 $CLI new /tmp gA >/dev/null; $CLI new /tmp gB >/dev/null; $CLI new /tmp gC >/dev/null; sleep 0.8

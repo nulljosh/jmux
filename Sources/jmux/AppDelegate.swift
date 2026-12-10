@@ -167,6 +167,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.waiting.map { p in
                 "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"
             }.joined(separator: "\n")
+        case "worktree": // worktree <branch> [dir] [command] · worktree-remove [ws]
+            let dir = arg(2).flatMap { $0.isEmpty ? nil : $0 } ?? state.selected?.focused.cwd ?? Home.path
+            switch state.newWorktree(branch: arg(1) ?? "", from: dir, command: arg(3).flatMap { $0.isEmpty ? nil : $0 }) {
+            case .success(let ws): return ws.id.uuidString
+            case .failure(let e): return "error: " + e.message
+            }
+        case "worktree-remove":
+            let id = arg(1) ?? ""
+            let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
+                ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
+            guard let ws else { return "error: no workspace" }
+            return state.removeWorktree(ws)
         case "pin", "color", "group": // pin on|off|toggle [ws] · color <name|none> [ws] · group <name|""> [ws]
             let id = arg(2) ?? ""
             let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
@@ -189,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ]
                 if let b = ws.branch { w["branch"] = b }
                 if ws.pinned { w["pinned"] = true }
+                if ws.worktree { w["worktree"] = true }
                 if let c = ws.color { w["color"] = c }
                 if let g = ws.group { w["group"] = g }
                 if let pr = ws.pr { w["pr"] = ["number": pr.number, "state": pr.state] }

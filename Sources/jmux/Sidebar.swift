@@ -177,7 +177,8 @@ private struct Row: View {
                 }
                 HStack(spacing: 4) {
                     if let b = ws.branch {
-                        Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold))
+                        Image(systemName: ws.worktree ? "arrow.triangle.pull" : "arrow.triangle.branch").font(.system(size: 9, weight: .semibold))
+                            .help(ws.worktree ? "Git worktree" : "Branch")
                         Text(b + (ws.dirty ? "*" : "")).lineLimit(1)
                         if let pr = ws.pr {
                             Text("#\(String(pr.number))")

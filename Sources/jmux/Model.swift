@@ -259,6 +259,8 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var zoomed: Pane?
     @Published var branch: String?
     @Published var dirty = false
+    /// The folder is a linked git worktree (not the main checkout).
+    @Published var worktree = false
     @Published var pr: PullRequest?
     @Published var lastNote: Note?
     @Published var unreadCount = 0
