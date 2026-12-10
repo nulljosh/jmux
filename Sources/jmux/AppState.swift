@@ -592,6 +592,50 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         objectWillChange.send()
     }
 
+    // MARK: preview
+
+    /// Preview pages being followed: page → (source file, its last modified date).
+    private var previews: [URL: (path: String, mtime: Date?)] = [:]
+    private var previewTimer: Timer?
+
+    /// Markdown rendered, an image shown, or any text file with line numbers, in a pane beside this one.
+    /// It refreshes itself when the file changes.
+    @discardableResult
+    func openPreview(_ path: String, in ws: Workspace? = nil) -> Pane? {
+        guard let ws = ws ?? selected else { return nil }
+        let path = (path as NSString).standardizingPath
+        let folder = supportDir.appendingPathComponent("preview")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var h: UInt64 = 14695981039346656037
+        for b in path.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+        let url = folder.appendingPathComponent(String(h, radix: 36) + ".html")
+        try? Preview.html(for: path).write(to: url, atomically: true, encoding: .utf8)
+        previews[url] = (path, Self.mtime(path))
+        if selected !== ws { select(ws) }
+        openBrowser(url)
+        if previewTimer == nil {
+            previewTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in self?.refreshPreviews() }
+        }
+        return ws.panes.first { $0.url == url }
+    }
+
+    static func mtime(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
+
+    private func refreshPreviews() {
+        let open = Dictionary(workspaces.flatMap(\.panes).compactMap { p in p.url.map { ($0, p) } }, uniquingKeysWith: { a, _ in a })
+        for (url, src) in previews {
+            guard let p = open[url] else { previews[url] = nil; continue }
+            let m = Self.mtime(src.path)
+            guard m != src.mtime else { continue }
+            previews[url] = (src.path, m)
+            try? Preview.html(for: src.path).write(to: url, atomically: true, encoding: .utf8)
+            p.view.browser?.reload()
+        }
+        if previews.isEmpty { previewTimer?.invalidate(); previewTimer = nil }
+    }
+
     // MARK: review
 
     /// ⌥⌘D: the workspace's uncommitted changes as a page beside it. Running it again refreshes the page.
@@ -836,6 +880,13 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if dir.boolValue {
             if !Self.qa { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
             return "folder \(path)"
+        }
+        // Markdown and images open in a preview pane (`preview = off` sends them to the editor too).
+        let ext = (path as NSString).pathExtension.lowercased()
+        if line == nil, ConfigFile.value("preview") != "off", Preview.markdownExts.contains(ext) || Preview.imageExts.contains(ext) {
+            if let ws = p.workspace { select(ws); ws.focused = p }
+            openPreview(path)
+            return "preview \(path)"
         }
         if let ed = ConfigFile.value("editor"), !ed.isEmpty {
             let cmd = ed.replacingOccurrences(of: "{file}", with: "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'")

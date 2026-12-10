@@ -167,6 +167,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.waiting.map { p in
                 "\(p.id.uuidString)\t\(p.workspace?.displayName ?? "")\t\(p.workspace?.lastNote?.body ?? p.status ?? "")"
             }.joined(separator: "\n")
+        case "preview": // preview <file> [ws]: open it in a preview pane
+            guard var path = arg(1), !path.isEmpty else { return "error: preview <file>" }
+            if !path.hasPrefix("/") { path = ((state.selected?.focused.cwd ?? Home.path) as NSString).appendingPathComponent(path) }
+            guard FileManager.default.fileExists(atPath: path) else { return "error: no such file: \(path)" }
+            let id = arg(2) ?? ""
+            let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
+                ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
+            guard let p = state.openPreview(path, in: ws) else { return "error: no workspace" }
+            return p.id.uuidString
         case "review": // review [ws]: open (or refresh) the diff review pane
             let id = arg(1) ?? ""
             let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }

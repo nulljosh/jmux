@@ -69,6 +69,8 @@ case "$cmd" in
     to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
     req msg "$*" "$to" "$JMUX_PANE_ID" ;;
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
+  preview) f=${1:?usage: jmux preview <file>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+           req preview "$f" "${2:-$JMUX_WORKSPACE_ID}" ;;
   review)  req review "${1:-$JMUX_WORKSPACE_ID}" ;;
   pin)     req pin "${1:-on}" "${2:-$JMUX_WORKSPACE_ID}" ;;
   unpin)   req pin off "${1:-$JMUX_WORKSPACE_ID}" ;;
@@ -148,6 +150,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux browse <url|port>       open a page in a browser pane (3000 = localhost:3000)
   jmux send <text> [pane-id]   type into a pane (\n for Enter)
   jmux rename <name>           rename this workspace
+  jmux preview <file>          markdown, images or any text file in a pane that follows the file
   jmux review [ws]             open the diff review pane (comment on lines, send to the agent)
   jmux pin | unpin [ws]        keep a workspace at the top of the sidebar
   jmux color <name|none> [ws]  colour its badge

@@ -283,6 +283,41 @@ check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI 
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
+# Markdown and file preview (7.1)
+PV="$DIR/pv"; mkdir -p "$PV"
+cat > "$PV/README.md" <<'MD'
+# Hello preview
+Some **bold**, *soft* and `code <tag>` with a [link](https://example.com).
+- [x] done
+- [ ] todo
+| a | b |
+|---|---|
+| 1 | 2 |
+```sh
+echo "<hi>"
+```
+MD
+printf 'let x = 1\n' > "$PV/main.swift"
+$CLI new "$PV" pv >/dev/null; sleep 0.8
+PP=$($CLI preview "$PV/README.md"); sleep 1.2
+PH=$(ls -t "$DIR"/preview/*.html | head -1)
+check "preview renders markdown headings" "$(cat "$PH")" '<h1 id="hello-preview">Hello preview</h1>'
+check "...bold, emphasis and links" "$(cat "$PH")" '<strong>bold</strong>, <em>soft</em>.*<a href="https://example.com">link</a>'
+check "...code spans escaped" "$(cat "$PH")" '<code>code &lt;tag&gt;</code>'
+check "...task lists" "$(cat "$PH")" 'type=checkbox checked disabled>done'
+check "...tables" "$(cat "$PH")" '<table class=md><tr><th>a</th><th>b</th></tr><tr><td>1</td>'
+check "...fenced code escaped" "$(cat "$PH")" 'echo &quot;&lt;hi&gt;&quot;'
+printf '# Changed on disk\n' > "$PV/README.md"; sleep 2
+check "saving the file refreshes the preview" "$(cat "$PH")" "Changed on disk"
+$CLI snapshot "$SHOTS/preview.png" >/dev/null
+$CLI select "$($CLI list | grep -n ' pv ' | cut -d: -f1)" >/dev/null
+PT=$($CLI list --json | python3 -c "import json,sys; print([p['id'] for w in json.load(sys.stdin) if w['name']=='pv' for p in w['panes']][0])")
+check "⌘-click a .md file opens the preview" "$($CLI open-link README.md "$PT")" "^preview .*pv/README.md$"
+check "⌘-click a source file still goes to its app" "$($CLI open-link main.swift "$PT")" "^file .*main.swift$"
+check "preview of a text file numbers its lines" "$($CLI preview "$PV/main.swift" >/dev/null; sleep 0.8; cat "$(ls -t "$DIR"/preview/*.html | head -1)")" "<td class=n>1</td><td class=code>let x = 1</td>"
+check "preview of a missing file says so" "$($CLI preview "$PV/nope.md")" "error: no such file"
+$CLI key w cmd,shift >/dev/null
+
 # Diff review pane (7.0)
 RV="$DIR/rv"; git init -q -b main "$RV"; printf 'one\ntwo\nthree\n' > "$RV/a.txt"
 git -C "$RV" add a.txt; git -C "$RV" -c user.name=qa -c user.email=qa@example.invalid commit -q -m a

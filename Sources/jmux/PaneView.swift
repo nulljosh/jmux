@@ -50,7 +50,8 @@ final class BrowserView: WKWebView, WKNavigationDelegate {
     private var retries = 0
     func open(_ u: URL) {
         target = u; retries = 0
-        if u.isFileURL { loadFileURL(u, allowingReadAccessTo: u.deletingLastPathComponent()) } else { load(URLRequest(url: u)) }
+        // A preview's images can live anywhere on disk.
+        if u.isFileURL { loadFileURL(u, allowingReadAccessTo: URL(fileURLWithPath: "/")) } else { load(URLRequest(url: u)) }
     }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) { retries = 0 }
