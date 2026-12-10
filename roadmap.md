@@ -14,25 +14,66 @@ Ordered by what you touch every day first, polish before novelty. One row per mi
 | 5 | Command palette (⇧⌘P): fuzzy search over actions and workspaces | cmux, Termius | M | 0.7.0 | done |
 | 6 | Open a workspace that runs a command (`jmux new --cmd`, `jmux ssh host`) | cmux, Termius, Core Shell | S | 0.8.0 | done |
 | 7 | Linked pull request number + state on the branch line (via `gh`, when installed) | cmux | M | 0.9.0 | done |
-| 8 | Agent state per pane: working, blocked, idle (not just "rang") | herdr | M | 4.2.0 | todo |
-| 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.3.0 | todo |
+| 8 | Agent state per pane: working, blocked, idle (not just "rang") | herdr | M | 4.3.0 | done |
+| 9 | Wait until another pane is blocked: `jmux wait <pane>`, so agents can coordinate | herdr | S | 4.4.0 | todo |
 | 10 | Detach and reattach: panes keep running when the window closes | herdr | L | later | — |
 | 11 | Saved ssh machines in one combined list | herdr, Termius | M | later | — |
 | — | In-app browser pane (port chips open in it) | cmux | L | 4.0.0 | done |
 
 Skipped on purpose: SFTP / vaults / cloud sync (Termius), AI autocomplete (Termius), Vision Pro (Prompt).
 
-## Releases to v5 (updated 2026-11-30)
+## Gap research (2026-12-10)
+
+Compared against cmux 0.65 (CHANGELOG, docs, CLI tree), herdr, Warp, Ghostty and tmux. Ranked by daily use with several Claude Code agents. Almost every item can be proven over the socket by `qa.sh`.
+
+Kept on purpose: macOS 13 support and Apache 2.0 (cmux needs macOS 14 and is GPL).
+Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing browser cookies.
+
+## Releases to v10 (updated 2026-12-10)
 
 | Version | What | Status |
 |---|---|---|
-| 2.0.0 | Brand kit + design system (site/brand, tokens.css, BRAND.md); Download for Mac (GitHub release zip) | done |
+| 2.0.0 | Brand kit + design system; Download for Mac | done |
 | 3.0.0 | Tabs inside a pane; Settings window (⌘,) | done |
 | 4.0.0 | Browser pane; port chips open in it | done |
 | 4.1.0 | Rename tab (⇧⌘T), ⌘⌫ clears the line, ⌘B fixed, Apache 2.0 | done |
-| 4.2.0 | Agent state per pane: working, blocked, idle | todo |
-| 4.3.0 | `jmux wait <pane>` | todo |
-| 5.0.0 | Polish pass, DMG, Homebrew cask | todo |
+| 4.2.0 | ⇧⌘R selects the workspace name; themed rename field | done |
+| 4.3.0 | Agent state per pane: working, needs you, idle (Claude hooks + `jmux agent`) | done |
+| 4.4.0 | `jmux wait <pane> --until blocked\|idle` | todo |
+| 4.5.0 | Read any pane by id (`read-screen --lines N`), `set-status` / `set-progress` / `log`, `--json` | todo |
+| 4.6.0 | Agent-to-agent messages with an inbox (queued, delivered, read) | todo |
+| 4.7.0 | `jmux hooks setup`: writes Claude Code hooks; Codex and Gemini adapters | todo |
+| 4.8.0 | Pane keys: ⌥⌘arrows focus, resize, recent-first workspace switch; warn before closing an agent, undo close | todo |
+| 4.9.0 | Paste an image as a file path; ⌘-click file:line, folders and URLs | todo |
+| 4.10.0 | Prompt marks (OSC 133) to jump between agent turns; ⌘K clears scrollback; find next | todo |
+| 5.0.0 | Polish pass, DMG, Homebrew cask (own tap), configurable keybindings; CI QA required again | todo |
+| 5.1.0 | Agent resume on relaunch (`claude --resume` from the saved session id), scrollback restore | todo |
+| 5.2.0 | Auto-name workspaces from the conversation; a hand-set name always wins | todo |
+| 5.3.0 | Decisions panel: approve or deny permission prompts and answer questions in one place | todo |
+| 6.0.0 | Detach and reattach: a background owner keeps panes alive across quit, crash and update | todo |
+| 6.1.0 | Search every pane's scrollback (⌥⌘F) | todo |
+| 6.2.0 | Workspace groups, pins and colours | todo |
+| 6.3.0 | A workspace per git worktree (`new --worktree`) | todo |
+| 7.0.0 | Diff and review pane: read the agent's diff, comment, send comments back | todo |
+| 7.1.0 | Markdown and file preview pane | todo |
+| 7.2.0 | Claude Code teammates and subagents as native splits | todo |
+| 8.0.0 | Browser automation for agents: page snapshot, click, fill, run JS, console | todo |
+| 8.1.0 | Events stream and automations; project commands from `jmux.json` in the palette | todo |
+| 8.2.0 | Broadcast typing; several windows; break, join and swap panes | todo |
+| 9.0.0 | Remote machines: ssh workspaces relay agent hooks; saved hosts in one list | todo |
+| 9.1.0 | Theme gallery, automatic light and dark, quick terminal on a hotkey | todo |
+| 9.2.0 | Keep the Mac awake while agents work; session recording (asciicast) | todo |
+| 10.0.0 | New renderer, hidden panes stop drawing, kitty keyboard and graphics protocols | todo |
+
+## Toward v100 (big bets)
+
+- Orchestrator: a supervisor agent that plans, spawns, waits on, reviews and merges other agents, built on wait, messages and events.
+- One window for a fleet: this Mac, the M4 mini and the Pi as remote owners, with one combined agent list.
+- iPhone companion: push, inline replies and approvals.
+- Session vault: searchable history of every agent session; fork from any turn.
+- Scriptable sidebars, a right-side dock for TUIs, plugins.
+- Agents that see and touch apps: simulator pane, computer-use helper.
+- Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit. Neither rival has it.
 
 ## Ingested 2026-12-07
 - [ ] GitHub tests failing. Improve CI/CD.

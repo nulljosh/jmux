@@ -4,22 +4,15 @@
 
 Claude works the roadmap toward v5 one step at a time: each feature is a minor version (4.2.0, 4.3.0), and the polish, DMG and Homebrew cask work lands as 5.0.0. Each step gets its own pull request, a passing `qa.sh` run, and a note in `roadmap.md`. The loop stops when Joshua says so or when the roadmap has nothing left that a script can prove. The goals are in `roadmap.md`, under Releases to v5.
 
-## Where things stand
+## Where things stand (2026-12-10)
 
-- Main is on 4.1.0 (GitHub release v4.1.0 with jmux.zip, installed locally). It has Rename Tab on Shift-Cmd-T, Cmd-Backspace clearing to the start of the line, Cmd-B toggling the sidebar again, Apache 2.0 licensing, and a README that no longer links the website.
-- QA script `qa.sh` passes 25 checks, 0 fail, including a new check for Cmd-B.
-- The last CI failures were GitHub macOS runner capacity (jobs never got a runner) plus concurrency cancellations. The code was fine.
-- 4.2.0 (agent state per pane: working, blocked, idle) has not started.
-- The loop was stopped at Joshua's request. Nothing is half-merged.
-
-## Next, in order
-
-1. 4.2.0: agent state per pane, working, blocked or idle, instead of only "rang".
-2. 4.3.0: `jmux wait <pane>`, so one agent can wait until another pane is blocked.
-3. 5.0.0: polish pass, DMG, Homebrew cask.
+- The loop restarted 2026-12-10 toward v10 (roadmap.md, "Releases to v10"). Each release goes to main with a tag; the Release workflow builds the zip.
+- 4.3.0 shipped agent state per pane (Claude hooks + `jmux agent`). Next: 4.4.0 `jmux wait`.
+- The loop stops at 90% of the 5-hour or 7-day plan usage (`~/.claude/usage.json`), then runs /save.
+- QA's port check uses a per-run port now; something else on the iMac holds 8765.
 
 ## Restart prompt
 
 ```
-/loop to v5? ultrathink
+/loop work the jmux roadmap toward v10, stop at 90% usage then /save
 ```

@@ -167,20 +167,26 @@ private struct Row: View {
         }
     }
 
+    private var blocked: Bool { ws.panes.contains { $0.agent == .blocked } }
     private var badgeFill: Color {
         if selected { return Color.white.opacity(ws.unreadCount > 0 ? 1 : 0.22) }
-        return ws.unreadCount > 0 ? Color.accentColor : Color.white.opacity(0.07)
+        if ws.unreadCount > 0 { return Color.accentColor }
+        return blocked ? Color.orange : Color.white.opacity(0.07)
     }
     private var badgeText: Color {
         if selected { return ws.unreadCount > 0 ? Color.accentColor : .white }
-        return ws.unreadCount > 0 ? .white : .secondary
+        return ws.unreadCount > 0 || blocked ? .white : .secondary
     }
 
-    /// One line under the path: unread note › running command › last (read) note.
+    /// One line under the path: unread note › agent state › running command › last (read) note.
     @ViewBuilder private var status: some View {
+        let agents = ws.agentPanes
         if let n = ws.lastNote, ws.unreadCount > 0 {
             statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,
                        color: selected ? .white : .accentColor, weight: .medium)
+        } else if let top = agents.first?.agent {
+            statusText(Self.agentSummary(agents, name: ws.displayName), dot: selected ? .white : top.color,
+                       color: top == .blocked && !selected ? top.color : secondary, weight: top == .blocked ? .medium : .regular)
         } else if ws.focused.running {
             let cmd = ws.focused.title.trimmingCharacters(in: .whitespaces)
             statusText(cmd.isEmpty || cmd == ws.displayName ? "Running" : "Running · \(cmd)",
@@ -188,6 +194,19 @@ private struct Row: View {
         } else if let n = ws.lastNote {
             statusText(n.body.isEmpty ? n.title : n.body, dot: nil, color: secondary.opacity(0.85), weight: .regular)
         }
+    }
+
+    /// "Working · fix the tests" for one agent; "1 needs you · 2 working" for several.
+    static func agentSummary(_ agents: [Pane], name: String) -> String {
+        guard agents.count > 1 else {
+            guard let p = agents.first, let a = p.agent else { return "" }
+            let t = p.title.trimmingCharacters(in: .whitespaces)
+            return t.isEmpty || t == name ? a.label : "\(a.label) · \(t)"
+        }
+        return AgentState.allCases.compactMap { s in
+            let n = agents.filter { $0.agent == s }.count
+            return n == 0 ? nil : "\(n) \(s.label.lowercased())"
+        }.joined(separator: " · ")
     }
 
     private func statusText(_ text: String, dot: Color?, color: Color, weight: Font.Weight) -> some View {
@@ -344,6 +363,16 @@ private struct ReorderDrop: DropDelegate {
         dragging = nil
         state.save()
         return true
+    }
+}
+
+extension AgentState {
+    var color: Color {
+        switch self {
+        case .blocked: return .orange
+        case .working: return .green
+        case .idle: return .secondary
+        }
     }
 }
 

@@ -55,8 +55,9 @@ check "zoom off" "$(field 7)" false
 
 # Ports: a listener started in a pane shows up on its workspace
 P=$(field 1)
-$CLI send 'nc -l 8765\n' "$P" >/dev/null; sleep 5.5
-check "listening port detected" "$(field 6)" 8765
+NPORT=$((30000 + $$ % 9000))  # not a fixed port: something else on the machine may hold it
+$CLI send "nc -l $NPORT\\n" "$P" >/dev/null; sleep 5.5
+check "listening port detected" "$(field 6)" $NPORT
 $CLI send '\003' "$P" >/dev/null
 
 # Notifications from a background workspace
@@ -67,7 +68,17 @@ $CLI send "printf '\\033]9;Build finished\\007'\\n" "$P" >/dev/null; sleep 1
 check "OSC 9 recorded" "$($CLI notes | head -1)" "Build finished"
 echo '{"message":"Claude needs your permission"}' | JMUX_PANE_ID=$P $CLI claude-hook
 check "claude-hook" "$($CLI notes | head -1)" "Claude needs your permission"
-check "notes list has 4 (nc listener finished too)" "$($CLI notes | wc -l | tr -d ' ')" 4
+check "claude-hook marks the pane blocked" "$($CLI agent "" "$P")" blocked
+check "blocked shows in list" "$($CLI list | sed -n 2p)" "blocked"
+echo '{"hook_event_name":"UserPromptSubmit"}' | JMUX_PANE_ID=$P $CLI claude-hook
+check "prompt submit marks it working" "$($CLI agent "" "$P")" working
+echo '{"hook_event_name":"Stop"}' | JMUX_PANE_ID=$P $CLI claude-hook
+check "stop marks it idle" "$($CLI agent "" "$P")" idle
+$CLI notes >/dev/null; $CLI agent blocked "$P" >/dev/null
+check "jmux agent sets a state" "$($CLI agent "" "$P")" blocked
+$CLI agent off "$P" >/dev/null
+check "jmux agent off clears it" "$($CLI agent "" "$P")" off
+check "notes list has 5 (nc listener and Stop hook too)" "$($CLI notes | wc -l | tr -d ' ')" 5
 $CLI send "sleep 3\\n" "$P" >/dev/null; sleep 4.5
 check "long command finishing rings" "$($CLI notes | head -1)" "Finished in 3s"
 $CLI snapshot "$SHOTS/notify.png" >/dev/null

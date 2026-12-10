@@ -2,12 +2,27 @@ import AppKit
 import Combine
 
 /// One terminal in a workspace.
+/// An agent's state in a pane. Blocked sorts first: it is the one that needs you.
+enum AgentState: String, CaseIterable {
+    case blocked, working, idle
+
+    var label: String {
+        switch self {
+        case .blocked: return "Needs you"
+        case .working: return "Working"
+        case .idle: return "Idle"
+        }
+    }
+}
+
 final class Pane: ObservableObject, Identifiable {
     let id = UUID()
     weak var workspace: Workspace?
     @Published var title: String = ""
     @Published var cwd: String
     @Published var unread = false
+    /// What an agent in this pane is doing, set by `jmux agent` or a Claude Code hook. Nil: no agent.
+    @Published var agent: AgentState?
     var ports: [Int] = []
     var runStart: Date?
     var running: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -227,6 +242,13 @@ final class Workspace: ObservableObject, Identifiable {
     }
 
     func recount() { unreadCount = panes.filter { $0.unread }.count }
+
+    /// Agent panes, most urgent first (blocked, working, idle).
+    var agentPanes: [Pane] {
+        panes.filter { $0.agent != nil }.sorted {
+            AgentState.allCases.firstIndex(of: $0.agent!)! < AgentState.allCases.firstIndex(of: $1.agent!)!
+        }
+    }
 }
 
 struct PullRequest: Equatable {

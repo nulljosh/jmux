@@ -31,7 +31,7 @@ case "$cmd" in
       q=$(printf '%s' "$2" | sed "s/'/'\\\\''/g"); run="ssh -t $host '$q'"
     fi
     req new "$HOME" "$host" "$run" ;;
-  list|ls) req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : "") }' ;;
+  list|ls) req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : ""), $7 }' ;;
   select)  req select "$1" ;;
   split)   req split "${1:-right}" ;;
   send)    req send "$1" "$2" ;;
@@ -40,14 +40,28 @@ case "$cmd" in
   jump)    req jump ;;
   clear)   req clear ;;
   ping)    req ping ;;
-  claude-hook)  # reads Claude Code hook JSON on stdin
+  agent)   # jmux agent [working|blocked|idle|off] [pane-id]: set this pane's agent state, or print it
+    req agent "${1:-}" "${2:-$JMUX_PANE_ID}" ;;
+  claude-hook)  # reads Claude Code hook JSON on stdin; one command serves every hook event
     [ -n "$JMUX_PANE_ID" ] || exit 0
     json=$(cat)
-    msg=$(printf '%s' "$json" | sed -n 's/.*"message"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
-    case "$1" in
-      stop) req notify "Claude Code" "${msg:-Finished}" "$JMUX_PANE_ID" ;;
-      *)    req notify "Claude Code" "${msg:-Needs your input}" "$JMUX_PANE_ID" ;;
-    esac >/dev/null ;;
+    field() { printf '%s' "$json" | sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1; }
+    msg=$(field message); event=$(field hook_event_name); kind=$(field notification_type)
+    [ -n "$event" ] || { [ "$1" = stop ] && event=Stop || event=Notification; }
+    {
+      case "$event" in
+        UserPromptSubmit|PreToolUse|PostToolUse) req agent working "$JMUX_PANE_ID" ;;
+        Stop) req agent idle "$JMUX_PANE_ID"; req notify "Claude Code" "${msg:-Finished}" "$JMUX_PANE_ID" ;;
+        SessionEnd) req agent off "$JMUX_PANE_ID" ;;
+        SessionStart|SubagentStop|PreCompact) : ;;
+        *)  # Notification: a permission prompt blocks; "waiting for your input" after a finish is still idle
+          case "$kind$msg" in
+            idle_prompt*|*"waiting for your input"*) req agent idle "$JMUX_PANE_ID" ;;
+            *) req agent blocked "$JMUX_PANE_ID" ;;
+          esac
+          req notify "Claude Code" "${msg:-Needs your input}" "$JMUX_PANE_ID" ;;
+      esac
+    } >/dev/null ;;
   ""|help|-h|--help)
     cat <<'H'
 jmux — vertical-tab terminal for agents (macOS 13+)
@@ -64,7 +78,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux notes                   list notifications
   jmux zoom                    zoom / unzoom the focused pane
   jmux clear                   mark all read
-  jmux claude-hook [stop]      Claude Code hook (reads JSON on stdin)
+  jmux agent [working|blocked|idle|off]  set (or print) this pane's agent state
+  jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
 H
     ;;
   *) req "$cmd" "$@" ;;  # raw passthrough (state, snapshot, quit…)

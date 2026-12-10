@@ -200,7 +200,7 @@ final class PaneView: NSView {
         return dirs.map { "\($0)/\(cmd)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    func setRing(unread: Bool, focused: Bool, multi: Bool, dim dimmed: Bool? = nil) {
+    func setRing(unread: Bool, focused: Bool, multi: Bool, dim dimmed: Bool? = nil, agent: AgentState? = nil) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if unread {
             ring.borderWidth = 2
@@ -220,7 +220,7 @@ final class PaneView: NSView {
         }
         let t = pane.title.trimmingCharacters(in: .whitespaces)
         let dir = pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent
-        header.update(title: t.isEmpty ? dir : t, detail: t.isEmpty ? nil : dir, focused: focused, unread: unread)
+        header.update(title: t.isEmpty ? dir : t, detail: t.isEmpty ? nil : dir, focused: focused, unread: unread, agent: agent)
     }
 }
 
@@ -233,6 +233,7 @@ final class PaneHeader: NSView {
     private let label = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
     private let dot = NSView()
+    private let agentLabel = NSTextField(labelWithString: "")
     private var buttons: [NSButton] = []
 
     init() {
@@ -247,6 +248,8 @@ final class PaneHeader: NSView {
         detail.font = .systemFont(ofSize: 11)
         detail.textColor = .tertiaryLabelColor
         detail.lineBreakMode = .byTruncatingMiddle
+        agentLabel.font = .systemFont(ofSize: 10, weight: .semibold)
+        agentLabel.isHidden = true
         dot.wantsLayer = true
         dot.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
         dot.layer?.cornerRadius = 3
@@ -269,7 +272,7 @@ final class PaneHeader: NSView {
         detail.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [icon, label, detail, dot, spacer] + buttons)
+        let row = NSStackView(views: [icon, label, detail, agentLabel, dot, spacer] + buttons)
         row.spacing = 6
         row.setCustomSpacing(2, after: buttons[0])
         row.setCustomSpacing(2, after: buttons[1])
@@ -284,7 +287,7 @@ final class PaneHeader: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private var isWeb = false
-    func update(title: String, detail d: String?, focused: Bool, unread: Bool, web: Bool = false) {
+    func update(title: String, detail d: String?, focused: Bool, unread: Bool, web: Bool = false, agent: AgentState? = nil) {
         if web != isWeb {
             isWeb = web
             icon.image = NSImage(systemSymbolName: web ? "globe" : "terminal", accessibilityDescription: nil)?
@@ -295,12 +298,28 @@ final class PaneHeader: NSView {
         detail.stringValue = d ?? ""
         detail.isHidden = d == nil
         dot.isHidden = !unread
+        agentLabel.isHidden = agent == nil
+        if let agent {
+            agentLabel.stringValue = agent.label
+            agentLabel.textColor = agent.nsColor
+            agentLabel.toolTip = "Agent: \(agent.rawValue)"
+        }
         icon.contentTintColor = focused ? .controlAccentColor : .tertiaryLabelColor
     }
 
     @objc private func tap(_ b: NSButton) { onAction?([Action.splitRight, .splitDown, .close][b.tag]) }
 
     override func mouseDown(with event: NSEvent) { onAction?(.focus) }
+}
+
+extension AgentState {
+    var nsColor: NSColor {
+        switch self {
+        case .blocked: return .systemOrange
+        case .working: return .systemGreen
+        case .idle: return .secondaryLabelColor
+        }
+    }
 }
 
 /// Colours and font. Defaults are jmux's own; a Ghostty config (and its `theme`) overrides them.

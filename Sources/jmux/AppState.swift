@@ -280,7 +280,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         ws.panes.forEach { p in
             // Tabs get a tab bar instead of a pane header.
             let header = multi && ws.root.stack(for: p) == nil
-            p.view.setRing(unread: p.unread, focused: p === ws.focused, multi: header, dim: multi)
+            p.view.setRing(unread: p.unread, focused: p === ws.focused, multi: header, dim: multi, agent: p.agent)
         }
     }
 
@@ -415,6 +415,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         NSApp.isActive && selected === p.workspace && p.workspace?.focused === p && p.view.window?.isKeyWindow == true
     }
 
+    /// Set (or clear, with nil) the agent state of a pane and repaint its row and header.
+    func setAgent(_ s: AgentState?, pane p: Pane) {
+        guard p.agent != s else { return }
+        p.agent = s
+        if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
+        objectWillChange.send()
+    }
+
     func notify(pane p: Pane, title: String, body: String) {
         guard let ws = p.workspace else { return }
         let n = Note(title: title.isEmpty ? ws.displayName : title, body: body, pane: p, workspaceName: ws.displayName)
@@ -480,6 +488,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         let was = p.title.trimmingCharacters(in: .whitespaces)
         let now = title.trimmingCharacters(in: .whitespaces)
         if was.isEmpty && !now.isEmpty { p.runStart = Date() }
+        // Back at the shell prompt: whatever agent ran here has exited.
+        if !was.isEmpty && now.isEmpty, p.agent != nil { setAgent(nil, pane: p) }
         if !was.isEmpty && now.isEmpty, let start = p.runStart {
             // A long command just returned to the prompt: worth a ring if you weren't watching.
             let secs = Int(Date().timeIntervalSince(start))

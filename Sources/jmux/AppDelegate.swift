@@ -56,13 +56,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
             state.notify(pane: p, title: arg(1) ?? "", body: arg(2) ?? "")
             return "ok"
+        case "agent": // agent [working|blocked|idle|off] [pane]: set it, or with no state print it
+            guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            let a = arg(1) ?? ""
+            if a.isEmpty { return p.agent?.rawValue ?? "off" }
+            if a == "off" || a == "none" { state.setAgent(nil, pane: p); return "ok" }
+            guard let s = AgentState(rawValue: a) else { return "error: agent working|blocked|idle|off" }
+            state.setAgent(s, pane: p)
+            return "ok"
         case "new": // new [cwd] [name] [command]
             let cwd = arg(1).flatMap { $0.isEmpty ? nil : $0 }
             let ws = state.newWorkspace(cwd: cwd, name: arg(2).flatMap { $0.isEmpty ? nil : $0 }, command: arg(3))
             return ws.id.uuidString
         case "list":
             return state.workspaces.enumerated().map { i, ws in
-                "\(i + 1)\t\(state.selected === ws ? "*" : " ")\t\(ws.displayName)\t\(ws.shortCwd)\t\(ws.unreadCount)\t\(ws.id.uuidString)"
+                "\(i + 1)\t\(state.selected === ws ? "*" : " ")\t\(ws.displayName)\t\(ws.shortCwd)\t\(ws.unreadCount)\t\(ws.id.uuidString)\t\(ws.agentPanes.first?.agent?.rawValue ?? "")"
             }.joined(separator: "\n")
         case "select":
             guard let a = arg(1) else { return "error: select <n|id>" }
@@ -97,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return "ok"
         case "state": // debug: focused pane id, pane count, unread
             guard let ws = state.selected else { return "none" }
-            return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")\t\(ws.ports.map(String.init).joined(separator: ","))\t\(ws.zoomed != nil)\t\(state.notes.count)\t\(ws.dirty)\t\(ws.pr.map { "#\($0.number) \($0.state)" } ?? "")"
+            return "\(ws.focused.id.uuidString)\t\(ws.panes.count)\t\(ws.unreadCount)\t\(ws.focused.cwd)\t\(ws.branch ?? "")\t\(ws.ports.map(String.init).joined(separator: ","))\t\(ws.zoomed != nil)\t\(state.notes.count)\t\(ws.dirty)\t\(ws.pr.map { "#\($0.number) \($0.state)" } ?? "")\t\(ws.focused.agent?.rawValue ?? "")"
         case "quit": DispatchQueue.main.async { NSApp.terminate(nil) }; return "ok"
         case "jump": state.jumpToLatestUnread(); return "ok"
         case "palette": // QA: open the palette with a query, return the top matches
