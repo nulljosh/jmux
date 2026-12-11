@@ -824,7 +824,8 @@ check "...holding prompts 1 and 2 but not 3" "$(grep -c '"uuid":"u[123]"' "$NF")
 check "...under its own id, the original untouched" "$(grep -c "$VS" "$NF")|$(grep -c "$NEW" "$NF")|$(grep -c '"uuid":"u3"' "$VF")" "^0|[1-9][0-9]*|1$"
 check "...and the vault shows it with two prompts" "$($CLI vault show $NEW | wc -l | tr -d ' ')" "^2$"
 check "...named as a fork, here and in Claude Code's /resume" "$($CLI vault | grep "^$NEW" | cut -f5)" "^Flaky login test (fork at 3)$"
-VO=$($CLI vault open $VS 2); sleep 1.2
+VO=$($CLI vault open $VS 2)
+i=0; until [ "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" = 58 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
 check "open from prompt 2 resumes a fork holding prompt 1" "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" "^58$"
 check "...and a prompt number past the end says so" "$($CLI vault open $VS 9)" "^error: prompt 9 of 4"
 check "Session Vault is in the palette" "$($CLI palette 'session vault')" "^Session Vault"
@@ -980,6 +981,7 @@ check "detach: quitting jmux leaves the shell running" "$($JMUXD list | wc -l | 
 launch; sleep 1.5
 $CLI send 'echo "mark=$QA_MARK"\n' >/dev/null; sleep 1
 check "detach: a relaunch reattaches the same shell" "$($CLI read --lines 30)" "^mark=survived"
+i=0; until $CLI read --lines 300 | grep -q "export QA_MARK" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
 check "detach: its earlier output comes back too" "$($CLI read --lines 300)" "export QA_MARK"
 $CLI new /tmp extra >/dev/null; sleep 1.2
 check "detach: a new pane gets its own session" "$($JMUXD list | wc -l | tr -d ' ')" 2
