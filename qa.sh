@@ -723,6 +723,63 @@ check "kitty graphics: the query is answered OK" "$(cat "$DIR/gfx.out" 2>/dev/nu
 $CLI snapshot "$SHOTS/kitty-image.png" >/dev/null
 $CLI key w cmd,shift >/dev/null; sleep 0.3
 
+# 11.0: the Claude plan meter: the status line reports it, the sidebar shows it, rises split by workspace, prompts held near the limit
+$CLI usage hold default >/dev/null
+$CLI new "$DIR" plan-a >/dev/null; sleep 0.6
+$CLI new "$DIR" plan-b >/dev/null; sleep 0.6
+paneof() { $CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='$1'][0])"; }
+wsof() { $CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='$1'][0])"; }
+PA=$(paneof plan-a); PB=$(paneof plan-b)
+NOW=$(date +%s); R5=$((NOW+7200)); R7=$((NOW+400000))
+sl() { printf '{"session_id":"%s","model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"cost":{"total_cost_usd":%s,"total_duration_ms":500},"rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s},"seven_day":{"used_percentage":20,"resets_at":%s}}}' "$1" "$2" "$3" "${4:-$R5}" "$R7"; }
+EH=$($CLI events head)
+check "statusline prints a short line" "$(sl s-a 1.0 40 | JMUX_PANE_ID=$PA $CLI statusline)" "^Opus 5.5 · 5h 40% · 7d 20%$"
+sleep 0.5
+check "...and feeds the plan meter" "$($CLI usage | head -2 | tr '\t\n' '  ')" "^5h 40 $R5 7d 20 $R7"
+check "...or runs your own status line on the same input" "$(sl s-a 1.0 40 | JMUX_PANE_ID=$PA $CLI statusline -- head -c 14)" '^{"session_id"'
+check "...and still prints one with the app gone" "$(sl s-a 1.0 40 | JMUX_SOCKET=$DIR/none.sock $CLI statusline)" "^Opus 5.5 · 5h 40%"
+sl s-b 3.0 40 | JMUX_PANE_ID=$PB $CLI statusline >/dev/null; sleep 0.5
+sl s-a 2.0 44 | JMUX_PANE_ID=$PA $CLI statusline >/dev/null; sleep 0.5
+check "a rise is split by what each workspace spent" "$($CLI usage workspaces | tr '\t\n' '  ')" "^plan-b 3.0 plan-a 1.0 $"
+check "...and shows in list --json" "$($CLI list --json | python3 -c "import json,sys; print([w.get('plan') for w in json.load(sys.stdin) if w['name']=='plan-b'][0])")" "^3\(\.0\)\{0,1\}$"
+sl s-a 2.5 96 | JMUX_PANE_ID=$PA $CLI statusline >/dev/null; sleep 0.5
+check "crossing the line is an event (on-limit)" "$($CLI events --once --since $EH | grep -c '	limit	')" "^1$"
+$CLI agent idle "$PA" >/dev/null
+HOOK1='{"hook_event_name":"UserPromptSubmit","session_id":"s-a","prompt":"fix the \"flaky\" test\nand push"}'
+check "near the limit a new prompt is held" "$(printf '%s' "$HOOK1" | JMUX_PANE_ID=$PA $CLI claude-hook)" '"decision":"block".*96% of its 5-hour limit'
+check "...the pane keeps it, quotes and all" "$($CLI list --json | python3 -c "import json,sys; print(repr([w['panes'][0].get('held') for w in json.load(sys.stdin) if w['name']=='plan-a'][0]))")" "^'fix the \"flaky\" test\\\\nand push'$"
+check "...the agent isn't marked working" "$($CLI agent "" "$PA")" "^idle$"
+check "...and jmux usage counts it" "$($CLI usage | grep '^held')" "^held	1$"
+$CLI select "$(wsof plan-b)" >/dev/null; sleep 0.6
+$CLI snapshot "$SHOTS/plan-meter.png" >/dev/null
+check "sending the same prompt again lets it through" "$(printf '%s' "$HOOK1" | JMUX_PANE_ID=$PA $CLI claude-hook)" ""
+check "...and clears the hold" "$($CLI usage | grep '^held')" "^held	0$"
+$CLI agent idle "$PA" >/dev/null
+check "another prompt is held" "$(printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"echo released-$((6*7))"}' | JMUX_PANE_ID=$PA $CLI claude-hook)" '"decision":"block"'
+sl s-a 2.6 3 $((NOW+25200)) | JMUX_PANE_ID=$PB $CLI statusline >/dev/null
+i=0; until $CLI read "$PA" | grep -q "^released-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "after the reset jmux sends it by itself" "$($CLI read "$PA")" "^released-42"
+check "...with reset and released events" "$($CLI events --once --since $EH | cut -f2 | grep -E '^(reset|released)$' | sort -u | tr '\n' ' ')" "^released reset $"
+check "...and a new window clears the split" "$($CLI usage workspaces)" ""
+$CLI usage hold off >/dev/null
+sl s-a 2.7 99 | JMUX_PANE_ID=$PA $CLI statusline >/dev/null; sleep 0.5
+check "usage hold off never holds" "$(printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"go"}' | JMUX_PANE_ID=$PA $CLI claude-hook)" ""
+check "usage hold sets the line" "$($CLI usage hold 90)" "^hold	90$"
+$CLI usage hold default >/dev/null
+HC2="$DIR/claude2.json"
+printf '{"statusLine":{"type":"command","command":"my-line --short","padding":0}}' > "$HC2"
+$CLI hooks setup --claude "$HC2" --codex "$DIR/codex2.toml" >/dev/null
+check "hooks setup puts jmux statusline in front of yours" "$(python3 -c "import json; print(json.load(open('$HC2'))['statusLine']['command'])")" "jmux statusline -- my-line --short$"
+check "...and says so" "$($CLI hooks --claude "$HC2" --codex "$DIR/codex2.toml" | grep '^statusline' | cut -f2)" "^installed$"
+$CLI hooks remove --claude "$HC2" >/dev/null
+check "remove gives you your own status line back" "$(python3 -c "import json; d=json.load(open('$HC2'))['statusLine']; print(d['command'], d['padding'])")" "^my-line --short 0$"
+mkdir -p "$DIR/cfg/jmux"
+printf '{"five_hour":{"used_percentage":61,"resets_at":%s},"seven_day":{"used_percentage":30,"resets_at":%s}}' $((NOW+9000)) "$R7" > "$DIR/usage.json"
+printf 'usage-file = %s\n' "$DIR/usage.json" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
+check "usage-file feeds the meter too" "$($CLI usage tick | head -1 | cut -f1-2)" "^5h	61$"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+for w in plan-a plan-b; do $CLI select "$(wsof $w)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

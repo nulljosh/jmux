@@ -65,6 +65,7 @@ struct Sidebar: View {
                 .padding(.horizontal, 8)
                 .padding(.bottom, 8)
             }
+            PlanMeterView(state: state, meter: state.meter)
 
         }
         .background(Color(nsColor: Theme.sidebar))
@@ -272,6 +273,10 @@ private struct Row: View {
             statusText(why.map { "Needs you · \($0)" } ?? Self.agentSummary(agents, name: ws.displayName),
                        dot: selected ? .white : AgentState.blocked.color,
                        color: selected ? .white : AgentState.blocked.color, weight: .medium)
+        } else if let h = ws.panes.first(where: { $0.held != nil })?.held {
+            // Held near the plan's limit: it goes by itself after the reset.
+            statusText("Held until the reset · \(h)", dot: selected ? .white : .purple,
+                       color: selected ? .white : .purple, weight: .medium)
         } else if let n = ws.lastNote, ws.unreadCount > 0 {
             statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,
                        color: selected ? .white : .accentColor, weight: .medium)

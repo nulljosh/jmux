@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         } else { window.showWindow(nil) }
         state.restore()
         state.applyQuickHotKey()
+        state.planTick()
         palette.parent = window.window
         // `theme = light:A,dark:B` follows the Mac when it switches between light and dark.
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
@@ -137,11 +138,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.inbox.filter { $0.to === p }.map { "\($0.state.rawValue)\t\($0.from)\t\($0.text)" }.joined(separator: "\n")
         case "inbox-take": // the Stop hook's reply: Claude Code keeps going with the queued messages
             guard let p = targetPane(arg(1)), !(arg(1) ?? "").isEmpty else { return "" }
+            // Near the plan's limit the messages wait; they go after the reset (releaseHeld).
+            if state.meter.over(PlanMeter.holdAt) != nil { return "" }
             let q = state.takeMessages(for: p)
             guard !q.isEmpty else { return "" }
             let reason = q.map(\.prompt).joined(separator: "\n\n")
             let data = (try? JSONSerialization.data(withJSONObject: ["decision": "block", "reason": reason], options: [.sortedKeys])) ?? Data()
             return String(decoding: data, as: UTF8.self)
+        case "qa-size": // QA: qa-size <w> <h>: the main window's content size, for screenshots
+            guard AppState.qa, let w = Double(arg(1) ?? ""), let h = Double(arg(2) ?? "") else { return "error" }
+            window.window?.setContentSize(NSSize(width: w, height: h)); return "ok"
+        case "usage-report": // usage-report <pane> <base64 status line JSON>: from `jmux statusline`
+            state.usageReport(arg(2) ?? "", pane: (arg(1) ?? "").isEmpty ? nil : targetPane(arg(1)))
+            return "ok"
+        case "usage-gate": // usage-gate <pane> <base64 hook JSON>: the UserPromptSubmit hook's reply ("" lets it through)
+            guard let p = targetPane(arg(1)), !(arg(1) ?? "").isEmpty else { return "" }
+            return state.usageGate(arg(2) ?? "", pane: p)
+        case "usage": // usage [hold N|off] | usage release | usage workspaces | usage tick
+            switch arg(1) ?? "" {
+            case "hold":
+                guard let v = arg(2), !v.isEmpty else { return "hold\t\(PlanMeter.holdAt.map { String(Int($0)) } ?? "off")" }
+                let was = state.meter.over(PlanMeter.holdAt) != nil
+                ConfigFile.set("usage-hold", v == "off" ? "off" : v == "default" ? nil : v)
+                state.afterUsageChange(wasOver: was)
+                return "hold\t\(PlanMeter.holdAt.map { String(Int($0)) } ?? "off")"
+            case "release": return "sent\t\(state.releaseHeld(force: true))"
+            case "workspaces": return state.usageByWorkspace
+            case "tick": state.planTick(); return state.usageStatus
+            default: return state.usageStatus
+            }
         case "hooks": // hooks [status|setup|remove] [claude settings path] [codex config path]
             let c = arg(2).flatMap { $0.isEmpty ? nil : $0 } ?? Hooks.claudePath
             let x = arg(3).flatMap { $0.isEmpty ? nil : $0 } ?? Hooks.codexPath
@@ -266,6 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 if let g = ws.group { w["group"] = g }
                 if let pr = ws.pr { w["pr"] = ["number": pr.number, "state": pr.state] }
                 if let n = ws.lastNote { w["note"] = n.body.isEmpty ? n.title : n.body }
+                if let v = state.meter.points[ws.id] { w["plan"] = (v * 10).rounded() / 10 }
                 w["panes"] = ws.panes.map { p -> [String: Any] in
                     var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]
                     if let a = p.agent { d["agent"] = a.rawValue }
@@ -274,6 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     if let v = p.progress { d["progress"] = v }
                     if let u = p.url { d["url"] = u.absoluteString }
                     if let r = p.resumeCommand { d["resume"] = r }
+                    if let h = p.held { d["held"] = h }
                     let q = state.inbox.filter { $0.to === p && $0.state == .queued }.count
                     if q > 0 { d["queued"] = q }
                     return d

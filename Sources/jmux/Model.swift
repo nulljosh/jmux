@@ -21,6 +21,10 @@ final class Pane: ObservableObject, Identifiable {
     let num: Int = { Pane.counter += 1; return Pane.counter }()
     /// Set while the pane's output is being recorded (Record.swift).
     var recorder: Recorder?
+    /// A prompt held back near the plan's limit (Usage.swift); jmux types it after the reset.
+    @Published var held: String?
+    /// The last prompt held, and when: sending the same one again soon after lets it through.
+    var lastHeld: (text: String, at: Date)?
     static var counter = 0
     weak var workspace: Workspace?
     @Published var title: String = ""

@@ -75,6 +75,7 @@ struct SettingsView: View {
     @State private var theme = ConfigFile.value("theme") ?? ""
     @State private var command = ConfigFile.value("command") ?? ""
     @State private var notifyAfter = Double(ConfigFile.value("notify-after") ?? "") ?? Double(AppState.longRun)
+    @State private var hold = PlanMeter.holdAt.map { String(Int($0)) } ?? "off"
 
     var body: some View {
         Form {
@@ -108,6 +109,15 @@ struct SettingsView: View {
                 Stepper(value: $notifyAfter, in: 5...600, step: 5) { Text("Ring when a command runs \(Int(notifyAfter)) s or longer") }
                     .onChange(of: notifyAfter) { ConfigFile.set("notify-after", String(Int($0))); apply() }
             } header: { Text("Panes") }
+            Section {
+                Picker("Hold new prompts at", selection: $hold) {
+                    ForEach(["80", "85", "90", "95"], id: \.self) { Text("\($0)% of the plan").tag($0) }
+                    Text("Never").tag("off")
+                }
+                .onChange(of: hold) { ConfigFile.set("usage-hold", $0 == "95" ? nil : $0); apply() }
+            } header: { Text("Claude plan") } footer: {
+                Text("The sidebar shows how much of the 5-hour and weekly limits is used. Past the line, new prompts wait and go by themselves after the reset; send one twice to go now.").font(.caption)
+            }
             Section {
                 HStack {
                     Text(ConfigFile.path.replacingOccurrences(of: Home.path, with: "~"))

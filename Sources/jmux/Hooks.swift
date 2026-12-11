@@ -67,17 +67,53 @@ enum Hooks {
             hooks[e] = groups
             added += 1
         }
-        guard added > 0 else { return 0 }
+        let wrapped = wrapStatusLine(&o, cli: cli)
+        guard added > 0 || wrapped else { return 0 }
         o["hooks"] = hooks
         try save(o, to: path)
         return added
+    }
+
+    // MARK: Status line (the plan meter, 11.0)
+
+    static let statusMarker = "jmux statusline"
+
+    /// Claude Code's status line goes through `jmux statusline`, which tells jmux the plan's use and then
+    /// runs your own status line command (after `--`) on the same input, so what you see doesn't change.
+    static func wrapStatusLine(_ o: inout [String: Any], cli: String) -> Bool {
+        var sl = o["statusLine"] as? [String: Any] ?? [:]
+        let old = (sl["command"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+        if old.contains(statusMarker) { return false }
+        sl["type"] = "command"
+        sl["command"] = old.isEmpty ? "\(cli) statusline" : "\(cli) statusline -- \(old)"
+        o["statusLine"] = sl
+        return true
+    }
+
+    /// Back to your own status line command, or none if jmux added the only one.
+    static func unwrapStatusLine(_ o: inout [String: Any]) -> Bool {
+        guard var sl = o["statusLine"] as? [String: Any], let c = sl["command"] as? String, c.contains(statusMarker) else { return false }
+        if let r = c.range(of: " statusline -- ") {
+            sl["command"] = String(c[r.upperBound...]); o["statusLine"] = sl
+        } else {
+            o.removeValue(forKey: "statusLine")
+        }
+        return true
+    }
+
+    static func statusLineInstalled(path: String = claudePath) -> Bool {
+        (((try? load(path))?["statusLine"] as? [String: Any])?["command"] as? String ?? "").contains(statusMarker)
     }
 
     /// Take the jmux entries out again, leaving every other hook alone.
     @discardableResult
     static func removeClaude(path: String = claudePath) throws -> Int {
         var o = try load(path)
-        guard var hooks = o["hooks"] as? [String: Any] else { return 0 }
+        let unwrapped = unwrapStatusLine(&o)
+        guard var hooks = o["hooks"] as? [String: Any] else {
+            if unwrapped { try save(o, to: path) }
+            return 0
+        }
         var removed = 0
         for (e, v) in hooks {
             guard let groups = v as? [[String: Any]] else { continue }
@@ -90,7 +126,7 @@ enum Hooks {
             }
             if kept.isEmpty { hooks.removeValue(forKey: e) } else { hooks[e] = kept }
         }
-        guard removed > 0 else { return 0 }
+        guard removed > 0 || unwrapped else { return 0 }
         if hooks.isEmpty { o.removeValue(forKey: "hooks") } else { o["hooks"] = hooks }
         try save(o, to: path)
         return removed
@@ -123,12 +159,13 @@ enum Hooks {
         let c = claudeInstalled(path: claude)
         let cs = c.count == events.count ? "installed" : c.isEmpty ? "not installed" : "partly installed (\(c.joined(separator: ", ")))"
         return "claude\t\(cs)\t\(claude)\ncodex\t\(codexInstalled(path: codex) ? "installed" : "not installed")\t\(codex)"
+            + "\nstatusline\t\(statusLineInstalled(path: claude) ? "installed" : "not installed")\t\(claude)"
     }
 }
 
 /// Settings → Agents: one button that wires Claude Code and Codex to jmux.
 struct HooksSection: View {
-    @State private var claude = Hooks.claudeInstalled().count == Hooks.events.count
+    @State private var claude = Hooks.claudeInstalled().count == Hooks.events.count && Hooks.statusLineInstalled()
     @State private var codex = Hooks.codexInstalled()
     @State private var error: String?
 
@@ -137,7 +174,7 @@ struct HooksSection: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Claude Code")
-                    Text(claude ? "Hooks installed" : "Not set up").font(.caption).foregroundStyle(.secondary)
+                    Text(claude ? "Hooks and plan meter installed" : "Not set up").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if claude {
@@ -156,13 +193,13 @@ struct HooksSection: View {
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
         } header: { Text("Agents") } footer: {
-            Text("Lets panes show working, needs you and idle. Your other hooks stay; the old file is kept as .jmux-backup.").font(.caption)
+            Text("Lets panes show working, needs you and idle, and the sidebar show the plan meter. Your other hooks and your own status line stay; the old file is kept as .jmux-backup.").font(.caption)
         }
     }
 
     private func run(_ f: () throws -> Void) {
         do { error = nil; try f() } catch { self.error = error.localizedDescription }
-        claude = Hooks.claudeInstalled().count == Hooks.events.count
+        claude = Hooks.claudeInstalled().count == Hooks.events.count && Hooks.statusLineInstalled()
         codex = Hooks.codexInstalled()
     }
 }

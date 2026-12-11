@@ -283,6 +283,12 @@ extension AppDelegate {
                 }
             }
         }
+        let held = state.heldPanes.count
+        if held > 0 {
+            items.append(PaletteItem(title: "Send Held Prompts Now", subtitle: "\(held) held for the plan's limit", symbol: "play.circle", shortcut: nil) { [weak self] in
+                self?.state.releaseHeld(force: true)
+            })
+        }
         items.append(PaletteItem(title: "Set Up Agent Hooks", symbol: "link", shortcut: nil) { [weak self] in
             _ = try? Hooks.setupClaude(); _ = try? Hooks.setupCodex(); self?.showSettings(nil)
         })

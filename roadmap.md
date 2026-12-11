@@ -66,6 +66,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 9.1.0 | Theme gallery, automatic light and dark, quick terminal on a hotkey | done |
 | 9.2.0 | Keep the Mac awake while agents work; session recording (asciicast) | done |
 | 10.0.0 | New renderer, hidden panes stop drawing, kitty keyboard and graphics protocols | done |
+| 11.0.0 | Claude plan meter: status line in, sidebar meter, split by workspace, prompts held near the limit and sent after the reset | done |
 
 ## Toward v100 (big bets)
 
@@ -75,7 +76,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 - Session vault: searchable history of every agent session; fork from any turn.
 - Scriptable sidebars, a right-side dock for TUIs, plugins.
 - Agents that see and touch apps: simulator pane, computer-use helper.
-- Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit. Neither rival has it.
+- ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.
 
 ## Ingested 2026-12-07
 - [x] GitHub tests failing. Improve CI/CD. (4.11.0: the runner's shell is bash, which had no integration)

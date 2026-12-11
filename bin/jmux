@@ -2,7 +2,8 @@
 # jmux CLI: talks to the running jmux app over its Unix socket.
 # Outside jmux (no $JMUX_SOCKET) every command is a silent no-op, so hooks are safe anywhere.
 SOCK="${JMUX_SOCKET:-$HOME/Library/Application Support/jmux/jmux.sock}"
-[ -S "$SOCK" ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
+# The status line is the exception: it has to print something with or without the app.
+[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
 req() { # fields joined by tabs, one line
   line=$1; shift
@@ -141,11 +142,16 @@ case "$cmd" in
     {
       case "$event" in
         UserPromptSubmit|PreToolUse|PostToolUse)
+          # Near the plan's limit jmux holds new prompts; its reply tells Claude Code to block this one.
+          gate=""
+          [ "$event" = UserPromptSubmit ] && gate=$(req usage-gate "$JMUX_PANE_ID" "$(printf '%s' "$json" | base64 | tr -d '\n')")
+          if [ -n "$gate" ]; then printf '%s\n' "$gate" >&3; else
           req agent working "$JMUX_PANE_ID"
           # Remember the session so a relaunch can pick it back up.
           if [ "$event" = UserPromptSubmit ]; then
             [ -n "$sid" ] && req resume-cmd "claude --resume $sid" "$JMUX_PANE_ID"
             p=$(field prompt); [ -n "$p" ] && req auto-name "$(printf '%s' "$p" | cut -c1-400)" "$JMUX_PANE_ID"
+          fi
           fi ;;
         Stop)
           # Queued messages from other agents: hand them over and keep Claude going instead of stopping.
@@ -162,6 +168,23 @@ case "$cmd" in
           req notify "Claude Code" "${msg:-Needs your input}" "$JMUX_PANE_ID" ;;
       esac
     } 3>&1 >/dev/null ;;
+  statusline)  # Claude Code's status line: jmux statusline [-- your own status line command]
+    # Tells jmux the plan's 5-hour and weekly use, then prints your own line from the same input, or a short one.
+    json=$(cat)
+    if [ -S "$SOCK" ]; then
+      b64=$(printf '%s' "$json" | base64 | tr -d '\n')
+      ( req usage-report "${JMUX_PANE_ID:-}" "$b64" >/dev/null 2>&1 & )
+    fi
+    [ "${1:-}" = -- ] && shift
+    if [ $# -gt 0 ]; then printf '%s' "$json" | "$@"; exit; fi
+    flat=$(printf '%s' "$json" | tr -d '\n')
+    pct() { printf '%s' "$flat" | sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*{[^}]*"used_percentage"[[:space:]]*:[[:space:]]*\([0-9.]*\).*/\1/p' | cut -d. -f1; }
+    line=$(printf '%s' "$flat" | sed -n 's/.*"display_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+    line=${line:-claude}; f=$(pct five_hour); s=$(pct seven_day)
+    [ -n "$f" ] && line="$line · 5h $f%"
+    [ -n "$s" ] && line="$line · 7d $s%"
+    printf '%s\n' "$line" ;;
+  usage)   req usage "${1:-}" "${2:-}" ;;   # jmux usage [hold N|off|default] | release | workspaces: the Claude plan meter
   broadcast) req broadcast "${1:-toggle}" "${2:-$JMUX_PANE_ID}" ;;   # jmux broadcast [on|off|toggle|status] [ws]
   swap)    req swap-pane "$JMUX_PANE_ID" "${1:-next}" ;;              # jmux swap [prev]: trade places with the next pane
   break)   req break-pane "${1:-$JMUX_PANE_ID}" ;;                     # jmux break: this pane into a workspace of its own
@@ -235,6 +258,11 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux resume "<command>"      how to bring this pane's agent back after a relaunch
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
+  jmux statusline [-- cmd]     Claude Code status line: feeds the plan meter, then runs your own
+  jmux usage                   the plan meter: 5-hour and weekly use, the hold line, held prompts
+  jmux usage hold <N|off>      hold new prompts once the plan reaches N% (default 95)
+  jmux usage release           send held prompts now
+  jmux usage workspaces        how much of this 5-hour window each workspace used
 H
     ;;
   *) req "$cmd" "$@" ;;  # raw passthrough (state, snapshot, quit…)

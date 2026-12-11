@@ -39,6 +39,8 @@
 - **Quick terminal.** `quick-terminal = ctrl+grave` (or the switch in Settings) drops a terminal down from the top of the screen over any app, and the same key hides it. Window → Quick Terminal and `jmux quick` work without a hotkey.
 - **Stays awake for your agents.** While any agent is working, jmux keeps the Mac from idle-sleeping (the display can still sleep), and lets go when they're done. `keep-awake = false` turns it off; `jmux awake` says whether it's on.
 - **Record a pane.** Window → Record Pane (or `jmux record start`) saves a pane's output as an asciicast in ~/Movies/jmux, ready for `asciinema play` or to share.
+- **Claude plan meter.** The foot of the sidebar shows how much of your Claude plan's 5-hour and weekly limits is used, and which workspaces used it: jmux splits each rise in the 5-hour meter by what each workspace's agents spent. `jmux hooks setup` routes Claude Code's status line through `jmux statusline`, which feeds the meter and then runs your own status line, so what you see doesn't change.
+- **Held near the limit.** Past 95% (`usage-hold = 90`, or Settings), a new prompt to any agent is held: Claude Code shows why, the workspace says "Held until the reset", and jmux types it in by itself when the plan resets. Send it again to go now. Messages between agents wait too, and `on-limit` and `on-reset` automations run as it crosses.
 - **GPU rendering.** `renderer = metal` (or the switch in Settings) draws panes on the GPU with SwiftTerm's Metal renderer. It's off by default for now; CoreText stays the default.
 - **Nothing drawn that you can't see.** A window covered by others or minimized stops drawing until it shows again, and panes in other workspaces, hidden tabs or behind a zoomed pane are never drawn at all. Their shells keep running.
 - **Kitty keyboard and graphics.** Apps can turn on the kitty keyboard protocol, so Shift+Return, Ctrl+I and Escape reach them as distinct keys, and show images inline with the kitty graphics protocol.
@@ -98,6 +100,8 @@ jmux swap; jmux break; jmux join api          # trade places with the next pane;
 jmux window; jmux window main                 # this workspace in its own window; back again
 jmux theme "Tokyo Night"; jmux quick          # switch theme; show or hide the quick terminal
 jmux record start demo.cast; jmux record stop # record this pane as an asciicast
+jmux usage; jmux usage workspaces             # the Claude plan meter; who used this 5-hour window
+jmux usage hold 90; jmux usage release        # where prompts start waiting; send held ones now
 ```
 
 Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → Agents → Set Up. It adds the hooks below to `~/.claude/settings.json` and a `notify` line to `~/.codex/config.toml`, keeps your other hooks, and saves the old file as `.jmux-backup`. `jmux hooks remove` takes them out again. By hand:
@@ -173,6 +177,8 @@ theme = light:jmux Light,dark:jmux   # follow the Mac's light and dark mode
 quick-terminal = ctrl+grave  # a hotkey that drops a terminal down over any app
 keep-awake = false           # let the Mac sleep even while agents work
 renderer = metal             # draw panes on the GPU
+usage-hold = 90              # hold new prompts at 90% of the plan (default 95; off never holds)
+usage-file = ~/.claude/usage.json  # or read the plan meter from a file your own status line saves
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14
 ```

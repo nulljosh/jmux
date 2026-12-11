@@ -40,6 +40,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var windows: [ObjectIdentifier: WorkspaceWindowController] = [:]
     /// The power assertion that keeps the Mac awake while agents work (Record.swift).
     var awakeAssertion: IOPMAssertionID = 0
+    /// The Claude plan meter (Usage.swift).
+    let meter = PlanMeter()
+    var planTimer: Timer?
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -237,6 +240,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func reloadConfig() {
         RemoteServer.shared.apply()
         applyQuickHotKey()
+        planTick()
         Theme.reset()
         Theme.loadConfig()
         for ws in workspaces {
