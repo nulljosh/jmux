@@ -277,6 +277,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]) else { return "[]" }
             return String(decoding: data, as: UTF8.self)
+        case "ssh": // ssh <host> [command]: a workspace on another machine, its agent hooks relayed here
+            guard let h = arg(1), !h.isEmpty else { return "error: ssh <host>" }
+            switch state.openSSH(host: h, command: arg(2).flatMap { $0.isEmpty ? nil : $0 }) {
+            case .success(let ws): return ws.id.uuidString
+            case .failure(let e): return "error: \(e.message)"
+            }
+        case "hosts": return state.sshHosts().joined(separator: "\n")
         case "new": // new [cwd] [name] [command]
             let cwd = arg(1).flatMap { $0.isEmpty ? nil : $0 }
             let ws = state.newWorkspace(cwd: cwd, name: arg(2).flatMap { $0.isEmpty ? nil : $0 }, command: arg(3))

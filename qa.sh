@@ -8,6 +8,16 @@ SHOTS=${1:-$DIR}
 mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
 unset JMUX_PANE_ID JMUX_WORKSPACE_ID  # when QA runs inside jmux, never aim at the real app's panes
 export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
+# jmux ssh talks to a stand-in ssh: the "remote" is a folder here, and -R becomes a symlink to the socket.
+export JMUX_SSH="$DIR/fake-ssh" JMUX_SSH_CONFIG="$DIR/ssh_config"
+printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
+cat > "$DIR/fake-ssh" <<FAKE
+#!/bin/sh
+while [ \$# -gt 0 ]; do case "\$1" in -o) shift 2 ;; -t) shift ;; -R) ln -sf "\${2#*:}" "\${2%%:*}"; shift 2 ;; -*) shift ;; *) break ;; esac; done
+echo "\$1" >> "$DIR/ssh-hosts.log"; shift
+mkdir -p "$DIR/remote"; HOME="$DIR/remote" SHELL=/bin/sh exec sh -c "\$*"
+FAKE
+chmod +x "$DIR/fake-ssh"
 printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
 # Same colour theme as the real app, so QA windows and screenshots match it.
 grep -E '^[[:space:]]*theme[[:space:]]*=' "$HOME/.config/ghostty/config" 2>/dev/null | tail -1 >> "$DIR/cfg/ghostty/config"
@@ -175,7 +185,8 @@ check "new --cmd runs the command" "$($CLI screen)" "^started-by-jmux"
 $CLI key w cmd,shift >/dev/null
 $CLI ssh qa-host.invalid >/dev/null; sleep 1.5
 check "ssh workspace named for the host" "$($CLI list)" "qa-host.invalid"
-check "ssh workspace runs ssh" "$($CLI screen)" "ssh qa-host.invalid"
+i=0; until grep -q qa-host.invalid "$DIR/ssh-hosts.log" 2>/dev/null || [ $i -gt 20 ]; do sleep 0.25; i=$((i+1)); done
+check "ssh workspace runs ssh" "$(tail -1 "$DIR/ssh-hosts.log" 2>/dev/null)" "^qa-host.invalid$"
 $CLI key w cmd,shift >/dev/null
 check "back to 2 workspaces" "$($CLI list | wc -l | tr -d ' ')" 2
 $CLI select 2 >/dev/null
@@ -588,6 +599,26 @@ $CLI type 'echo back-$((8*8))\r' >/dev/null
 i=0; until $CLI read "$P2" | grep -q "back-64" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
 check "...and its panes still work in the main window" "$($CLI read "$P2")" "back-64"
 $CLI key w cmd,shift >/dev/null; sleep 0.3
+
+# Remote machines: jmux ssh relays agent hooks; saved hosts (9.0)
+check "hosts lists your ssh config, without wildcards" "$($CLI hosts | tr '\n' ' ')" "devbox a b $"
+SSHW=$($CLI ssh qa-box)
+check "jmux ssh opens a workspace named after the host" "$($CLI list | grep -c ' qa-box ')" "^1$"
+SSHP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='qa-box'][0])")
+i=0; until [ -x "$DIR/remote/.local/bin/jmux" ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...copies the jmux CLI to the host" "$(sed -n 2p "$DIR/remote/.local/bin/jmux")" "^# jmux CLI"
+i=0; until $CLI read "$SSHP" | grep -q "hooks setup" || [ $i -gt 30 ]; do sleep 0.25; i=$((i+1)); done
+check "...and says how to wire up its agents" "$($CLI read "$SSHP")" 'run "jmux hooks setup" here once'
+sleep 1; $CLI send 'jmux agent working\n' "$SSHP" >/dev/null
+i=0; until [ "$($CLI agent "" "$SSHP")" = working ] || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "an agent on the host sets this pane's state" "$($CLI agent "" "$SSHP")" "^working$"
+$CLI send 'jmux notify Remote "hello from qa-box"\n' "$SSHP" >/dev/null
+i=0; until $CLI notes | grep -q "hello from qa-box" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...and its notifications ring here" "$($CLI notes)" "hello from qa-box"
+check "the host joins the saved list, most recent first" "$($CLI hosts | head -1)" "^qa-box$"
+check "a host can't smuggle in options" "$($CLI ssh -oProxyCommand=x)" "^error: not a host"
+rm -f "/tmp/jmux-$(printf '%s' "$SSHP" | cut -c1-8 | tr 'A-Z' 'a-z').sock"
+$CLI select "$($CLI list | grep -n ' qa-box ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

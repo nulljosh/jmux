@@ -34,6 +34,7 @@
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
 - **Type into every pane at once.** ⌥⌘I (or `jmux broadcast on`) sends what you type to every pane in the workspace, each ringed in orange while it's on. Text jmux sends for you, like `jmux send`, still goes to one pane.
 - **Move panes and workspaces around.** Swap a pane with its neighbour, move it into a workspace of its own (`jmux break`) or into another one (`jmux join api`), and give a workspace its own window (Window → Move Workspace to New Window, or `jmux window`). Shells keep running through every move.
+- **Agents on other machines.** `jmux ssh build-box` (or "SSH to build-box" in the palette, which lists your ssh config's hosts and the ones you've opened) opens a workspace there. jmux forwards its socket over the connection and copies its CLI across, so once you run `jmux hooks setup` on that machine, its agents show working, blocked or done in your sidebar and ring like local ones. One sign-in covers both steps.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -64,7 +65,8 @@ The phone finds your Mac by name on the local network, and uses the address in t
 
 ```sh
 jmux new ~/code/api api --cmd "npm run dev"   # workspace that runs a command
-jmux ssh build-box                            # workspace on a remote machine
+jmux ssh build-box                            # workspace on another machine; its agents report here too
+jmux hosts                                    # your ssh config's hosts plus the ones you've opened
 jmux split down
 jmux browse 3000                              # open localhost:3000 in a browser pane
 jmux send 'npm test\n'                        # type into the focused pane

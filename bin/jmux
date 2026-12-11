@@ -7,7 +7,16 @@ SOCK="${JMUX_SOCKET:-$HOME/Library/Application Support/jmux/jmux.sock}"
 req() { # fields joined by tabs, one line
   line=$1; shift
   for f in "$@"; do line="$line	$f"; done
-  printf '%s\n' "$line" | nc -U "$SOCK"
+  # macOS's nc speaks Unix sockets; on a Linux host (jmux ssh) it may not, so fall back to python3.
+  if [ "$(uname)" = Darwin ] || nc -h 2>&1 | grep -q -- ' -U'; then printf '%s\n' "$line" | nc -U "$SOCK"
+  else printf '%s\n' "$line" | python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall(sys.stdin.buffer.read()); s.shutdown(socket.SHUT_WR)
+while True:
+    d = s.recv(65536)
+    if not d: break
+    sys.stdout.buffer.write(d)' "$SOCK"
+  fi
 }
 
 cmd=$1; [ $# -gt 0 ] && shift
@@ -32,13 +41,11 @@ case "$cmd" in
     if [ -n "$1" ] && [ "$1" != --cmd ]; then wdir=$1; shift; fi
     [ "$1" = --cmd ] && run=$2
     req worktree "$b" "$wdir" "$run" ;;
-  ssh)     # jmux ssh <host> [--cmd "remote command"]
+  ssh)     # jmux ssh <host> [--cmd "remote command"]: its agents' hooks reach jmux over the forwarded socket
     host=$1; [ -n "$host" ] || { echo "usage: jmux ssh <host> [--cmd \"...\"]" >&2; exit 1; }
-    shift; run="ssh $host"
-    if [ "$1" = "--cmd" ] && [ -n "$2" ]; then
-      q=$(printf '%s' "$2" | sed "s/'/'\\\\''/g"); run="ssh -t $host '$q'"
-    fi
-    req new "$HOME" "$host" "$run" ;;
+    shift; c=""; [ "${1:-}" = "--cmd" ] && c=${2:-}
+    req ssh "$host" "$c" ;;
+  hosts)   req hosts ;;   # saved hosts: ~/.ssh/config plus the ones you've opened
   list|ls)
     if [ "$1" = --json ]; then req list-json; exit; fi
     req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : ""), $7 }' ;;
@@ -170,7 +177,8 @@ case "$cmd" in
 jmux — vertical-tab terminal for agents (macOS 13+)
   jmux notify [title] <body>   ring this pane + sidebar badge
   jmux new [dir] [name] [--cmd "..."]   new workspace, optionally running a command
-  jmux ssh <host> [--cmd "..."]         new workspace on a remote machine
+  jmux ssh <host> [--cmd "..."]         new workspace on a remote machine; its agents' hooks reach jmux
+  jmux hosts                   saved hosts: your ssh config plus the ones you've opened
   jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
   jmux list [--json]           list workspaces (--json: panes, agents, status too)
   jmux read [pane|ws] [--lines N]  print a pane's last lines, scrollback included

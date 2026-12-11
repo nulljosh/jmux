@@ -286,6 +286,11 @@ extension AppDelegate {
         items.append(PaletteItem(title: "Set Up Agent Hooks", symbol: "link", shortcut: nil) { [weak self] in
             _ = try? Hooks.setupClaude(); _ = try? Hooks.setupCodex(); self?.showSettings(nil)
         })
+        for h in state.sshHosts() {
+            items.append(PaletteItem(title: "SSH to \(h)", subtitle: "a workspace on \(h)", symbol: "network", shortcut: nil) { [weak self] in
+                self?.state.openSSH(host: h)
+            })
+        }
         if let pc = state.projectCommands(from: state.selected?.focused.cwd) {
             for c in pc.commands {
                 items.append(PaletteItem(title: "Run \(c.name)", subtitle: c.command, symbol: "play", shortcut: nil) { [weak self] in
