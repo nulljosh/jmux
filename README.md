@@ -39,6 +39,9 @@
 - **Quick terminal.** `quick-terminal = ctrl+grave` (or the switch in Settings) drops a terminal down from the top of the screen over any app, and the same key hides it. Window → Quick Terminal and `jmux quick` work without a hotkey.
 - **Stays awake for your agents.** While any agent is working, jmux keeps the Mac from idle-sleeping (the display can still sleep), and lets go when they're done. `keep-awake = false` turns it off; `jmux awake` says whether it's on.
 - **Record a pane.** Window → Record Pane (or `jmux record start`) saves a pane's output as an asciicast in ~/Movies/jmux, ready for `asciinema play` or to share.
+- **GPU rendering.** `renderer = metal` (or the switch in Settings) draws panes on the GPU with SwiftTerm's Metal renderer. It's off by default for now; CoreText stays the default.
+- **Nothing drawn that you can't see.** A window covered by others or minimized stops drawing until it shows again, and panes in other workspaces, hidden tabs or behind a zoomed pane are never drawn at all. Their shells keep running.
+- **Kitty keyboard and graphics.** Apps can turn on the kitty keyboard protocol, so Shift+Return, Ctrl+I and Escape reach them as distinct keys, and show images inline with the kitty graphics protocol.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -169,6 +172,7 @@ theme = Catppuccin Mocha     # any Ghostty theme; twelve ship with jmux (see Set
 theme = light:jmux Light,dark:jmux   # follow the Mac's light and dark mode
 quick-terminal = ctrl+grave  # a hotkey that drops a terminal down over any app
 keep-awake = false           # let the Mac sleep even while agents work
+renderer = metal             # draw panes on the GPU
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14
 ```

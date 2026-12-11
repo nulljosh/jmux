@@ -65,7 +65,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 9.0.0 | Remote machines: ssh workspaces relay agent hooks; saved hosts in one list | done |
 | 9.1.0 | Theme gallery, automatic light and dark, quick terminal on a hotkey | done |
 | 9.2.0 | Keep the Mac awake while agents work; session recording (asciicast) | done |
-| 10.0.0 | New renderer, hidden panes stop drawing, kitty keyboard and graphics protocols | todo |
+| 10.0.0 | New renderer, hidden panes stop drawing, kitty keyboard and graphics protocols | done |
 
 ## Toward v100 (big bets)
 

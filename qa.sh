@@ -676,6 +676,53 @@ print('ok' if ok else 'bad %r %r' % (h, out[-200:]))")" "^ok$"
 check "...and stops recording" "$($CLI record status)" "^off$"
 $CLI key w cmd,shift >/dev/null; sleep 0.3
 
+# 10.0: GPU renderer, covered windows stop drawing, kitty keyboard and graphics protocols
+cat > "$DIR/kitty.py" <<'PYK'
+import os, sys, time, select, termios, tty, base64, zlib, struct
+out, mode = sys.argv[1], sys.argv[2]
+fd = 0; old = termios.tcgetattr(fd); tty.setraw(fd)
+def png(w, h, rgb):
+    raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+    def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+try:
+    if mode == 'keys':
+        os.write(1, b'\x1b[>1u\x1b[?u')          # push "disambiguate" and ask what's set
+    else:
+        os.write(1, b'\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\')   # does the terminal speak kitty graphics?
+        os.write(1, b'\x1b_Gf=100,a=T,c=12,r=4;' + base64.b64encode(png(96, 32, (10, 132, 255))) + b'\x1b\\\r\n')
+    buf = b''; end = time.time() + 4
+    while time.time() < end:
+        r, _, _ = select.select([0], [], [], 0.2)
+        if r: buf += os.read(0, 256)
+    open(out, 'w').write(repr(buf))
+finally:
+    if mode == 'keys': os.write(1, b'\x1b[<u')
+    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+PYK
+mkdir -p "$DIR/cfg/jmux"; $CLI new "$DIR" ten >/dev/null; sleep 1
+check "CoreText draws by default" "$($CLI renderer)" "^coretext$"
+printf 'renderer = metal\n' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 1
+check "renderer = metal draws on the GPU" "$($CLI renderer)" "^metal$"
+$CLI type 'echo metal-$((3*11))\r' >/dev/null; sleep 1.5
+$CLI snapshot "$SHOTS/metal.png" >/dev/null
+check "...and the shell still works under it" "$($CLI screen)" "metal-33"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
+check "...and switches back without a relaunch" "$($CLI renderer)" "^coretext$"
+check "a covered window stops drawing" "$($CLI drawing covered)" "^off$"
+check "...and draws again when it shows" "$($CLI drawing shown)" "^on$"
+$CLI type "python3 $DIR/kitty.py $DIR/keys.out keys\r" >/dev/null; sleep 1.2
+$CLI press return shift >/dev/null; sleep 0.3; $CLI press escape >/dev/null
+i=0; until [ -s "$DIR/keys.out" ] || [ $i -gt 40 ]; do sleep 0.2; i=$((i+1)); done
+check "kitty keyboard: an app can turn it on and ask" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[?1u'
+check "...Shift+Return arrives as its own key (CSI 13;2u)" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[13;2u'
+check "...and Escape is no longer a bare ESC (CSI 27u)" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[27u'
+$CLI type "clear; python3 $DIR/kitty.py $DIR/gfx.out gfx\r" >/dev/null
+i=0; until [ -s "$DIR/gfx.out" ] || [ $i -gt 40 ]; do sleep 0.2; i=$((i+1)); done
+check "kitty graphics: the query is answered OK" "$(cat "$DIR/gfx.out" 2>/dev/null)" 'Gi=31;OK'
+$CLI snapshot "$SHOTS/kitty-image.png" >/dev/null
+$CLI key w cmd,shift >/dev/null; sleep 0.3
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

@@ -297,6 +297,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             default: return p.recorder.map { "recording\t\($0.url.path)" } ?? "off"
             }
         case "awake": return state.awakeStatus
+        case "renderer": // which renderer the focused pane draws with
+            guard let t = targetPane(arg(1))?.view.term else { return "error: can't find pane" }
+            return t.isUsingMetalRenderer ? "metal" : "coretext"
+        case "drawing": // QA: drawing [covered|shown]: what the main window does when covered
+            if arg(1) == "covered" { window.simulateOcclusion(true) } else if arg(1) == "shown" { window.simulateOcclusion(false) }
+            return window.drawing ? "on" : "off"
+        case "press": // QA: press <key> [mods]: one key into the focused terminal, e.g. press return shift
+            guard let w = window.window, let t = state.selected?.focused.view.term, let k = arg(1) else { return "error" }
+            let keys: [String: (String, UInt16)] = ["return": ("\r", 36), "escape": ("\u{1b}", 53), "tab": ("\t", 48), "a": ("a", 0), "space": (" ", 49)]
+            guard let (ch, code) = keys[k] else { return "error: press return|escape|tab|space|a" }
+            var m: NSEvent.ModifierFlags = []
+            for part in (arg(2) ?? "").split(separator: ",") {
+                switch part { case "cmd": m.insert(.command); case "shift": m.insert(.shift); case "opt": m.insert(.option); case "ctrl": m.insert(.control); default: break }
+            }
+            TermView.typing = true; defer { TermView.typing = false }
+            guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: m, timestamp: 0, windowNumber: w.windowNumber, context: nil,
+                                           characters: ch, charactersIgnoringModifiers: ch, isARepeat: false, keyCode: code) else { return "error" }
+            t.keyDown(with: e)
+            return "ok"
         case "quick": // quick [status|hotkey]: show or hide the quick terminal
             switch arg(1) ?? "" {
             case "status":

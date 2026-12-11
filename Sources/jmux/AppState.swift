@@ -242,6 +242,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         for ws in workspaces {
             for p in ws.panes {
                 Theme.apply(to: p.view.term)
+                Render.apply(to: p.view.term)
                 p.view.layer?.backgroundColor = Theme.background.cgColor
                 p.view.term.layer?.backgroundColor = Theme.background.cgColor
             }

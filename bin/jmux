@@ -53,7 +53,8 @@ case "$cmd" in
              stop|status) req record "$1" "" "$JMUX_PANE_ID" ;;
              *) echo "usage: jmux record start [file.cast] | stop | status" >&2; exit 1 ;;
            esac ;;
-  awake)   req awake ;;   # is jmux keeping the Mac awake for working agents?
+  awake)   req awake ;;
+  renderer) req renderer "${1:-$JMUX_PANE_ID}" ;;   # metal or coretext (renderer = metal in the config)   # is jmux keeping the Mac awake for working agents?
   list|ls)
     if [ "$1" = --json ]; then req list-json; exit; fi
     req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : ""), $7 }' ;;

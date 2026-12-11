@@ -99,6 +99,9 @@ struct SettingsView: View {
                     .onSubmit { ConfigFile.set("command", command.isEmpty ? nil : command); apply() }
                 Text("What new panes run, like `fish`. Press Return to save; open panes keep their shell.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Draw panes on the GPU (Metal)", isOn: Binding(
+                    get: { Render.wantsMetal },
+                    set: { ConfigFile.set("renderer", $0 ? "metal" : nil); apply() }))
                 Toggle("Quick terminal on ⌃` from any app", isOn: Binding(
                     get: { (ConfigFile.value("quick-terminal") ?? "off") != "off" },
                     set: { ConfigFile.set("quick-terminal", $0 ? "ctrl+grave" : nil); apply() }))

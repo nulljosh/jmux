@@ -96,6 +96,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window?.title = ws.displayName
     }
 
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        // QA windows live off-screen, which counts as covered; they keep drawing so screenshots work.
+        guard !AppState.qa, let w = window else { return }
+        Render.setOnScreen(w.occlusionState.contains(.visible), content: content)
+    }
+
+    /// QA: what a covered window does (stop drawing), without covering it.
+    func simulateOcclusion(_ covered: Bool) { Render.setOnScreen(!covered, content: content) }
+    var drawing: Bool { !content.isHidden }
+
     func windowDidBecomeKey(_ notification: Notification) {
         // Back from a workspace window: commands and shortcuts act on what this window shows again.
         if let s = shown, state.selected !== s { state.select(s) }

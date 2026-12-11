@@ -81,6 +81,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
         window?.title = ws.displayName
     }
 
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard !AppState.qa, let w = window else { return }
+        Render.setOnScreen(w.occlusionState.contains(.visible), content: content)
+    }
+
     func windowDidBecomeKey(_ notification: Notification) {
         if state.selected !== ws { state.select(ws) }
         if ws.focused.unread {

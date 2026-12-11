@@ -285,6 +285,7 @@ final class PaneView: NSView {
             browser = b
         }
         Theme.apply(to: term)
+        Render.apply(to: term)
         term.wantsLayer = true
         term.layer?.backgroundColor = Theme.background.cgColor
         dim.backgroundColor = Theme.background.withAlphaComponent(0.35).cgColor

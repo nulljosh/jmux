@@ -19,6 +19,8 @@ cp bin/jmux "$APP/Contents/Resources/bin/jmux"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp -R Resources/themes "$APP/Contents/Resources/themes"
+# SwiftTerm's resources (the Metal renderer's shaders), where it looks for them: Contents/Resources.
+[ -d "$BIN/SwiftTerm_SwiftTerm.bundle" ] && cp -R "$BIN/SwiftTerm_SwiftTerm.bundle" "$APP/Contents/Resources/"
 codesign --force --deep --sign - "$APP"
 if [ "$1" = "install" ]; then
   mkdir -p "$HOME/Applications"
