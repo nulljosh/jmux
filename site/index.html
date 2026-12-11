@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#more">New in jmux 10: GPU rendering and kitty graphics <span aria-hidden="true">›</span></a>
+      <a class="news" href="#plan">New in jmux 11: a Claude plan meter that holds prompts near the limit <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -136,7 +136,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>323</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>346</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -258,7 +258,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="install">
+  <section class="chapter alt center" id="plan">
+    <div class="wrap">
+      <p class="label reveal">Claude plan</p>
+      <h2 class="reveal">Your plan, in plain sight.</h2>
+      <p class="intro reveal">The sidebar shows how much of your Claude plan's 5-hour and weekly limits is used, and which workspaces used it. Near the limit, new prompts wait instead of running into it, and jmux sends them by itself when the plan resets. Send one again to go now.</p>
+      <div class="settings-shot narrow reveal">
+        <img src="img/plan.png" width="440" height="940" alt="The jmux sidebar: three workspaces, one marked Held until the reset, and the plan meter below them at 92% of the 5-hour limit and 64% of the week, with auth refactor and web as the biggest users" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -277,7 +288,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="compare">
+  <section class="chapter alt center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -296,7 +307,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="faq">
+  <section class="chapter" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
