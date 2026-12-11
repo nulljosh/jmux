@@ -16,7 +16,9 @@ final class PlanMeter: ObservableObject {
 
     @Published var five: Window?
     @Published var seven: Window?
-    @Published var updated: Date?
+    var updated: Date?
+    /// Spend from Claude sessions outside jmux: it takes its share of a rise, so workspaces aren't blamed for it.
+    static let outside = UUID()
     /// Points of the 5-hour window each workspace used, this window, keyed by workspace id.
     @Published var points: [UUID: Double] = [:]
 
@@ -50,7 +52,8 @@ final class PlanMeter: ObservableObject {
     func report(_ j: [String: Any], workspace: UUID?) {
         let limits = j["rate_limits"] as? [String: Any] ?? [:]
         let f = Self.window(limits["five_hour"]), s = Self.window(limits["seven_day"])
-        if let sid = j["session_id"] as? String, let cost = (j["cost"] as? [String: Any])?["total_cost_usd"] as? Double, let ws = workspace {
+        if let sid = j["session_id"] as? String, let cost = (j["cost"] as? [String: Any])?["total_cost_usd"] as? Double {
+            let ws = workspace ?? Self.outside
             let ran = ((j["cost"] as? [String: Any])?["total_duration_ms"] as? Double ?? .infinity) / 1000
             // A session seen for the first time counts in full only if it began while jmux was watching.
             let before = lastCost[sid] ?? (ran <= Date().timeIntervalSince(started) ? 0 : cost)
@@ -58,8 +61,8 @@ final class PlanMeter: ObservableObject {
             lastCost[sid] = cost
         }
         if let f { take(five: f, from: workspace) }
-        if let f { five = f }
-        if let s { seven = s }
+        if let f, f != five { five = f }
+        if let s, s != seven { seven = s }
         if f != nil || s != nil { updated = Date() }
     }
 
@@ -139,7 +142,6 @@ extension AppState {
         if wasOver, o == nil { emit("reset", detail: "") }
         releaseHeld()
         startPlanTimer()
-        objectWillChange.send()
     }
 
     /// The UserPromptSubmit gate. Over the line, the prompt is held and Claude Code gets a block reply;

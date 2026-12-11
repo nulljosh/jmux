@@ -42,6 +42,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var awakeAssertion: IOPMAssertionID = 0
     /// The Claude plan meter (Usage.swift).
     let meter = PlanMeter()
+    /// Every Claude Code session on this Mac (Vault.swift).
+    lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))
     var planTimer: Timer?
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 

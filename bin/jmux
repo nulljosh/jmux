@@ -184,6 +184,8 @@ case "$cmd" in
     [ -n "$f" ] && line="$line · 5h $f%"
     [ -n "$s" ] && line="$line · 7d $s%"
     printf '%s\n' "$line" ;;
+  vault)   # jmux vault [search <words> | show <id> | open <id> [fork|N] | fork <id> N | status]: every Claude Code session
+    if [ "${1:-}" = search ]; then shift; req vault search "$*"; else req vault "${1:-}" "${2:-}" "${3:-}"; fi ;;
   usage)   req usage "${1:-}" "${2:-}" ;;   # jmux usage [hold N|off|default] | release | workspaces: the Claude plan meter
   broadcast) req broadcast "${1:-toggle}" "${2:-$JMUX_PANE_ID}" ;;   # jmux broadcast [on|off|toggle|status] [ws]
   swap)    req swap-pane "$JMUX_PANE_ID" "${1:-next}" ;;              # jmux swap [prev]: trade places with the next pane
@@ -259,6 +261,9 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
   jmux statusline [-- cmd]     Claude Code status line: feeds the plan meter, then runs your own
+  jmux vault [search <words>]  every Claude Code session on this Mac: id, last active, prompts, folder, title
+  jmux vault show <id>         a session's prompts, numbered
+  jmux vault open <id> [fork|N]  resume it in a new workspace, fork it, or fork it from prompt N
   jmux usage                   the plan meter: 5-hour and weekly use, the hold line, held prompts
   jmux usage hold <N|off>      hold new prompts once the plan reaches N% (default 95)
   jmux usage release           send held prompts now

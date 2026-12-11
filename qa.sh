@@ -11,6 +11,9 @@ export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock"
 # jmux ssh talks to a stand-in ssh: the "remote" is a folder here, and -R becomes a symlink to the socket.
 export JMUX_SSH="$DIR/fake-ssh" JMUX_SSH_CONFIG="$DIR/ssh_config"
 export JMUX_APPEARANCE=dark   # light:/dark: themes pick the dark half, whatever this Mac is set to
+# The session vault reads Claude Code's sessions from here, never the real ~/.claude, and runs a stand-in claude.
+export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
+printf '#!/bin/sh\necho "fake-claude $*"\n' > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
 printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
 cat > "$DIR/fake-ssh" <<FAKE
 #!/bin/sh
@@ -779,6 +782,56 @@ printf 'usage-file = %s\n' "$DIR/usage.json" > "$DIR/cfg/jmux/config"; $CLI relo
 check "usage-file feeds the meter too" "$($CLI usage tick | head -1 | cut -f1-2)" "^5h	61$"
 printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
 for w in plan-a plan-b; do $CLI select "$(wsof $w)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+
+# 12.0: the session vault: every Claude Code session, searchable; resume, fork, or fork from any prompt
+VS=11111111-2222-4333-8444-555555555555; VS2=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
+VP="$DIR/vproj"; mkdir -p "$VP" "$DIR/claude/projects/-tmp-vproj" "$DIR/claude/projects/-tmp-old"
+VF="$DIR/claude/projects/-tmp-vproj/$VS.jsonl"
+u() { printf '{"parentUuid":null,"isSidechain":%s,"type":"user","message":{"role":"user","content":%s},"uuid":"%s","timestamp":"%s","cwd":"%s","gitBranch":"main","sessionId":"%s","session_id":"%s"%s}\n' "$1" "$2" "$3" "$4" "$VP" "$VS" "$VS" "${5:-}"; }
+as() { printf '{"type":"assistant","message":{"content":[{"type":"%s","%s":%s}]},"uuid":"%s","timestamp":"%s","isSidechain":false,"sessionId":"%s"}\n' "$1" "$1" "$2" "$3" "$4" "$VS"; }
+{
+  printf '{"type":"mode","mode":"normal","sessionId":"%s"}\n' "$VS"
+  u false '"Fix the flaky login test"' u1 2026-12-01T10:00:00.000Z
+  as thinking '"hmm"' a0 2026-12-01T10:00:05.000Z
+  as text '"The retry token expires mid-request; I will refresh it first."' a1 2026-12-01T10:00:09.000Z
+  u false '[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]' r1 2026-12-01T10:00:10.000Z
+  u true '"SIDECHAIN subagent prompt"' sc1 2026-12-01T10:00:11.000Z
+  u false '"META reminder"' m1 2026-12-01T10:00:12.000Z ',"isMeta":true'
+  u false '"<command-name>/review</command-name>\n<command-message>review</command-message>\n<command-args>the auth diff</command-args>"' u2 2026-12-01T10:05:00.000Z
+  as text '"Two issues in the diff."' a2 2026-12-01T10:05:30.000Z
+  u false '"Now push it"' u3 2026-12-01T10:10:00.000Z
+  printf '{"type":"ai-title","aiTitle":"Flaky login test","sessionId":"%s"}\n' "$VS"
+} > "$VF"
+printf '{"parentUuid":null,"isSidechain":false,"type":"user","message":{"role":"user","content":"Draft the release notes for café menus"},"uuid":"o1","timestamp":"2026-11-01T09:00:00.000Z","cwd":"/nonexistent/old","sessionId":"%s"}\n' "$VS2" > "$DIR/claude/projects/-tmp-old/$VS2.jsonl"
+check "vault lists every session, newest first" "$($CLI vault | cut -f1,3,5 | tr '\t\n' '| ')" "^$VS|3|Flaky login test $VS2|1|Draft the release notes for café menus $"
+check "...only what you typed: no tool results, subagents or meta lines; slash commands read as typed" "$($CLI vault show $VS | cut -f1,3 | tr '\t\n' ': ')" "^1:Fix the flaky login test 2:/review the auth diff 3:Now push it $"
+check "search finds words in Claude's replies too" "$($CLI vault search token expires | cut -f1,6 | tr '\t' '|')" "^$VS|Fix the flaky login test$"
+check "...and accents" "$($CLI vault search CAFÉ | cut -f1)" "^$VS2$"
+check "...and nothing when nothing matches" "$($CLI vault search zebra-quartz)" ""
+u false '"Write the changelog"' u4 2026-12-01T11:00:00.000Z >> "$VF"
+check "a session that grows is read from where it left off" "$($CLI vault show $VS | tail -1 | cut -f1,3)" "^4	Write the changelog$"
+check "...with the index kept in jmux's own folder" "$(test -s "$DIR/vault-index.json" && echo yes)" "^yes$"
+check "an 8-character id is enough" "$($CLI vault show ${VS%%-*} | wc -l | tr -d ' ')" "^4$"
+VO=$($CLI vault open $VS); sleep 1.2
+check "open resumes it in a new workspace, in its folder" "$($CLI read "$VO")" "fake-claude --resume $VS$"
+check "...named after the session" "$($CLI list | grep -c 'Flaky login test')" "^1$"
+VO=$($CLI vault open $VS fork); sleep 1.2
+check "fork resumes it as a new session" "$($CLI read "$VO")" "fake-claude --resume $VS --fork-session"
+NEW=$($CLI vault fork $VS 3)
+NF="$DIR/claude/projects/-tmp-vproj/$NEW.jsonl"
+check "fork from prompt 3 writes a new session" "$(test -s "$NF" && echo yes)" "^yes$"
+check "...holding prompts 1 and 2 but not 3" "$(grep -c '"uuid":"u[123]"' "$NF")|$(grep -c '"uuid":"u3"' "$NF")" "^2|0$"
+check "...under its own id, the original untouched" "$(grep -c "$VS" "$NF")|$(grep -c "$NEW" "$NF")|$(grep -c '"uuid":"u3"' "$VF")" "^0|[1-9][0-9]*|1$"
+check "...and the vault shows it with two prompts" "$($CLI vault show $NEW | wc -l | tr -d ' ')" "^2$"
+check "...named as a fork, here and in Claude Code's /resume" "$($CLI vault | grep "^$NEW" | cut -f5)" "^Flaky login test (fork at 3)$"
+VO=$($CLI vault open $VS 2); sleep 1.2
+check "open from prompt 2 resumes a fork holding prompt 1" "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" "^58$"
+check "...and a prompt number past the end says so" "$($CLI vault open $VS 9)" "^error: prompt 9 of 4"
+check "Session Vault is in the palette" "$($CLI palette 'session vault')" "^Session Vault"
+$CLI vault ui login >/dev/null; sleep 1.5
+$CLI snapshot "$SHOTS/vault.png" vault >/dev/null; sleep 0.3; $CLI snapshot "$SHOTS/vault.png" vault >/dev/null
+check "the vault window draws" "$(test -s "$SHOTS/vault.png" && echo yes)" "^yes$"
+for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w['name']=='Flaky login test']"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

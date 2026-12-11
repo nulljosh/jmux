@@ -67,13 +67,14 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 9.2.0 | Keep the Mac awake while agents work; session recording (asciicast) | done |
 | 10.0.0 | New renderer, hidden panes stop drawing, kitty keyboard and graphics protocols | done |
 | 11.0.0 | Claude plan meter: status line in, sidebar meter, split by workspace, prompts held near the limit and sent after the reset | done |
+| 12.0.0 | Session vault: every Claude Code session searchable (prompts and replies); resume, fork, or fork from any prompt | done |
 
 ## Toward v100 (big bets)
 
 - Orchestrator: a supervisor agent that plans, spawns, waits on, reviews and merges other agents, built on wait, messages and events.
 - One window for a fleet: this Mac, the M4 mini and the Pi as remote owners, with one combined agent list.
 - iPhone companion: push, inline replies and approvals.
-- Session vault: searchable history of every agent session; fork from any turn.
+- ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.
 - Scriptable sidebars, a right-side dock for TUIs, plugins.
 - Agents that see and touch apps: simulator pane, computer-use helper.
 - ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.

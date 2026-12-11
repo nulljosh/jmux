@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var window: MainWindowController!
     var server: SocketServer!
     let palette = PaletteController()
+    var vaultWindow: VaultWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -28,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         server = SocketServer(path: state.socketPath) { [weak self] f, reply in
             guard let self else { return reply("error") }
             if f.first == "browser" { self.browserCommand(f, reply: reply) }
+            else if f.first == "vault" { self.vaultCommand(f, reply: reply) }
             else if f.first == "events" {
                 // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
                 if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }
@@ -400,6 +402,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 sw.setFrameOrigin(NSPoint(x: -9000, y: -4000)); sw.orderBack(nil); target = sw
             }
             if arg(2) == "quick", let q = state.quickWorkspace { target = state.windows[ObjectIdentifier(q)]?.window }
+            if arg(2) == "vault", AppState.qa, let vw = vaultWindow?.window {
+                vw.setFrameOrigin(NSPoint(x: -9000, y: -6000)); vw.orderBack(nil); target = vw
+            }
             guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
@@ -683,6 +688,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         win.addItem(.separator())
         win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
+        win.addItem(item("Session Vault…", #selector(showVault(_:)), "j", [.command, .shift]))
         win.addItem(item("Record Pane", #selector(recordPane(_:))))
         win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))
         win.addItem(item("Move Pane to New Workspace", #selector(breakPaneAction(_:))))
