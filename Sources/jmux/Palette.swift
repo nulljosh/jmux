@@ -79,7 +79,7 @@ struct PaletteView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 46)
-            Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
+            Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
             let list = Array(model.filtered.prefix(60).enumerated())
             if list.isEmpty {
                 Text("No matches").font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 18)
@@ -103,7 +103,7 @@ struct PaletteView: View {
         }
         .frame(width: 560)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: Theme.sidebar)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.09)))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 30, y: 12)
         .onAppear { focused = true }

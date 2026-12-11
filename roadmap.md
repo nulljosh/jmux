@@ -63,7 +63,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 8.2.0 | Events stream and automations; project commands from `jmux.json` in the palette | done |
 | 8.3.0 | Broadcast typing; several windows; break, join and swap panes | done |
 | 9.0.0 | Remote machines: ssh workspaces relay agent hooks; saved hosts in one list | done |
-| 9.1.0 | Theme gallery, automatic light and dark, quick terminal on a hotkey | todo |
+| 9.1.0 | Theme gallery, automatic light and dark, quick terminal on a hotkey | done |
 | 9.2.0 | Keep the Mac awake while agents work; session recording (asciicast) | todo |
 | 10.0.0 | New renderer, hidden panes stop drawing, kitty keyboard and graphics protocols | todo |
 

@@ -85,17 +85,23 @@ struct SettingsView: View {
                 .onChange(of: font) { ConfigFile.set("font-family", $0); apply() }
                 Stepper(value: $size, in: 9...28, step: 1) { Text("Size \(Int(size))") }
                     .onChange(of: size) { ConfigFile.set("font-size", String(Int($0))); apply() }
-                Picker("Theme", selection: $theme) {
-                    Text("jmux default").tag("")
-                    ForEach(ConfigFile.themes, id: \.self) { Text($0).tag($0) }
+                ThemeGallery(theme: $theme)
+                    .onChange(of: theme) { ConfigFile.set("theme", $0.isEmpty ? nil : $0); apply() }
+                if !theme.contains(":") {
+                    Picker("Theme", selection: $theme) {
+                        Text("jmux default").tag("")
+                        ForEach(ConfigFile.themes, id: \.self) { Text($0).tag($0) }
+                    }
                 }
-                .onChange(of: theme) { ConfigFile.set("theme", $0.isEmpty ? nil : $0); apply() }
             } header: { Text("Appearance") }
             Section {
                 TextField("Command", text: $command, prompt: Text("Login shell"))
                     .onSubmit { ConfigFile.set("command", command.isEmpty ? nil : command); apply() }
                 Text("What new panes run, like `fish`. Press Return to save; open panes keep their shell.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Quick terminal on ⌃` from any app", isOn: Binding(
+                    get: { (ConfigFile.value("quick-terminal") ?? "off") != "off" },
+                    set: { ConfigFile.set("quick-terminal", $0 ? "ctrl+grave" : nil); apply() }))
                 Stepper(value: $notifyAfter, in: 5...600, step: 5) { Text("Ring when a command runs \(Int(notifyAfter)) s or longer") }
                     .onChange(of: notifyAfter) { ConfigFile.set("notify-after", String(Int($0))); apply() }
             } header: { Text("Panes") }
@@ -118,8 +124,8 @@ struct SettingsView: View {
             UpdateSection()
         }
         .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
+        // A fixed height that fits a small screen; the form scrolls.
+        .frame(width: 480, height: 660)
     }
 }
 
@@ -132,5 +138,76 @@ final class SettingsWindowController: NSWindowController {
         w.contentViewController = NSHostingController(rootView: SettingsView(apply: apply))
         w.center()
         self.init(window: w)
+    }
+}
+
+/// Twelve themes as swatches, and a switch to follow the Mac's light and dark mode (`theme = light:A,dark:B`).
+struct ThemeGallery: View {
+    @Binding var theme: String
+    static let featured = ["jmux", "jmux Light", "Catppuccin Mocha", "Catppuccin Latte", "Tokyo Night", "Tokyo Night Day",
+                           "GitHub Dark", "GitHub Light", "Dracula", "Nord", "One Dark", "Gruvbox Dark"]
+
+    private var auto: Bool { theme.contains(":") }
+    private func half(_ side: String) -> String? {
+        theme.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix(side + ":") }.map { String($0.dropFirst(side.count + 1)) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                ForEach(Self.featured, id: \.self) { name in
+                    if let p = Theme.preview(name) { tile(name, p) }
+                }
+            }
+            Toggle("Match the Mac's light and dark mode", isOn: Binding(
+                get: { auto },
+                set: { on in
+                    if on {
+                        let current = theme.isEmpty ? "jmux" : theme
+                        let light = Theme.preview(current).map { Theme.isLight($0.bg) } == true
+                        theme = light ? "light:\(current),dark:jmux" : "light:jmux Light,dark:\(current)"
+                    } else {
+                        theme = (Theme.systemIsDark ? half("dark") : half("light")) ?? ""
+                    }
+                }))
+            if auto {
+                Text("Light: \(half("light") ?? "jmux Light")   Dark: \(half("dark") ?? "jmux"). Pick a light theme or a dark one above to change either.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func selected(_ name: String) -> Bool {
+        auto ? (half("light") == name || half("dark") == name) : (theme == name || (theme.isEmpty && name == "jmux"))
+    }
+
+    private func choose(_ name: String, light: Bool) {
+        guard auto else { theme = name == "jmux" ? "" : name; return }
+        let l = light ? name : (half("light") ?? "jmux Light")
+        let d = light ? (half("dark") ?? "jmux") : name
+        theme = "light:\(l),dark:\(d)"
+    }
+
+    private func tile(_ name: String, _ p: (bg: NSColor, fg: NSColor, palette: [NSColor])) -> some View {
+        Button { choose(name, light: Theme.isLight(p.bg)) } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 3) {
+                        ForEach(1..<7, id: \.self) { i in Circle().fill(Color(nsColor: p.palette[i])).frame(width: 7, height: 7) }
+                    }
+                    Text("~ % jmux").font(.system(size: 10, design: .monospaced)).foregroundStyle(Color(nsColor: p.fg))
+                }
+                .padding(9)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: p.bg)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected(name) ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: selected(name) ? 2 : 1))
+                Text(name).font(.caption).foregroundStyle(selected(name) ? .primary : .secondary).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(name)
     }
 }

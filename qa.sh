@@ -10,6 +10,7 @@ unset JMUX_PANE_ID JMUX_WORKSPACE_ID  # when QA runs inside jmux, never aim at t
 export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 # jmux ssh talks to a stand-in ssh: the "remote" is a folder here, and -R becomes a symlink to the socket.
 export JMUX_SSH="$DIR/fake-ssh" JMUX_SSH_CONFIG="$DIR/ssh_config"
+export JMUX_APPEARANCE=dark   # light:/dark: themes pick the dark half, whatever this Mac is set to
 printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
 cat > "$DIR/fake-ssh" <<FAKE
 #!/bin/sh
@@ -619,6 +620,36 @@ check "the host joins the saved list, most recent first" "$($CLI hosts | head -1
 check "a host can't smuggle in options" "$($CLI ssh -oProxyCommand=x)" "^error: not a host"
 rm -f "/tmp/jmux-$(printf '%s' "$SSHP" | cut -c1-8 | tr 'A-Z' 'a-z').sock"
 $CLI select "$($CLI list | grep -n ' qa-box ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3
+
+# Theme gallery, light and dark, the quick terminal (9.1)
+check "a dark theme by default (jmux's, or your Ghostty one)" "$($CLI theme)" "	dark$"
+check "a light theme gives a light window" "$($CLI theme "Catppuccin Latte")" "^Catppuccin Latte	light$"
+sleep 0.5; $CLI snapshot "$SHOTS/theme-light.png" >/dev/null
+check "theme = light:A,dark:B follows the Mac" "$($CLI theme auto "Tokyo Night Day" "Tokyo Night")" "^Tokyo Night	dark$"
+check "...and is written to the config" "$(grep '^theme' "$DIR/cfg/jmux/config")" "light:Tokyo Night Day,dark:Tokyo Night"
+check "an unknown theme says so" "$($CLI theme "No Such Theme")" "^error: no theme"
+$CLI snapshot "$SHOTS/settings-themes.png" settings >/dev/null; sleep 0.8; $CLI snapshot "$SHOTS/settings-themes.png" settings >/dev/null
+check "the settings gallery renders" "$(test -s "$SHOTS/settings-themes.png" && echo yes)" "^yes$"
+check "back to the default" "$($CLI theme default)" "	dark$"
+check "no quick terminal until asked" "$($CLI quick status)" "^none$"
+NWQ=$($CLI list | wc -l | tr -d ' ')
+check "jmux quick shows it" "$($CLI quick)" "^shown$"
+sleep 0.8
+check "...as a workspace in its own panel" "$($CLI list --json | python3 -c "import json,sys; print([(w['name'], w.get('window')) for w in json.load(sys.stdin) if w['name']=='Quick'])")" "('Quick', True)"
+$CLI type 'echo quick-$((9*9))\r' >/dev/null
+QP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='Quick'][0])")
+i=0; until $CLI read "$QP" | grep -q "quick-81" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...with a working shell" "$($CLI read "$QP")" "quick-81"
+$CLI snapshot "$SHOTS/quick.png" quick >/dev/null
+check "jmux quick again hides it" "$($CLI quick)" "^hidden$"
+check "...and selects a main-window workspace" "$($CLI list --json | python3 -c "import json,sys; print([w['name'] for w in json.load(sys.stdin) if w['selected']][0] != 'Quick')")" "^True$"
+check "...and brings back the same one" "$($CLI quick)/$($CLI list | wc -l | tr -d ' ')" "^shown/$((NWQ+1))$"
+printf 'quick-terminal = ctrl+opt+grave\n' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.3
+check "quick-terminal = <key> registers a global hotkey" "$($CLI quick hotkey)" "^ctrl+opt+grave$"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.3
+check "...and goes away when removed" "$($CLI quick hotkey)" "^off$"
+$CLI select "$($CLI list | grep -n ' Quick ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3
+check "closing it removes the quick terminal" "$($CLI quick status)" "^none$"
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

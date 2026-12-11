@@ -15,7 +15,7 @@ final class D: NSObject, WKNavigationDelegate {
         document.querySelectorAll('.reveal').forEach(e=>{e.style.opacity=1;e.style.transform='none'});
         const el=document.querySelector('\(sel)'); window.scrollTo(0,0);
         """
-        v.frame = NSRect(x: 0, y: 0, width: w, height: 9000); v.window?.setContentSize(v.frame.size)
+        v.frame = NSRect(x: 0, y: 0, width: w, height: 16000); v.window?.setContentSize(v.frame.size)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
         v.evaluateJavaScript(js + "const r=document.querySelector('\(sel)').getBoundingClientRect();[r.top+window.scrollY,r.height]") { res, _ in
             let a = (res as? [Double]) ?? [0, h]

@@ -290,6 +290,8 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var broadcast = false
     /// Shown in a window of its own rather than the main window.
     @Published var inWindow = false
+    /// The quick terminal's workspace (QuickTerminal.swift): not saved, gone after a relaunch.
+    var quick = false
     /// A colour name from `Workspace.colors` for the number badge, or nil.
     @Published var color: String?
     /// Workspaces in the same group sit together under a header.

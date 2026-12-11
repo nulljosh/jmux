@@ -16,7 +16,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                             backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
-        w.appearance = NSAppearance(named: .darkAqua)
+        w.appearance = Theme.appearance
         w.backgroundColor = Theme.background
         w.minSize = NSSize(width: 560, height: 340)
         w.isRestorable = false
@@ -75,6 +75,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         } else { shown = state.selected }
         let inMain = { (w: Workspace) in self.state.windows[ObjectIdentifier(w)] == nil && self.state.workspaces.contains { $0 === w } }
         if shown.map(inMain) != true { shown = state.previous.flatMap { inMain($0) ? $0 : nil } ?? state.workspaces.first(where: inMain) }
+        // Colours follow the theme (light themes get a light window).
+        window?.appearance = Theme.appearance
+        window?.backgroundColor = Theme.background
+        content.layer?.backgroundColor = Theme.background.cgColor
+        sidebarItem.viewController.view.layer?.backgroundColor = Theme.sidebar.cgColor
         content.subviews.forEach { $0.removeFromSuperview() }
         guard let ws = shown else { window?.title = "jmux"; return }
         let v: NSView
@@ -114,7 +119,7 @@ final class PaneSplitView: NSSplitView, NSSplitViewDelegate {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    override var dividerColor: NSColor { NSColor(white: 1, alpha: 0.09) }
+    override var dividerColor: NSColor { Theme.ink.withAlphaComponent(0.09) }
 
     private var length: CGFloat { isVertical ? bounds.width : bounds.height }
 
@@ -247,7 +252,7 @@ final class TabButton: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 6
-        layer?.backgroundColor = selected ? NSColor(white: 1, alpha: 0.10).cgColor : NSColor.clear.cgColor
+        layer?.backgroundColor = selected ? Theme.ink.withAlphaComponent(Theme.isLight ? 0.07 : 0.10).cgColor : NSColor.clear.cgColor
         let t = pane.title.trimmingCharacters(in: .whitespaces)
         let name = pane.name ?? (pane.url != nil ? pane.webLabel : t.isEmpty ? (pane.cwd == Home.path ? "~" : (pane.cwd as NSString).lastPathComponent) : t)
         let label = NSTextField(labelWithString: name)

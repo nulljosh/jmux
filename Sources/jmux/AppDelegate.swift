@@ -17,7 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             window.window?.setFrameOrigin(NSPoint(x: -4000, y: -4000)); window.window?.orderBack(nil)
         } else { window.showWindow(nil) }
         state.restore()
+        state.applyQuickHotKey()
         palette.parent = window.window
+        // `theme = light:A,dark:B` follows the Mac when it switches between light and dark.
+        DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self?.state.reloadConfig() }
+        }
         palette.onClosed = { [weak self] in if let p = self?.state.selected?.focused { self?.state.focus(p) } }
         server = SocketServer(path: state.socketPath) { [weak self] f, reply in
             guard let self else { return reply("error") }
@@ -284,6 +289,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .failure(let e): return "error: \(e.message)"
             }
         case "hosts": return state.sshHosts().joined(separator: "\n")
+        case "quick": // quick [status|hotkey]: show or hide the quick terminal
+            switch arg(1) ?? "" {
+            case "status":
+                guard let ws = state.quickWorkspace else { return "none" }
+                return state.windows[ObjectIdentifier(ws)]?.window?.isVisible == true ? "shown" : "hidden"
+            case "hotkey": return HotKey.shared.registered.isEmpty ? "off" : HotKey.shared.registered
+            default: return state.toggleQuick()
+            }
+        case "theme": // theme [name | auto <light> <dark> | default]: print or set the colour theme
+            switch arg(1) ?? "" {
+            case "": return "\(Theme.themeName.isEmpty ? "jmux" : Theme.themeName)\t\(Theme.isLight ? "light" : "dark")"
+            case "default": ConfigFile.set("theme", nil)
+            case "auto":
+                guard let l = arg(2), let d = arg(3), Theme.preview(l) != nil, Theme.preview(d) != nil else { return "error: theme auto <light> <dark>" }
+                ConfigFile.set("theme", "light:\(l),dark:\(d)")
+            case let n:
+                guard Theme.preview(n) != nil else { return "error: no theme called \(n)" }
+                ConfigFile.set("theme", n)
+            }
+            state.reloadConfig()
+            return "\(Theme.themeName.isEmpty ? "jmux" : Theme.themeName)\t\(Theme.isLight ? "light" : "dark")"
         case "new": // new [cwd] [name] [command]
             let cwd = arg(1).flatMap { $0.isEmpty ? nil : $0 }
             let ws = state.newWorkspace(cwd: cwd, name: arg(2).flatMap { $0.isEmpty ? nil : $0 }, command: arg(3))
@@ -313,8 +339,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             state.save(); state.objectWillChange.send()
             return "ok"
         case "clear": state.clearNotes(); return "ok"
-        case "snapshot": // snapshot <png path>  (headless QA)
-            guard let path = arg(1), let w = window.window else { return "error" }
+        case "snapshot": // snapshot <png path> [settings|quick]  (headless QA)
+            var target = window.window
+            if arg(2) == "settings", AppState.qa, let sw = settings.window {
+                // Off-screen, like the main window under QA.
+                sw.setFrameOrigin(NSPoint(x: -9000, y: -4000)); sw.orderBack(nil); target = sw
+            }
+            if arg(2) == "quick", let q = state.quickWorkspace { target = state.windows[ObjectIdentifier(q)]?.window }
+            guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
             if let v = w.contentView { dirty(v) }
@@ -463,6 +495,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NotificationCenter.default.post(name: .tabsChanged, object: nil)
     }
     @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
+    @objc func quickTerminal(_ s: Any?) { _ = state.toggleQuick() }
     @objc func toggleBroadcast(_ s: Any?) { if let ws = state.selected { state.setBroadcast(nil, ws) } }
     @objc func moveWorkspaceToWindow(_ s: Any?) {
         guard let ws = state.selected else { return }
@@ -588,6 +621,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
         win.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         win.addItem(.separator())
+        win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
         win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))
         win.addItem(item("Move Pane to New Workspace", #selector(breakPaneAction(_:))))
         win.addItem(item("Swap Pane with Next", #selector(swapPaneAction(_:))))

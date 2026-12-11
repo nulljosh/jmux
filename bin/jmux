@@ -45,7 +45,9 @@ case "$cmd" in
     host=$1; [ -n "$host" ] || { echo "usage: jmux ssh <host> [--cmd \"...\"]" >&2; exit 1; }
     shift; c=""; [ "${1:-}" = "--cmd" ] && c=${2:-}
     req ssh "$host" "$c" ;;
-  hosts)   req hosts ;;   # saved hosts: ~/.ssh/config plus the ones you've opened
+  hosts)   req hosts ;;
+  theme)   req theme "$@" ;;
+  quick)   req quick "${1:-}" ;;   # jmux quick [status|hotkey]: show or hide the quick terminal   # jmux theme [name | auto <light> <dark> | default]   # saved hosts: ~/.ssh/config plus the ones you've opened
   list|ls)
     if [ "$1" = --json ]; then req list-json; exit; fi
     req list | awk -F'\t' '{ printf "%s %s %-28s %-36s %s %s\n", $1, $2, $3, $4, ($5>0 ? "● " $5 : ""), $7 }' ;;
@@ -178,6 +180,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux notify [title] <body>   ring this pane + sidebar badge
   jmux new [dir] [name] [--cmd "..."]   new workspace, optionally running a command
   jmux ssh <host> [--cmd "..."]         new workspace on a remote machine; its agents' hooks reach jmux
+  jmux quick                   show or hide the quick terminal (quick-terminal = ctrl+grave for a hotkey)
+  jmux theme [name]            print or set the colour theme (auto <light> <dark> follows the Mac)
   jmux hosts                   saved hosts: your ssh config plus the ones you've opened
   jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
   jmux list [--json]           list workspaces (--json: panes, agents, status too)

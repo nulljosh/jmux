@@ -358,6 +358,7 @@ final class PaneView: NSView {
         } else {
             ring.borderWidth = 0
         }
+        dim.backgroundColor = Theme.background.withAlphaComponent(0.35).cgColor
         dim.isHidden = !((dimmed ?? multi) && !focused)
         CATransaction.commit()
         // Split panes get a header naming what runs in each; a lone pane doesn't need one.
@@ -498,8 +499,23 @@ enum Theme {
         fontFamily = nil
         command = nil
         configSources = []
+        themeName = ""
     }
-    static var sidebar: NSColor { background.blended(withFraction: 0.045, of: .white) ?? background }
+    static var sidebar: NSColor {
+        (isLight ? background.blended(withFraction: 0.035, of: .black) : background.blended(withFraction: 0.045, of: .white)) ?? background
+    }
+    /// Light themes get a light window (aqua); everything else stays dark.
+    static var isLight: Bool { isLight(background) }
+    static var appearance: NSAppearance? { NSAppearance(named: isLight ? .aqua : .darkAqua) }
+    /// The colour faint lines and highlights are mixed from: white on dark themes, black on light ones.
+    static var ink: NSColor { isLight ? .black : .white }
+    /// The theme in use, after picking the light or dark half of `theme = light:A,dark:B`.
+    static var themeName = ""
+    /// The Mac's own light or dark setting (JMUX_APPEARANCE overrides it for QA).
+    static var systemIsDark: Bool {
+        if let f = ProcessInfo.processInfo.environment["JMUX_APPEARANCE"] { return f != "light" }
+        return UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+    }
     static let accent = NSColor.controlAccentColor
     static var configSources: [String] = []
     /// Ghostty-style `command`: what each pane runs instead of the login shell.
@@ -547,16 +563,48 @@ enum Theme {
         }
     }
 
+    private static func themeDirs() -> [String] {
+        let home = Home.path
+        let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? "\(home)/.config"
+        return ["\(xdg)/ghostty/themes", "\(xdg)/jmux/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
+                "\(home)/Applications/Ghostty.app/Contents/Resources/ghostty/themes", Bundle.main.resourceURL?.appendingPathComponent("themes").path ?? ""]
+    }
+
+    /// A theme's background, foreground and palette, for the gallery's swatches.
+    static func preview(_ name: String) -> (bg: NSColor, fg: NSColor, palette: [NSColor])? {
+        guard let path = themeDirs().map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }),
+              let text = try? String(contentsOfFile: path) else { return nil }
+        var bg = NSColor.black, fg = NSColor.white
+        var pal = [NSColor](repeating: .gray, count: 16)
+        for (k, v) in parse(text) {
+            switch k {
+            case "background": if let c = color(v) { bg = c }
+            case "foreground": if let c = color(v) { fg = c }
+            case "palette":
+                let parts = v.split(separator: "=", maxSplits: 1)
+                if parts.count == 2, let i = Int(parts[0].trimmingCharacters(in: .whitespaces)), (0..<16).contains(i), let c = color(String(parts[1])) { pal[i] = c }
+            default: break
+            }
+        }
+        return (bg, fg, pal)
+    }
+
+    static func isLight(_ c: NSColor) -> Bool {
+        guard let c = c.usingColorSpace(.sRGB) else { return false }
+        return 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent > 0.5
+    }
+
     private static func applyTheme(_ theme: String, xdg: String, home: String) {
-        // "theme = dark:X,light:Y" → use the dark one (jmux is a dark app).
+        // "theme = light:X,dark:Y" follows the Mac's light or dark setting.
         var name = theme
         if theme.contains(":") {
-            name = theme.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                .first(where: { $0.hasPrefix("dark:") }).map { String($0.dropFirst(5)) } ?? name
+            let parts = theme.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            let want = systemIsDark ? "dark:" : "light:"
+            let pick = parts.first(where: { $0.hasPrefix(want) }) ?? parts.first ?? ""
+            name = pick.firstIndex(of: ":").map { String(pick[pick.index(after: $0)...]).trimmingCharacters(in: .whitespaces) } ?? pick
         }
-        let dirs = ["\(xdg)/ghostty/themes", "\(xdg)/jmux/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
-                    "\(home)/Applications/Ghostty.app/Contents/Resources/ghostty/themes", Bundle.main.resourceURL?.appendingPathComponent("themes").path ?? ""]
-        if let tp = dirs.map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }),
+        themeName = name
+        if let tp = themeDirs().map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }),
            let tt = try? String(contentsOfFile: tp) {
             apply(parse(tt))
         }

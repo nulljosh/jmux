@@ -35,6 +35,8 @@
 - **Type into every pane at once.** ⌥⌘I (or `jmux broadcast on`) sends what you type to every pane in the workspace, each ringed in orange while it's on. Text jmux sends for you, like `jmux send`, still goes to one pane.
 - **Move panes and workspaces around.** Swap a pane with its neighbour, move it into a workspace of its own (`jmux break`) or into another one (`jmux join api`), and give a workspace its own window (Window → Move Workspace to New Window, or `jmux window`). Shells keep running through every move.
 - **Agents on other machines.** `jmux ssh build-box` (or "SSH to build-box" in the palette, which lists your ssh config's hosts and the ones you've opened) opens a workspace there. jmux forwards its socket over the connection and copies its CLI across, so once you run `jmux hooks setup` on that machine, its agents show working, blocked or done in your sidebar and ring like local ones. One sign-in covers both steps.
+- **Themes, light and dark.** Settings shows twelve themes as swatches (Catppuccin, Tokyo Night, GitHub, Dracula, Nord and more, plus any Ghostty theme by name). Light themes get a light window. Turn on "Match the Mac's light and dark mode" and jmux switches with the system (`theme = light:jmux Light,dark:jmux`).
+- **Quick terminal.** `quick-terminal = ctrl+grave` (or the switch in Settings) drops a terminal down from the top of the screen over any app, and the same key hides it. Window → Quick Terminal and `jmux quick` work without a hotkey.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -89,6 +91,7 @@ jmux events | grep blocked                    # follow events: seq, type, worksp
 jmux broadcast on                             # type into every pane of this workspace (off to stop)
 jmux swap; jmux break; jmux join api          # trade places with the next pane; own workspace; into "api"
 jmux window; jmux window main                 # this workspace in its own window; back again
+jmux theme "Tokyo Night"; jmux quick          # switch theme; show or hide the quick terminal
 ```
 
 Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → Agents → Set Up. It adds the hooks below to `~/.claude/settings.json` and a `notify` line to `~/.codex/config.toml`, keeps your other hooks, and saves the old file as `.jmux-backup`. `jmux hooks remove` takes them out again. By hand:
@@ -159,7 +162,9 @@ auto-name = off              # keep folder names
 on-blocked = say "an agent needs you"   # run on an event: on-working, on-blocked, on-idle, on-off, on-notify,
                                         # on-workspace-new, on-workspace-close, on-exit, on-run. The command gets
                                         # JMUX_EVENT, JMUX_WORKSPACE, JMUX_PANE_ID and JMUX_DETAIL
-theme = Catppuccin Mocha     # any Ghostty theme (Catppuccin Mocha ships with jmux)
+theme = Catppuccin Mocha     # any Ghostty theme; twelve ship with jmux (see Settings)
+theme = light:jmux Light,dark:jmux   # follow the Mac's light and dark mode
+quick-terminal = ctrl+grave  # a hotkey that drops a terminal down over any app
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14
 ```

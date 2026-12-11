@@ -164,7 +164,7 @@ private struct Row: View {
                             Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(selected ? Color.white : Color.orange).help("Typing goes to every pane")
                         }
-                        if ws.inWindow {
+                        if ws.inWindow && !ws.quick {
                             Image(systemName: "macwindow").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(secondary.opacity(0.8)).help("In its own window")
                         }
@@ -252,7 +252,7 @@ private struct Row: View {
         if selected { return Color.white.opacity(ws.unreadCount > 0 ? 1 : 0.22) }
         if blocked { return Color.orange }
         if ws.unreadCount > 0 { return Color.accentColor }
-        return ws.color.map { Color.named($0).opacity(0.85) } ?? Color.white.opacity(0.07)
+        return ws.color.map { Color.named($0).opacity(0.85) } ?? Color.primary.opacity(0.07)
     }
     private var badgeText: Color {
         if selected { return ws.unreadCount > 0 ? Color.accentColor : .white }
@@ -466,7 +466,7 @@ private struct ToolButton: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(tint ?? (hover ? Color.primary : Color.secondary))
                 .frame(width: 28, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hover ? 0.08 : 0)))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(hover ? 0.08 : 0)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -231,6 +231,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// Re-read Ghostty + jmux config and re-theme every open pane (fonts, colours); commands apply to new panes.
     func reloadConfig() {
         RemoteServer.shared.apply()
+        applyQuickHotKey()
         Theme.reset()
         Theme.loadConfig()
         for ws in workspaces {
@@ -1031,13 +1032,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     // MARK: persistence — full layout, cwd per pane, names, selection
 
     func save(full: Bool = false) {
-        guard !workspaces.isEmpty else { return }
-        let list: [[String: Any]] = workspaces.map { ws in
+        let kept = workspaces.filter { !$0.quick }
+        guard !kept.isEmpty else { return }
+        let list: [[String: Any]] = kept.map { ws in
             ["name": ws.customName ?? "", "auto": ws.autoName ?? "", "pinned": ws.pinned, "color": ws.color ?? "", "group": ws.group ?? "",
              "layout": ws.root.dict(full: full),
              "focus": ws.panes.firstIndex { $0 === ws.focused } ?? 0]
         }
-        let sel = selected.flatMap { s in workspaces.firstIndex { $0 === s } } ?? 0
+        let sel = selected.flatMap { s in kept.firstIndex { $0 === s } } ?? 0
         let obj: [String: Any] = ["version": 1, "selected": sel, "workspaces": list]
         if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted]) {
             try? data.write(to: sessionURL, options: .atomic)
