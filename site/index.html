@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#fleet">New in jmux 14: every Mac's agents in one sidebar <span aria-hidden="true">›</span></a>
+      <a class="news" href="#plugins">New in jmux 15: plugins, a few lines of shell each <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -136,7 +136,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>402</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>417</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -303,7 +303,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="install">
+  <section class="chapter alt center" id="plugins">
+    <div class="wrap">
+      <p class="label reveal">Plugins</p>
+      <h2 class="reveal">Your sidebar, your scripts.</h2>
+      <p class="intro reveal">Drop a script in the plugins folder and it runs for every workspace, in that workspace's folder, as often as its name says. Whatever it prints first becomes a badge on the row: CI status, open TODOs, a deploy that's waiting. The lines after it become actions you can run from a right-click or the palette.</p>
+      <div class="shot mid reveal">
+        <img src="img/plugins.png" width="2200" height="1120" alt="jmux with four workspaces: acme-api with CI passed and 4 todos badges, docs site with CI running, ios app with CI failed and 2 todos, and the terminal showing the eight-line todo plugin" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -322,7 +333,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="compare">
+  <section class="chapter alt center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -341,7 +352,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="faq">
+  <section class="chapter" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
