@@ -99,6 +99,18 @@
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h16v20H8z"/><path d="M12 12h8M12 16h8M12 20h5"/></svg>
           <h3>Waits that work.</h3><p><code>jmux wait</code> blocks until an agent is idle or blocked, so scripts can hand work from one agent to the next.</p>
         </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="14" rx="2"/><path d="M12 26h8M16 20v6"/></svg>
+          <h3>On other machines.</h3><p><code>jmux ssh build-box</code> opens a workspace there, and its agents report back to your sidebar like local ones.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 4 8 18h8l-2 10 10-14h-8z"/></svg>
+          <h3>Run on events.</h3><p><code>on-blocked = say "needs you"</code> in the config runs a command whenever an agent gets stuck, finishes or exits.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="11"/><path d="M16 10v6l4 3"/></svg>
+          <h3>Know their state.</h3><p>Every pane shows working, needs you or idle, in the sidebar and its header. A workspace with a blocked agent turns orange.</p>
+        </div>
       </div>
     </div>
   </section>
