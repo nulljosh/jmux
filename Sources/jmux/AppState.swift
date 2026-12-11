@@ -44,6 +44,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     let meter = PlanMeter()
     /// Every Claude Code session on this Mac (Vault.swift).
     lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))
+    /// Other Macs' agents in this sidebar (Fleet.swift).
+    lazy var fleet = Fleet(file: supportDir.appendingPathComponent("fleet.json"))
     var planTimer: Timer?
     /// The checklist being worked through by agents (Tasks.swift).
     var taskRun: TaskRun?

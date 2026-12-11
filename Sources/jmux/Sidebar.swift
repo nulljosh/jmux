@@ -68,7 +68,9 @@ struct Sidebar: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.bottom, 8)
+                FleetSidebar(fleet: state.fleet) { m, w in (NSApp.delegate as? AppDelegate)?.showFleetPane(m, w) }
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 8)
             }
             PlanMeterView(state: state, meter: state.meter)
 

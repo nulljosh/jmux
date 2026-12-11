@@ -878,6 +878,52 @@ i=0; until $CLI read "$SV" | tr -d '\n' | grep -q "You are supervising" || [ $i 
 check "...the supervisor in its own workspace, with the commands it needs" "$($CLI read "$SV" | tr -d '\n')" "You are supervising coding agents.*jmux tasks merge <number>"
 for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w.get('group') in ('TODO.md','NEXT.md')]"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
 
+# 14.0: the fleet: a second jmux plays another Mac; its agents join this sidebar, to read, allow, answer and type to
+FB="$DIR/fleetb"; mkdir -p "$FB/cfg/jmux" "$FB/qa"; FPORT=$((40000 + $$ % 9000))
+printf 'remote = true\nremote-port = %s\n' "$FPORT" > "$FB/cfg/jmux/config"
+BJ() { JMUX_SOCKET="$FB/qa/jmux.sock" $CLI "$@"; }
+bagent() { BJ list --json | python3 -c "import json,sys; print([p.get('agent','off') for w in json.load(sys.stdin) for p in w['panes'] if p['id']=='$1'][0])"; }
+JMUX_QA_DIR="$FB/qa" JMUX_SOCKET="$FB/qa/jmux.sock" XDG_CONFIG_HOME="$FB/cfg" "$APP" >>"$FB/log" 2>&1 & FBPID=$!
+i=0; until BJ remote 2>/dev/null | grep -q "^$FPORT" || [ $i -gt 100 ]; do sleep 0.1; i=$((i+1)); done
+BA=$(BJ list --json | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['panes'][0]['id'])")
+BJ rename "docs agent" >/dev/null
+BJ new /tmp "api tests" >/dev/null; BJ new /tmp "plain shell" >/dev/null; sleep 1
+BW=$(BJ list --json | python3 -c "import json,sys; print(json.load(sys.stdin)[1]['panes'][0]['id'])")
+BJ send "clear; printf 'Do you want to proceed?\\n 1. Yes\\n 2. No\\n'\\n" "$BA" >/dev/null
+BJ agent blocked "$BA" >/dev/null; BJ status "Run ./publish.sh --prod?" "$BA" >/dev/null
+BJ agent working "$BW" >/dev/null; BJ status "Running the auth suite" "$BW" >/dev/null
+LINK=$(BJ remote | cut -f2 | sed 's/n=[^&]*/n=M4%20mini/; s/h=[^&]*/h=127.0.0.1/')
+EH=$($CLI events head)
+check "a fleet link has to be a pairing link" "$($CLI fleet add nonsense)" "^error: that isn't a jmux pairing link"
+check "another Mac joins with its pairing link" "$($CLI fleet add "$LINK")" "^added	M4 mini$"
+i=0; until [ "$($CLI fleet machines | cut -f2)" = online ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
+check "...it's online, with its agents counted" "$($CLI fleet machines | cut -f1,2,4,5)" "^M4 mini	online	2	1$"
+check "...and its agents join the list, the one that needs you first" "$($CLI fleet | cut -f1-3 | tr '\t\n' '|;')" "^M4 mini|docs agent|blocked;M4 mini|api tests|working;$"
+check "...a plain shell on it stays out of the list" "$($CLI fleet | grep -c 'plain shell')" "^0$"
+check "...the key is kept readable by you alone" "$(stat -f %Lp "$DIR/fleet.json")" "^600$"
+check "a remote agent waiting on you rings here" "$($CLI events --once --since $EH | grep fleet-blocked | cut -f2,5-)" "^fleet-blocked	M4 mini · docs agent · Run ./publish.sh --prod?$"
+check "its screen reads back here" "$($CLI fleet read M4 "$BA")" "Do you want to proceed?"
+check "allow answers it on the other Mac" "$($CLI fleet decide M4 allow "$BA")|$(bagent "$BA")" "^ok|working$"
+$CLI fleet tick >/dev/null
+check "...and the list follows" "$($CLI fleet | grep 'docs agent' | cut -f3)" "^working$"
+BJ agent blocked "$BA" >/dev/null
+$CLI fleet tick >/dev/null
+check "a reply goes to the agent as its answer" "$($CLI fleet decide M4 reply "$BA" 'use staging')" "^ok$"
+sleep 0.5
+check "...typed into its pane" "$(BJ read "$BA" | tr -d '\n')" "use staging"
+check "a remote agent opens in its own window" "$($CLI fleet show M4 'api tests')" "^ok$"
+sleep 2; $CLI snapshot "$SHOTS/fleet-pane.png" fleet >/dev/null
+check "...showing its screen" "$(test -s "$SHOTS/fleet-pane.png" && echo yes)" "^yes$"
+check "typing to a working agent sends the line" "$($CLI fleet send M4 "$BW" 'echo fleet-$((6*7))\r')" "^ok$"
+sleep 0.8
+check "...and it runs there" "$(BJ read "$BW" | grep -c '^fleet-42$')" "^1$"
+BJ agent blocked "$BA" >/dev/null; $CLI fleet tick >/dev/null; sleep 0.5
+$CLI snapshot "$SHOTS/fleet.png" >/dev/null
+kill $FBPID 2>/dev/null; wait $FBPID 2>/dev/null
+i=0; until [ "$($CLI fleet machines | cut -f2)" = offline ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
+check "a Mac that goes away shows offline, and its agents leave" "$($CLI fleet machines | cut -f2,4)|$($CLI fleet | grep -c .)" "^offline	0|0$"
+check "removing a Mac forgets it" "$($CLI fleet remove M4)|$($CLI fleet machines)" "^removed	M4 mini|$"
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var server: SocketServer!
     let palette = PaletteController()
     var vaultWindow: VaultWindowController?
+    var fleetWindow: FleetPaneWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let self else { return reply("error") }
             if f.first == "browser" { self.browserCommand(f, reply: reply) }
             else if f.first == "vault" { self.vaultCommand(f, reply: reply) }
+            else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
             else if f.first == "events" {
                 // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
                 if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }
@@ -47,6 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             reply(self.handle(f))
         }
         RemoteServer.shared.apply()
+        state.fleet.onBlocked = { [weak self] m, w in self?.state.fleetBlocked(m, w) }
+        state.fleet.start()
+        state.fleet.pollAll()
         state.startPortScan()
         let c = UNUserNotificationCenter.current()
         c.delegate = self
@@ -416,6 +421,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 sw.setFrameOrigin(NSPoint(x: -9000, y: -4000)); sw.orderBack(nil); target = sw
             }
             if arg(2) == "quick", let q = state.quickWorkspace { target = state.windows[ObjectIdentifier(q)]?.window }
+            if arg(2) == "fleet", AppState.qa, let fw = fleetWindow?.window {
+                fw.setFrameOrigin(NSPoint(x: -9000, y: -7000)); fw.orderBack(nil); target = fw
+            }
             if arg(2) == "vault", AppState.qa, let vw = vaultWindow?.window {
                 vw.setFrameOrigin(NSPoint(x: -9000, y: -6000)); vw.orderBack(nil); target = vw
             }
