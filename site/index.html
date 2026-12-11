@@ -36,6 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
+      <a class="news" href="#more">New in jmux 10: GPU rendering and kitty graphics <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -135,7 +136,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>305</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>323</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -229,6 +230,18 @@ on-blocked = say "an agent needs you"</pre>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8z"/><path d="m12 16 3 3 6-6"/></svg>
           <h3>Stays on your Mac.</h3><p>No account, no telemetry. The iPhone link stays on your network, and the only internet call is <code>gh</code>, if you use it.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3"/><path d="M12 3v4M20 3v4M12 25v4M20 25v4M3 12h4M3 20h4M25 12h4M25 20h4"/></svg>
+          <h3>GPU rendering.</h3><p>Turn on <code>renderer = metal</code> and panes draw on the GPU. CoreText stays the default.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="24" height="18" rx="3"/><circle cx="11" cy="13" r="2"/><path d="m28 21-7-7-11 11"/></svg>
+          <h3>Kitty graphics and keys.</h3><p>Images show inline, and apps that ask get Shift+Return, Ctrl+I and Escape as keys of their own.</p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16s5-9 13-9 13 9 13 9-5 9-13 9S3 16 3 16z"/><circle cx="16" cy="16" r="4"/></svg>
+          <h3>Draws only what you see.</h3><p>A covered or minimized window stops drawing, and hidden panes never draw. Their shells keep running.</p>
         </div>
       </div>
     </div>
