@@ -188,3 +188,6 @@ thead th{font-weight:600}tbody th{font-weight:400;color:var(--text-2)}
 .news:hover{background:rgba(10,132,255,.14)}
 .settings-shot.narrow{width:min(300px,80vw)}
 .shot.mid{width:min(960px,94vw)}
+.shot.pair{padding-bottom:14%}
+.shot.pair img.over{position:absolute;width:56%;right:-6%;bottom:0}
+@media (max-width:734px){.shot.pair{padding-bottom:var(--s16)}.shot.pair img.over{position:static;width:640px;margin-top:var(--s16)}}
