@@ -283,6 +283,15 @@ extension AppDelegate {
                 }
             }
         }
+        if let ws = state.selected {
+            for b in ws.plugins {
+                for (i, it) in b.items.enumerated() where it.action != nil {
+                    items.append(PaletteItem(title: it.title, subtitle: b.text.isEmpty ? b.plugin : "\(b.plugin) · \(b.text)", symbol: "puzzlepiece.extension") { [weak self] in
+                        self?.state.pluginAction(ws, plugin: b.plugin, item: i + 1)
+                    })
+                }
+            }
+        }
         for it in state.taskRun?.items ?? [] where it.state == .done {
             items.append(PaletteItem(title: "Merge Task: \(it.text)", subtitle: it.branch, symbol: "arrow.triangle.merge", shortcut: nil) { [weak self] in
                 _ = self?.state.mergeTask(it.n)

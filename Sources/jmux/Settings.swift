@@ -135,6 +135,7 @@ struct SettingsView: View {
             HooksSection()
             RemoteSection()
             if let f = (NSApp.delegate as? AppDelegate)?.state.fleet { FleetSection(fleet: f) }
+            if let s = (NSApp.delegate as? AppDelegate)?.state { PluginsSection(state: s) }
             UpdateSection()
         }
         .formStyle(.grouped)

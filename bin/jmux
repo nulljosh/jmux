@@ -184,6 +184,8 @@ case "$cmd" in
     [ -n "$f" ] && line="$line · 5h $f%"
     [ -n "$s" ] && line="$line · 7d $s%"
     printf '%s\n' "$line" ;;
+  plugins) # jmux plugins [show [ws] | run [name] [ws] | do <plugin> <n> [ws] | new <name> | dir]
+    req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
   tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] | merge N | discard N | stop]
@@ -274,6 +276,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
   jmux statusline [-- cmd]     Claude Code status line: feeds the plan meter, then runs your own
+  jmux plugins new todo         a starter plugin: a script whose first line is a badge on each workspace's row
+  jmux plugins [show|run|do]   what's installed; one row's badges and actions; run again now; do action N
   jmux fleet add <link>         another Mac's agents in this sidebar (its Settings → iPhone → Copy Link)
   jmux fleet [machines]        every agent on every Mac: machine, workspace, state, pane, status
   jmux fleet decide <mac> allow <pane> | send <mac> <pane> <text> | read <mac> <pane>

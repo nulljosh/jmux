@@ -47,6 +47,9 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// Other Macs' agents in this sidebar (Fleet.swift).
     lazy var fleet = Fleet(file: supportDir.appendingPathComponent("fleet.json"))
     var planTimer: Timer?
+    /// Scripts that add badges and actions to rows (Plugins.swift).
+    let plugins = PluginHost()
+    var pluginTimer: Timer?
     /// The checklist being worked through by agents (Tasks.swift).
     var taskRun: TaskRun?
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }

@@ -925,6 +925,57 @@ i=0; until [ "$($CLI fleet machines | cut -f2)" = offline ] || [ $i -gt 60 ]; do
 check "a Mac that goes away shows offline, and its agents leave" "$($CLI fleet machines | cut -f2,4)|$($CLI fleet | grep -c .)" "^offline	0|0$"
 check "removing a Mac forgets it" "$($CLI fleet remove M4)|$($CLI fleet machines)" "^removed	M4 mini|$"
 
+# 15.0: plugins: scripts in the config folder add badges and actions to each workspace's row, on their own clock
+PD="$DIR/cfg/jmux/plugins"; mkdir -p "$PD"
+PR="$DIR/prepo"; mkdir -p "$PR"; git -C "$PR" init -q -b main; git -C "$PR" -c user.name=qa -c user.email=qa@example.invalid commit -q --allow-empty -m init
+printf 'a\n// TODO one\n// TODO two\n' > "$PR/a.js"; touch "$PR/.qa-plugin-repo"
+cat > "$PD/todo.1s.sh" <<'P'
+#!/bin/sh
+[ -f .qa-plugin-repo ] || exit 0
+n=$(cat *.js | grep -c TODO)
+echo "$n todos | color=orange help=TODO lines here"
+echo "---"
+echo "List them | send=grep -n TODO a.js"
+echo "Mark it | run=touch plugin-ran"
+echo "Open the board | href=https://example.com/board"
+echo "Just a label"
+P
+printf '#!/bin/sh\necho "$JMUX_WORKSPACE_NAME on ${JMUX_BRANCH:-none} | color=blue"\n' > "$PD/where.2s.sh"
+printf '#!/bin/sh\necho boom >&2\nexit 3\n' > "$PD/broken.1s.sh"
+printf 'echo not a plugin\n' > "$PD/README.txt"
+chmod +x "$PD/todo.1s.sh" "$PD/where.2s.sh" "$PD/broken.1s.sh"
+$CLI new "$PR" plugrepo >/dev/null; sleep 1.5
+pbadges() { $CLI list --json | python3 -c "import json,sys; print('|'.join(p['text'] for w in json.load(sys.stdin) if w['name']=='$1' for p in w.get('plugins',[])))"; }
+check "plugins are the scripts in the folder, each on its own clock" "$($CLI plugins | cut -f1,2 | tr '\t\n' ':,')" "^broken:1,todo:1,where:2,$"
+$CLI plugins run >/dev/null
+check "...each puts a badge on the workspace's row" "$(pbadges plugrepo)" "^2 todos|plugrepo on main$"
+check "...run in that workspace's folder, so another row gets its own" "$($CLI plugins show 1 | grep -c '^todo')" "^0$"
+printf '// TODO three\n' >> "$PR/a.js"
+i=0; until [ "$(pbadges plugrepo)" = "3 todos|plugrepo on main" ] || [ $i -gt 20 ]; do sleep 0.25; i=$((i+1)); done
+check "...and keeps up as things change" "$(pbadges plugrepo)" "^3 todos|plugrepo on main$"
+check "lines after --- are the badge's actions" "$($CLI plugins show plugrepo | grep '^	' | cut -f2-4 | tr '\t\n' ' ;')" "^1 List them send;2 Mark it run;3 Open the board href;4 Just a label -;$"
+EH=$($CLI events head)
+check "a run action runs in the workspace's folder" "$($CLI plugins do todo 2 plugrepo)" "^ok$"
+i=0; until [ -f "$PR/plugin-ran" ] || [ $i -gt 20 ]; do sleep 0.25; i=$((i+1)); done
+check "...and it happened" "$(test -f "$PR/plugin-ran" && echo yes)" "^yes$"
+$CLI plugins do todo 1 plugrepo >/dev/null; sleep 0.8
+check "a send action types into the workspace's pane" "$($CLI read plugrepo)" "4:// TODO three"
+$CLI plugins do todo 3 plugrepo >/dev/null
+check "an href action opens the link" "$($CLI events --once --since $EH | grep plugin-open | cut -f5)" "^https://example.com/board$"
+check "a line with no action is only a label" "$($CLI plugins do todo 4 plugrepo)" "^error: that line has no action$"
+check "a failing plugin says why, and shows no badge" "$($CLI plugins | grep '^broken' | cut -f4)|$($CLI list --json | grep -c '\"name\":\"broken\"')" "^boom|0$"
+printf '#!/bin/sh\nsleep 5\necho late\n' > "$PD/slow.1s.sh"; chmod +x "$PD/slow.1s.sh"; printf 'plugin-timeout = 1\n' >> "$DIR/cfg/jmux/config"
+$CLI plugins run slow plugrepo >/dev/null
+check "a plugin that hangs is stopped" "$($CLI plugins | grep '^slow' | cut -f4)" "^timed out after 1s$"
+rm -f "$PD/slow.1s.sh"; sed -i '' '/^plugin-timeout/d' "$DIR/cfg/jmux/config"
+$CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='plugrepo'][0])")" >/dev/null; sleep 0.8
+check "a row's actions are in the palette" "$($CLI palette 'list them' | head -1)" "^List them"
+$CLI snapshot "$SHOTS/plugins.png" >/dev/null
+rm -f "$PD/where.2s.sh"; sleep 1.5
+check "removing a plugin takes its badges away" "$(pbadges plugrepo)" "^3 todos$"
+check "plugins new writes a starter, ready to run" "$($CLI plugins new mine)|$(test -x "$PD/mine.30s.sh" && echo x)" "/plugins/mine.30s.sh|x$"
+rm -f "$PD"/*; $CLI key w cmd,shift >/dev/null; sleep 0.5
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

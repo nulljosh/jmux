@@ -40,6 +40,7 @@ struct Sidebar: View {
                         .onDrop(of: [.text], delegate: ReorderDrop(target: ws, state: state, dragging: $dragging))
                         .contextMenu {
                             Button("Rename…") { draft = ws.displayName; renaming = ws }
+                            PluginMenus(ws: ws, state: state)
                             if let it = state.taskRun?.item(ws) {
                                 Button("Merge Task") { _ = state.mergeTask(it.n) }.disabled(it.state != .done)
                                 Button("Discard Task…") { if Self.confirmDiscard(it.text) { _ = state.discardTask(it.n) } }
@@ -250,6 +251,7 @@ private struct Row: View {
                         if ws.ports.count > 4 { Text("+\(ws.ports.count - 4)").font(.system(size: 10)).foregroundStyle(secondary) }
                     }
                 }
+                PluginBadges(badges: ws.plugins, selected: selected)
                 status
                 if let v = ws.panes.lazy.compactMap(\.progress).first {
                     ProgressView(value: v)

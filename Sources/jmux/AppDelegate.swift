@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if f.first == "browser" { self.browserCommand(f, reply: reply) }
             else if f.first == "vault" { self.vaultCommand(f, reply: reply) }
             else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
+            else if f.first == "plugins" { self.pluginsCommand(f, reply: reply) }
             else if f.first == "events" {
                 // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
                 if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }
@@ -52,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         state.fleet.onBlocked = { [weak self] m, w in self?.state.fleetBlocked(m, w) }
         state.fleet.start()
         state.fleet.pollAll()
+        state.startPlugins()
         state.startPortScan()
         let c = UNUserNotificationCenter.current()
         c.delegate = self
@@ -74,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// A pane by id; or a workspace by number or name (its most urgent agent pane, else its focused pane).
     /// An id that matches nothing is nil, so `wait` on a closed pane ends instead of watching another one.
-    private func targetPane(_ id: String?) -> Pane? {
+    func targetPane(_ id: String?) -> Pane? {
         guard let id, !id.isEmpty else { return state.selected?.focused }
         for ws in state.workspaces { if let p = ws.panes.first(where: { $0.id.uuidString == id }) { return p } }
         let ws = Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
@@ -313,6 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 if let n = ws.lastNote { w["note"] = n.body.isEmpty ? n.title : n.body }
                 if let v = state.meter.points[ws.id] { w["plan"] = (v * 10).rounded() / 10 }
                 if let t = ws.taskNote { w["task"] = t }
+                if !ws.plugins.isEmpty { w["plugins"] = ws.plugins.map { ["name": $0.plugin, "text": $0.text, "color": $0.color ?? ""] } }
                 w["panes"] = ws.panes.map { p -> [String: Any] in
                     var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]
                     if let a = p.agent { d["agent"] = a.rawValue }

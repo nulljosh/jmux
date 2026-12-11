@@ -70,6 +70,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 12.0.0 | Session vault: every Claude Code session searchable (prompts and replies); resume, fork, or fork from any prompt | done |
 | 13.0.0 | Tasks: a checklist becomes agents in worktrees, a few at a time; merge ticks the line, conflicts back out; a supervisor agent | done |
 | 14.0.0 | Fleet: other Macs' agents in the sidebar over the iPhone link; read, allow, deny, reply and type from here | done |
+| 15.0.0 | Plugins: scripts that put badges and actions on each workspace's row, xbar-style; CI and TODO examples | done |
 
 ## Toward v100 (big bets)
 
@@ -77,7 +78,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 - ~~One window for a fleet: this Mac, the M4 mini and the Pi as remote owners, with one combined agent list.~~ Shipped in 14.0.0 for Macs; the Pi needs a jmux that runs on Linux first.
 - iPhone companion: push, inline replies and approvals.
 - ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.
-- Scriptable sidebars, a right-side dock for TUIs, plugins.
+- ~~Scriptable sidebars~~ and plugins shipped in 15.0.0; a right-side dock for TUIs next.
 - Agents that see and touch apps: simulator pane, computer-use helper.
 - ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.
 
