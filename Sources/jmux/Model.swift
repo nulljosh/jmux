@@ -19,6 +19,8 @@ final class Pane: ObservableObject, Identifiable {
     let id = UUID()
     /// A small number for this run, tmux-style (%N in $TMUX_PANE).
     let num: Int = { Pane.counter += 1; return Pane.counter }()
+    /// Set while the pane's output is being recorded (Record.swift).
+    var recorder: Recorder?
     static var counter = 0
     weak var workspace: Workspace?
     @Published var title: String = ""

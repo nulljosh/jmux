@@ -97,6 +97,13 @@ final class TermView: LocalProcessTerminalView {
     var onShellPid: ((pid_t) -> Void)?
     /// What you typed (keys and pastes, not text jmux sends for you), for Broadcast Input.
     var onInput: ((ArraySlice<UInt8>) -> Void)?
+    /// Everything the shell prints, for recordings.
+    var onOutput: ((ArraySlice<UInt8>) -> Void)?
+
+    override func dataReceived(slice: ArraySlice<UInt8>) {
+        super.dataReceived(slice: slice)
+        onOutput?(slice)
+    }
     /// True while a key event is being handled (set by FocusWindow, and by QA's synthetic typing).
     static var typing = false
 

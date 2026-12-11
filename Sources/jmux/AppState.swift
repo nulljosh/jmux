@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.pwr_mgt
 import SwiftTerm
 import UserNotifications
 
@@ -37,6 +38,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     let eventLog = EventLog()
     /// Workspaces moved to a window of their own (Panes.swift).
     var windows: [ObjectIdentifier: WorkspaceWindowController] = [:]
+    /// The power assertion that keeps the Mac awake while agents work (Record.swift).
+    var awakeAssertion: IOPMAssertionID = 0
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -213,9 +216,11 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func closePane(_ p: Pane) {
         guard let ws = p.workspace else { return }
         remember(p, workspace: ws)
+        if p.recorder != nil { _ = stopRecording(p) }
         killSession(p)
         p.view.term.terminate()
         notes.removeAll { $0.pane === p }
+        defer { updateKeepAwake() }
         guard ws.root.remove(p) else { closeWorkspace(ws, record: false); return }
         if ws.zoomed === p { ws.zoomed = nil }
         if ws.focused === p { ws.focused = ws.panes.first! }
@@ -563,6 +568,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func setAgent(_ s: AgentState?, pane p: Pane) {
         guard p.agent != s else { return }
         p.agent = s
+        updateKeepAwake()
         emit(s?.rawValue ?? "off", pane: p, detail: s == .blocked ? (p.workspace?.lastNote?.body ?? "") : (p.status ?? ""))
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }

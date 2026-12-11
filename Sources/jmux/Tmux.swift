@@ -194,7 +194,7 @@ extension AppState {
         guard let e, !e.isEmpty else { return "" }
         return e.split(separator: "\n").compactMap { kv -> String? in
             guard let eq = kv.firstIndex(of: "="), kv[..<eq].allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
-            return "export \(kv[..<eq])=\(shq(String(kv[kv.index(after: eq)...]))); "
+            return "export \(String(kv[..<eq]))=\(shq(String(kv[kv.index(after: eq)...]))); "
         }.joined()
     }
 

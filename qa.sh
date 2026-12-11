@@ -651,6 +651,31 @@ check "...and goes away when removed" "$($CLI quick hotkey)" "^off$"
 $CLI select "$($CLI list | grep -n ' Quick ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3
 check "closing it removes the quick terminal" "$($CLI quick status)" "^none$"
 
+# Keep the Mac awake while agents work; record a pane as an asciicast (9.2)
+$CLI new "$DIR" rec >/dev/null; sleep 0.8
+RP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='rec'][0])")
+AW0=$($CLI awake | cut -f2 | cut -d' ' -f1); AW0=${AW0:-0}; [ "$($CLI awake)" = off ] && AW0=0
+$CLI agent working "$RP" >/dev/null
+check "a working agent keeps the Mac awake" "$($CLI awake)" "^on	$((AW0+1)) working$"
+check "...with a power assertion macOS can see" "$(pmset -g assertions | grep -c 'jmux: agents are working')" "^[1-9]"
+$CLI agent idle "$RP" >/dev/null
+if [ "$AW0" = 0 ]; then check "...and lets it sleep once none are" "$($CLI awake)" "^off$"; else check "...and counts down as they stop" "$($CLI awake)" "	$AW0 working$"; fi
+check "record start writes where you say" "$($CLI record start "$DIR/rec.cast")" "rec.cast$"
+check "record status shows it" "$($CLI record status)" "^recording	"
+$CLI type 'echo rec-$((6*7)) héllo\r' >/dev/null
+i=0; until $CLI read "$RP" | grep -q "^rec-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+sleep 0.5
+check "record stop gives back the file" "$($CLI record stop)" "rec.cast$"
+check "...an asciicast v2 with the output, accents intact" "$(python3 -c "
+import json,sys
+lines=open('$DIR/rec.cast',encoding='utf-8').read().splitlines()
+h=json.loads(lines[0]); ev=[json.loads(l) for l in lines[1:]]
+out=''.join(e[2] for e in ev if e[1]=='o')
+ok=h['version']==2 and h['width']>0 and all(isinstance(e[0],float) or isinstance(e[0],int) for e in ev) and 'rec-42 héllo' in out
+print('ok' if ok else 'bad %r %r' % (h, out[-200:]))")" "^ok$"
+check "...and stops recording" "$($CLI record status)" "^off$"
+$CLI key w cmd,shift >/dev/null; sleep 0.3
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

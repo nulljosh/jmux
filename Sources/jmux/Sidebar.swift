@@ -164,6 +164,10 @@ private struct Row: View {
                             Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(selected ? Color.white : Color.orange).help("Typing goes to every pane")
                         }
+                        if ws.panes.contains(where: { $0.recorder != nil }) {
+                            Image(systemName: "record.circle").font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(selected ? Color.white : Color.red).help("Recording")
+                        }
                         if ws.inWindow && !ws.quick {
                             Image(systemName: "macwindow").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(secondary.opacity(0.8)).help("In its own window")

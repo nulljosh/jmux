@@ -289,6 +289,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .failure(let e): return "error: \(e.message)"
             }
         case "hosts": return state.sshHosts().joined(separator: "\n")
+        case "record": // record [start [file] | stop | status] [pane]
+            guard let p = targetPane(arg(3)) else { return "error: can't find pane" }
+            switch arg(1) ?? "status" {
+            case "start": return state.startRecording(p, to: arg(2).flatMap { $0.isEmpty ? nil : $0 })
+            case "stop": return state.stopRecording(p)
+            default: return p.recorder.map { "recording\t\($0.url.path)" } ?? "off"
+            }
+        case "awake": return state.awakeStatus
         case "quick": // quick [status|hotkey]: show or hide the quick terminal
             switch arg(1) ?? "" {
             case "status":
@@ -496,6 +504,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
     @objc func zoomPane(_ s: Any?) { state.toggleZoom() }
     @objc func quickTerminal(_ s: Any?) { _ = state.toggleQuick() }
+    @objc func recordPane(_ s: Any?) {
+        guard let p = state.selected?.focused else { return }
+        if p.recorder != nil {
+            let path = state.stopRecording(p)
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        } else { _ = state.startRecording(p) }
+    }
     @objc func toggleBroadcast(_ s: Any?) { if let ws = state.selected { state.setBroadcast(nil, ws) } }
     @objc func moveWorkspaceToWindow(_ s: Any?) {
         guard let ws = state.selected else { return }
@@ -622,6 +637,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         win.addItem(.separator())
         win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
+        win.addItem(item("Record Pane", #selector(recordPane(_:))))
         win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))
         win.addItem(item("Move Pane to New Workspace", #selector(breakPaneAction(_:))))
         win.addItem(item("Swap Pane with Next", #selector(swapPaneAction(_:))))
