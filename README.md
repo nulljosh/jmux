@@ -39,6 +39,7 @@
 - **Quick terminal.** `quick-terminal = ctrl+grave` (or the switch in Settings) drops a terminal down from the top of the screen over any app, and the same key hides it. Window → Quick Terminal and `jmux quick` work without a hotkey.
 - **Stays awake for your agents.** While any agent is working, jmux keeps the Mac from idle-sleeping (the display can still sleep), and lets go when they're done. `keep-awake = false` turns it off; `jmux awake` says whether it's on.
 - **Record a pane.** Window → Record Pane (or `jmux record start`) saves a pane's output as an asciicast in ~/Movies/jmux, ready for `asciinema play` or to share.
+- **Tasks.** Point jmux at a checklist (`jmux tasks start TODO.md`, or File → Start Tasks from Checklist…) and each open `- [ ]` line gets its own git worktree, workspace and agent, three at a time (`--max`). The sidebar groups them under the file with a running count, and a finished task's row says what it changed. Merge one (right-click, the palette, or `jmux tasks merge 2`) and it lands as a merge commit with its line ticked; a conflict backs out and says which files. Discard throws a task's worktree and branch away. `--supervisor` starts one more agent that's told how to review and merge the rest with jmux's own commands. `tasks-agent = claude` sets the agent; `on-task-done` and friends run as tasks move.
 - **Session vault.** Window → Session Vault (⇧⌘J) lists every Claude Code session on this Mac, newest first, and searches what you asked and what Claude answered. Resume one in a new workspace in its own folder, fork it, or fork it from any earlier prompt: jmux writes a new session holding everything before that prompt, and Claude picks up from there. The original is only read. `jmux vault` does the same from the shell.
 - **Claude plan meter.** The foot of the sidebar shows how much of your Claude plan's 5-hour and weekly limits is used, and which workspaces used it: jmux splits each rise in the 5-hour meter by what each workspace's agents spent. `jmux hooks setup` routes Claude Code's status line through `jmux statusline`, which feeds the meter and then runs your own status line, so what you see doesn't change.
 - **Held near the limit.** Past 95% (`usage-hold = 90`, or Settings), a new prompt to any agent is held: Claude Code shows why, the workspace says "Held until the reset", and jmux types it in by itself when the plan resets. Send it again to go now. Messages between agents wait too, and `on-limit` and `on-reset` automations run as it crosses.
@@ -101,6 +102,8 @@ jmux swap; jmux break; jmux join api          # trade places with the next pane;
 jmux window; jmux window main                 # this workspace in its own window; back again
 jmux theme "Tokyo Night"; jmux quick          # switch theme; show or hide the quick terminal
 jmux record start demo.cast; jmux record stop # record this pane as an asciicast
+jmux tasks start TODO.md --max 2 --supervisor # an agent per open "- [ ]" line, each in a worktree
+jmux tasks; jmux tasks merge 1                # how they're doing; merge a done one (ticks its line)
 jmux vault search flaky login; jmux vault show 3f7514f8   # find a past session; its prompts, numbered
 jmux vault open 3f7514f8 4                    # fork it from prompt 4 into a new workspace
 jmux usage; jmux usage workspaces             # the Claude plan meter; who used this 5-hour window
@@ -181,6 +184,7 @@ quick-terminal = ctrl+grave  # a hotkey that drops a terminal down over any app
 keep-awake = false           # let the Mac sleep even while agents work
 renderer = metal             # draw panes on the GPU
 usage-hold = 90              # hold new prompts at 90% of the plan (default 95; off never holds)
+tasks-agent = claude --permission-mode acceptEdits   # what each task runs, with the task as its last argument
 usage-file = ~/.claude/usage.json  # or read the plan meter from a file your own status line saves
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14

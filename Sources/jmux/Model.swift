@@ -294,6 +294,8 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var pinned = false
     /// Typing in one pane types in every pane of the workspace (Broadcast Input, ⌥⌘I).
     @Published var broadcast = false
+    /// A task run's line for this workspace (Tasks.swift): "Done · +12 −3 · ready to merge", a conflict.
+    @Published var taskNote: String?
     /// Shown in a window of its own rather than the main window.
     @Published var inWindow = false
     /// The quick terminal's workspace (QuickTerminal.swift): not saved, gone after a relaunch.

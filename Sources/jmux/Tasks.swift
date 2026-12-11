@@ -1,0 +1,285 @@
+import AppKit
+import UniformTypeIdentifiers
+
+/// 13.0: tasks. A checklist becomes a crew: each open `- [ ]` line gets its own git worktree, workspace and agent,
+/// a few at a time. jmux follows them (working, needs you, done), and a finished task is merged back in one step,
+/// which also ticks its line, or discarded. An optional supervisor agent gets a prompt that tells it how to run
+/// the rest with jmux's own commands.
+final class TaskRun {
+    enum State: String { case queued, running, blocked, done, merged, discarded }
+
+    final class Item {
+        let n: Int
+        let text: String
+        let line: Int        // index in the plan file, to tick it off
+        let branch: String
+        var state: State = .queued
+        var worked = false   // has the agent started on it?
+        var note = ""
+        weak var ws: Workspace?
+        var path = ""        // the worktree
+        init(n: Int, text: String, line: Int, branch: String) { self.n = n; self.text = text; self.line = line; self.branch = branch }
+    }
+
+    let plan: String
+    let repo: String
+    let base: String
+    let agent: String
+    let max: Int
+    var items: [Item] = []
+    var group: String { (plan as NSString).lastPathComponent }
+    var supervisor: Workspace?
+
+    init(plan: String, repo: String, base: String, agent: String, max: Int) {
+        self.plan = plan; self.repo = repo; self.base = base; self.agent = agent; self.max = max
+    }
+
+    /// Open `- [ ] text` (or `* [ ]`) lines.
+    static func parse(_ text: String) -> [(line: Int, text: String)] {
+        text.components(separatedBy: "\n").enumerated().compactMap { i, l in
+            let t = l.trimmingCharacters(in: .whitespaces)
+            guard t.hasPrefix("- [ ] ") || t.hasPrefix("* [ ] ") else { return nil }
+            let body = t.dropFirst(6).trimmingCharacters(in: .whitespaces)
+            return body.isEmpty ? nil : (i, body)
+        }
+    }
+
+    static func slug(_ s: String) -> String {
+        var out = "", dash = false
+        for c in s.lowercased() {
+            if c.isASCII, c.isLetter || c.isNumber { out.append(c); dash = false }
+            else if !dash, !out.isEmpty { out.append("-"); dash = true }
+            if out.count >= 32 { break }
+        }
+        return out.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    }
+
+    static func shq(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
+    var doneCount: Int { items.filter { $0.state == .done || $0.state == .merged }.count }
+    var active: Int { items.filter { $0.state == .running || $0.state == .blocked }.count }
+    func item(_ ws: Workspace?) -> Item? { ws.flatMap { w in items.first { $0.ws === w } } }
+    func item(_ n: Int) -> Item? { items.first { $0.n == n } }
+}
+
+extension AppState {
+    private func git(_ dir: String, _ args: [String]) -> (Int32, String) { Self.runWithError("/usr/bin/git", ["-C", dir] + args) }
+    private func gitOut(_ dir: String, _ args: [String]) -> String {
+        (Self.run("/usr/bin/git", ["-C", dir] + args) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Start a run from a checklist file. `agent` is the command each task runs, with the task as its last argument.
+    func startTasks(plan: String, agent: String?, max: Int, supervisor: Bool) -> String {
+        if let r = taskRun, r.items.contains(where: { $0.state == .running || $0.state == .blocked || $0.state == .queued }) {
+            return "error: a run from \(r.group) is still going (jmux tasks stop)"
+        }
+        guard let text = try? String(contentsOfFile: plan, encoding: .utf8) else { return "error: can't read \(plan)" }
+        let dir = (plan as NSString).deletingLastPathComponent
+        let repo = gitOut(dir, ["rev-parse", "--show-toplevel"])
+        guard !repo.isEmpty else { return "error: \(dir) isn't in a git repo" }
+        let base = gitOut(repo, ["rev-parse", "--abbrev-ref", "HEAD"])
+        let open = TaskRun.parse(text)
+        guard !open.isEmpty else { return "error: no open tasks (- [ ] lines) in \(plan)" }
+        let cmd = agent.flatMap { $0.isEmpty ? nil : $0 } ?? ConfigFile.value("tasks-agent") ?? "claude"
+        let r = TaskRun(plan: plan, repo: repo, base: base, agent: cmd, max: Swift.max(1, max))
+        let stamp = String(Int(Date().timeIntervalSince1970) % 100000, radix: 36)
+        r.items = open.enumerated().map { i, t in
+            TaskRun.Item(n: i + 1, text: t.text, line: t.line, branch: "task/\(stamp)-\(i + 1)-\(TaskRun.slug(t.text))")
+        }
+        taskRun = r
+        if supervisor {
+            let ws = newWorkspace(cwd: repo, name: "Supervisor", command: "\(cmd) \(TaskRun.shq(supervisorPrompt(r)))")
+            ws.group = r.group
+            r.supervisor = ws
+        }
+        fillTasks()
+        emit("tasks-started", detail: "\(r.items.count) from \(r.group)")
+        return tasksStatus
+    }
+
+    /// Start queued tasks until `max` are running.
+    func fillTasks() {
+        guard let r = taskRun else { return }
+        for it in r.items where it.state == .queued && r.active < r.max {
+            // When the agent quits, the task is done even if it never reported a state.
+            // $JMUX_CLI is this app's own CLI, not whatever `jmux` comes first on the shell's PATH (an older install, say).
+            let cmd = "\(r.agent) \(TaskRun.shq(it.text)); \"$JMUX_CLI\" tasks exited"
+            switch newWorktree(branch: it.branch, from: r.repo, command: cmd) {
+            case .success(let ws):
+                ws.group = r.group
+                ws.customName = String(it.text.prefix(48))
+                it.ws = ws
+                it.path = ws.focused.cwd
+                it.state = .running
+                emit("task-started", workspace: ws, detail: "\(it.n) \(it.text)")
+            case .failure(let f):
+                it.state = .discarded
+                it.note = f.message
+            }
+        }
+        refreshTaskNotes()
+        save()
+    }
+
+    /// Agent state from hooks, for a pane in a task's workspace.
+    func taskAgentChanged(_ p: Pane, _ s: AgentState?) {
+        guard let r = taskRun, let it = r.item(p.workspace), it.state != .merged, it.state != .discarded else { return }
+        switch s {
+        case .working: it.worked = true; it.state = .running
+        case .blocked: it.state = .blocked
+        case .idle, nil: if it.worked { finishTask(it) }
+        }
+        refreshTaskNotes()
+    }
+
+    /// `jmux tasks exited`: the agent's command ended.
+    func taskExited(_ p: Pane) {
+        guard let it = taskRun?.item(p.workspace), it.state == .running || it.state == .blocked else { return }
+        finishTask(it)
+    }
+
+    private func finishTask(_ it: TaskRun.Item) {
+        guard it.state != .done else { return }
+        it.state = .done
+        emit("task-done", workspace: it.ws, detail: "\(it.n) \(it.text)")
+        fillTasks()
+    }
+
+    /// "+12 −3" for what a task changed against the base, committed or not.
+    func taskDiff(_ it: TaskRun.Item) -> String {
+        guard let r = taskRun, !it.path.isEmpty, FileManager.default.fileExists(atPath: it.path) else { return "" }
+        let s = gitOut(it.path, ["diff", "--shortstat", r.base])
+        let n = { (word: String) -> Int in
+            guard let range = s.range(of: " \(word)") else { return 0 }
+            return Int(s[..<range.lowerBound].split(separator: " ").last ?? "") ?? 0
+        }
+        let new = gitOut(it.path, ["ls-files", "--others", "--exclude-standard"]).split(separator: "\n").count
+        let add = n("insertion"), del = n("deletion")
+        if add == 0 && del == 0 && new == 0 { return "no changes" }
+        return "+\(add) −\(del)" + (new > 0 ? " · \(new) new" : "")
+    }
+
+    func refreshTaskNotes() {
+        guard let r = taskRun else { return }
+        for it in r.items {
+            guard let ws = it.ws else { continue }
+            let note: String?
+            switch it.state {
+            case .done: note = it.note.isEmpty ? "Done · \(taskDiff(it)) · ready to merge" : it.note
+            default: note = nil
+            }
+            if ws.taskNote != note { ws.taskNote = note; ws.objectWillChange.send() }
+        }
+        objectWillChange.send()
+    }
+
+    /// Commit what the agent left, merge the branch into the base, tick the line, and remove the worktree.
+    /// A conflict is backed out and the task stays done, to fix or discard.
+    func mergeTask(_ n: Int) -> String {
+        guard let r = taskRun, let it = r.item(n) else { return "error: no task \(n)" }
+        guard it.state == .done else { return "error: task \(n) is \(it.state.rawValue), not done" }
+        guard gitOut(r.repo, ["status", "--porcelain", "--untracked-files=no"]).isEmpty else {
+            return "error: \(r.repo) has uncommitted changes; commit or stash them first"
+        }
+        if !gitOut(it.path, ["status", "--porcelain"]).isEmpty {
+            _ = git(it.path, ["add", "-A"])
+            let (c, e) = git(it.path, ["commit", "-q", "-m", it.text])
+            guard c == 0 else { return "error: commit failed: \(e.trimmingCharacters(in: .whitespacesAndNewlines))" }
+        }
+        if gitOut(r.repo, ["rev-list", "--count", "\(r.base)..\(it.branch)"]) == "0" { return "error: task \(n) changed nothing" }
+        let current = gitOut(r.repo, ["rev-parse", "--abbrev-ref", "HEAD"])
+        guard current == r.base else { return "error: \(r.repo) is on \(current), not \(r.base)" }
+        let (code, _) = git(r.repo, ["merge", "--no-ff", "-q", "-m", "Merge task: \(it.text)", it.branch])
+        if code != 0 {
+            let files = gitOut(r.repo, ["diff", "--name-only", "--diff-filter=U"]).split(separator: "\n").joined(separator: ", ")
+            _ = git(r.repo, ["merge", "--abort"])
+            it.note = "Merge conflict in \(files.isEmpty ? "the base" : files) · fix here or discard"
+            refreshTaskNotes()
+            emit("task-conflict", workspace: it.ws, detail: "\(it.n) \(files)")
+            return "conflict\t\(files)"
+        }
+        tick(r, it)
+        // The ticked line goes into the merge commit, so the repo stays clean for the next merge.
+        if gitOut(r.repo, ["ls-files", r.plan]).isEmpty == false, !gitOut(r.repo, ["status", "--porcelain", r.plan]).isEmpty {
+            _ = git(r.repo, ["add", r.plan])
+            _ = git(r.repo, ["commit", "-q", "--amend", "--no-edit"])
+        }
+        if let ws = it.ws { closeWorkspace(ws, record: false) }
+        _ = git(r.repo, ["worktree", "remove", "--force", it.path])
+        _ = git(r.repo, ["branch", "-q", "-d", it.branch])
+        it.state = .merged
+        it.ws = nil
+        emit("task-merged", detail: "\(it.n) \(it.text)")
+        refreshTaskNotes()
+        return "merged\t\(it.branch)"
+    }
+
+    /// Throw a task's work away: close its workspace, remove the worktree and branch. A queued task is just dropped.
+    func discardTask(_ n: Int) -> String {
+        guard let r = taskRun, let it = r.item(n) else { return "error: no task \(n)" }
+        guard it.state != .merged, it.state != .discarded else { return "error: task \(n) is \(it.state.rawValue)" }
+        if let ws = it.ws { closeWorkspace(ws, record: false) }
+        if !it.path.isEmpty {
+            _ = git(r.repo, ["worktree", "remove", "--force", it.path])
+            _ = git(r.repo, ["branch", "-q", "-D", it.branch])
+        }
+        it.state = .discarded
+        it.ws = nil
+        emit("task-discarded", detail: "\(it.n) \(it.text)")
+        fillTasks()
+        return "discarded"
+    }
+
+    /// Don't start any more; running tasks carry on.
+    func stopTasks() -> String {
+        guard let r = taskRun else { return "error: no run" }
+        let q = r.items.filter { $0.state == .queued }
+        q.forEach { $0.state = .discarded }
+        refreshTaskNotes()
+        return "stopped\t\(q.count) queued dropped"
+    }
+
+    private func tick(_ r: TaskRun, _ it: TaskRun.Item) {
+        guard var lines = (try? String(contentsOfFile: r.plan, encoding: .utf8))?.components(separatedBy: "\n"),
+              it.line < lines.count, lines[it.line].contains("[ ] \(it.text)") else { return }
+        lines[it.line] = lines[it.line].replacingOccurrences(of: "[ ] ", with: "[x] ", options: [], range: lines[it.line].range(of: "[ ] "))
+        try? lines.joined(separator: "\n").write(toFile: r.plan, atomically: true, encoding: .utf8)
+    }
+
+    /// One line per task: number, state, pane id, branch, diff, task.
+    var tasksStatus: String {
+        guard let r = taskRun else { return "" }
+        return r.items.map { it in
+            [String(it.n), it.state.rawValue, it.ws?.focused.id.uuidString ?? "-", it.branch,
+             it.state == .done || it.state == .running || it.state == .blocked ? taskDiff(it) : "", it.text].joined(separator: "\t")
+        }.joined(separator: "\n")
+    }
+
+    func supervisorPrompt(_ r: TaskRun) -> String {
+        """
+        You are supervising coding agents in jmux. Each open task in \(r.plan) runs in its own git worktree and jmux \
+        workspace, \(r.max) at a time, branched from \(r.base) in \(r.repo). Don't edit files yourself. \
+        `jmux tasks` lists them: number, state (queued, running, blocked, done, merged, discarded), pane id, branch, \
+        diff, task. `jmux read <pane id>` shows an agent's screen, `jmux msg <pane id> "..."` answers it or sends it \
+        back with notes, and `jmux wait <pane id> --until done` waits for it. When a task is done, review it with \
+        `git -C \(r.repo) diff \(r.base)...<branch>`, then `jmux tasks merge <number>`, or `jmux tasks discard <number>`. \
+        Merge one at a time. If a merge conflicts, tell the task's agent what to fix. When all are merged or discarded, \
+        say what shipped.
+        """
+    }
+}
+
+extension AppDelegate {
+    /// File → Start Tasks from Checklist…: pick a Markdown file; each open `- [ ]` line gets an agent.
+    @objc func startTasksAction(_ sender: Any?) {
+        let p = NSOpenPanel()
+        p.message = "Pick a checklist. Each open \"- [ ]\" line runs as its own agent in its own worktree."
+        p.allowedContentTypes = [.plainText, .init(filenameExtension: "md") ?? .plainText]
+        p.directoryURL = URL(fileURLWithPath: state.selected?.focused.cwd ?? Home.path)
+        guard p.runModal() == .OK, let url = p.url else { return }
+        let r = state.startTasks(plan: url.path, agent: nil, max: 3, supervisor: false)
+        if r.hasPrefix("error: ") {
+            let a = NSAlert(); a.messageText = "Couldn't start the tasks"; a.informativeText = String(r.dropFirst(7)); a.runModal()
+        }
+    }
+}

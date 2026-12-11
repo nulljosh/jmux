@@ -283,6 +283,11 @@ extension AppDelegate {
                 }
             }
         }
+        for it in state.taskRun?.items ?? [] where it.state == .done {
+            items.append(PaletteItem(title: "Merge Task: \(it.text)", subtitle: it.branch, symbol: "arrow.triangle.merge", shortcut: nil) { [weak self] in
+                _ = self?.state.mergeTask(it.n)
+            })
+        }
         let held = state.heldPanes.count
         if held > 0 {
             items.append(PaletteItem(title: "Send Held Prompts Now", subtitle: "\(held) held for the plan's limit", symbol: "play.circle", shortcut: nil) { [weak self] in

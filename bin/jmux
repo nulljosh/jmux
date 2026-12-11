@@ -184,6 +184,17 @@ case "$cmd" in
     [ -n "$f" ] && line="$line · 5h $f%"
     [ -n "$s" ] && line="$line · 7d $s%"
     printf '%s\n' "$line" ;;
+  tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] | merge N | discard N | stop]
+    case "${1:-}" in
+      start)
+        f=${2:?usage: jmux tasks start <checklist.md> [--agent "claude"] [--max 3] [--supervisor]}; shift 2
+        agent=""; max=3; sup=0
+        while [ $# -gt 0 ]; do case "$1" in --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --supervisor) sup=1; shift ;; *) shift ;; esac; done
+        case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+        req tasks start "$f" "$agent" "$max" "$sup" ;;
+      exited) req tasks exited "${JMUX_PANE_ID:-}" >/dev/null ;;
+      *) req tasks "${1:-}" "${2:-}" ;;
+    esac ;;
   vault)   # jmux vault [search <words> | show <id> | open <id> [fork|N] | fork <id> N | status]: every Claude Code session
     if [ "${1:-}" = search ]; then shift; req vault search "$*"; else req vault "${1:-}" "${2:-}" "${3:-}"; fi ;;
   usage)   req usage "${1:-}" "${2:-}" ;;   # jmux usage [hold N|off|default] | release | workspaces: the Claude plan meter
@@ -261,6 +272,9 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
   jmux statusline [-- cmd]     Claude Code status line: feeds the plan meter, then runs your own
+  jmux tasks start TODO.md      one agent per open "- [ ]" line, each in its own worktree (--max 3, --agent, --supervisor)
+  jmux tasks                   the run: number, state, pane, branch, diff, task
+  jmux tasks merge N | discard N | stop   merge a done task (ticks its line), throw one away, start no more
   jmux vault [search <words>]  every Claude Code session on this Mac: id, last active, prompts, folder, title
   jmux vault show <id>         a session's prompts, numbered
   jmux vault open <id> [fork|N]  resume it in a new workspace, fork it, or fork it from prompt N

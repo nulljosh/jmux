@@ -18,7 +18,7 @@ struct Sidebar: View {
                             Divider().padding(.horizontal, 8).padding(.vertical, 6)
                         }
                         if let g = ws.group, i == 0 || state.workspaces[i - 1].group != g {
-                            Text(g.uppercased())
+                            Text(g.uppercased() + taskProgress(g))
                                 .font(.system(size: 10, weight: .semibold)).tracking(0.6)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -40,6 +40,11 @@ struct Sidebar: View {
                         .onDrop(of: [.text], delegate: ReorderDrop(target: ws, state: state, dragging: $dragging))
                         .contextMenu {
                             Button("Rename…") { draft = ws.displayName; renaming = ws }
+                            if let it = state.taskRun?.item(ws) {
+                                Button("Merge Task") { _ = state.mergeTask(it.n) }.disabled(it.state != .done)
+                                Button("Discard Task…") { if Self.confirmDiscard(it.text) { _ = state.discardTask(it.n) } }
+                                Divider()
+                            }
                             Button(ws.pinned ? "Unpin" : "Pin to Top") { state.setPinned(ws, !ws.pinned) }
                             Menu("Colour") {
                                 ForEach(Workspace.colors, id: \.self) { c in
@@ -76,6 +81,22 @@ struct Sidebar: View {
 }
 
 extension Sidebar {
+    /// " · 2 OF 5 DONE" after a task run's group name.
+    func taskProgress(_ g: String) -> String {
+        guard let r = state.taskRun, r.group == g else { return "" }
+        let live = r.items.filter { $0.state != .discarded }.count
+        return "  ·  \(r.doneCount) OF \(live) DONE"
+    }
+
+    static func confirmDiscard(_ task: String) -> Bool {
+        let a = NSAlert()
+        a.messageText = "Discard this task's work?"
+        a.informativeText = "\(task)\n\nIts workspace closes and its worktree and branch are deleted."
+        a.addButton(withTitle: "Discard"); a.addButton(withTitle: "Cancel")
+        a.buttons.first?.hasDestructiveAction = true
+        return a.runModal() == .alertFirstButtonReturn
+    }
+
     /// A small sheet-less prompt for a new group's name.
     static func askGroupName() -> String? {
         let a = NSAlert()
@@ -201,10 +222,13 @@ private struct Row: View {
                                 .foregroundStyle(selected ? Color.white : prColor(pr))
                                 .help("Pull request #\(String(pr.number)) · \(pr.state.lowercased())")
                         }
-                        Text("·")
+                        if ws.branch.map({ $0.replacingOccurrences(of: "/", with: "-") != ws.folderName }) ?? true { Text("·") }
                     }
                     // With a branch, the folder name is enough; without one, show where you are.
-                    Text(ws.branch == nil ? ws.shortCwd : ws.folderName).lineLimit(1).truncationMode(.middle)
+                    // A worktree's folder is named after its branch: once is enough.
+                    if ws.branch.map({ $0.replacingOccurrences(of: "/", with: "-") != ws.folderName }) ?? true {
+                        Text(ws.branch == nil ? ws.shortCwd : ws.folderName).lineLimit(1).truncationMode(.middle)
+                    }
                 }
                 .font(.system(size: 11))
                 .foregroundStyle(secondary)
@@ -277,6 +301,10 @@ private struct Row: View {
             // Held near the plan's limit: it goes by itself after the reset.
             statusText("Held until the reset · \(h)", dot: selected ? .white : .purple,
                        color: selected ? .white : .purple, weight: .medium)
+        } else if let t = ws.taskNote {
+            let conflict = t.hasPrefix("Merge conflict")
+            statusText(t, dot: selected ? .white : (conflict ? .red : .green),
+                       color: selected ? .white : (conflict ? .red : .green), weight: .medium)
         } else if let n = ws.lastNote, ws.unreadCount > 0 {
             statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,
                        color: selected ? .white : .accentColor, weight: .medium)

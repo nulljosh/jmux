@@ -150,6 +150,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "qa-size": // QA: qa-size <w> <h>: the main window's content size, for screenshots
             guard AppState.qa, let w = Double(arg(1) ?? ""), let h = Double(arg(2) ?? "") else { return "error" }
             window.window?.setContentSize(NSSize(width: w, height: h)); return "ok"
+        case "tasks": // tasks [status] | start <plan> [agent] [max] [supervisor] | merge N | discard N | stop | exited [pane]
+            switch arg(1) ?? "" {
+            case "start":
+                guard let plan = arg(2), !plan.isEmpty else { return "error: tasks start <plan file>" }
+                return state.startTasks(plan: plan, agent: arg(3), max: Int(arg(4) ?? "") ?? 3, supervisor: arg(5) == "1")
+            case "merge": return state.mergeTask(Int(arg(2) ?? "") ?? 0)
+            case "discard": return state.discardTask(Int(arg(2) ?? "") ?? 0)
+            case "stop": return state.stopTasks()
+            case "exited":
+                if let p = targetPane(arg(2)), !(arg(2) ?? "").isEmpty { state.taskExited(p) }
+                return "ok"
+            default: return state.tasksStatus
+            }
         case "usage-report": // usage-report <pane> <base64 status line JSON>: from `jmux statusline`
             state.usageReport(arg(2) ?? "", pane: (arg(1) ?? "").isEmpty ? nil : targetPane(arg(1)))
             return "ok"
@@ -294,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 if let pr = ws.pr { w["pr"] = ["number": pr.number, "state": pr.state] }
                 if let n = ws.lastNote { w["note"] = n.body.isEmpty ? n.title : n.body }
                 if let v = state.meter.points[ws.id] { w["plan"] = (v * 10).rounded() / 10 }
+                if let t = ws.taskNote { w["task"] = t }
                 w["panes"] = ws.panes.map { p -> [String: Any] in
                     var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]
                     if let a = p.agent { d["agent"] = a.rawValue }
@@ -618,6 +632,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sub("File", [
             item("New Workspace", #selector(newWorkspace(_:)), "n"),
             item("New Tab", #selector(newTabAction(_:)), "t"),
+            item("Start Tasks from Checklist…", #selector(startTasksAction(_:))),
             item("Split Right", #selector(splitRight(_:)), "d"),
             item("Split Down", #selector(splitDown(_:)), "d", [.command, .shift]),
             .separator(),

@@ -45,6 +45,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// Every Claude Code session on this Mac (Vault.swift).
     lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))
     var planTimer: Timer?
+    /// The checklist being worked through by agents (Tasks.swift).
+    var taskRun: TaskRun?
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -388,6 +390,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             "JMUX_USER_ZDOTDIR=\(userZdot)",
             "JMUX_BASH_INIT=\(supportDir.appendingPathComponent("bash/jmux.bash").path)",
             "JMUXD_SOCKET=\(supportDir.appendingPathComponent("jmuxd.sock").path)",
+            // This app's CLI, whatever `jmux` comes first on PATH (task commands call it).
+            "JMUX_CLI=\(binDir)/jmux",
             "ZDOTDIR=\(ShellIntegration.install(in: supportDir))",
             "XDG_DATA_DIRS=\(supportDir.appendingPathComponent("shell").path):\(base["XDG_DATA_DIRS"] ?? "/usr/local/share:/usr/share")",
             "PATH=\(binDir):\(base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")",
@@ -576,6 +580,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         guard p.agent != s else { return }
         p.agent = s
         updateKeepAwake()
+        taskAgentChanged(p, s)
         emit(s?.rawValue ?? "off", pane: p, detail: s == .blocked ? (p.workspace?.lastNote?.body ?? "") : (p.status ?? ""))
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }

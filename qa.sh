@@ -833,6 +833,51 @@ $CLI snapshot "$SHOTS/vault.png" vault >/dev/null; sleep 0.3; $CLI snapshot "$SH
 check "the vault window draws" "$(test -s "$SHOTS/vault.png" && echo yes)" "^yes$"
 for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w['name']=='Flaky login test']"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
 
+# 13.0: tasks: a checklist becomes agents in worktrees; merge ticks the line, conflicts back out, discard cleans up
+TR="$DIR/trepo"; mkdir -p "$TR"
+git -C "$TR" init -q -b main; git -C "$TR" config user.email qa@example.com; git -C "$TR" config user.name QA
+printf '# Sprint\n- [ ] add alpha\n- [x] already done\n- [ ] add beta shared\n- [ ] add gamma shared quiet\n- [ ] add delta\n' > "$TR/TODO.md"
+echo base > "$TR/shared.txt"; git -C "$TR" add -A; git -C "$TR" commit -qm base
+cat > "$DIR/fake-agent" <<'AGENT'
+#!/bin/sh
+# Stand-in agent: says it's working (unless "quiet": no hooks), writes a file per task, commits, goes idle.
+t="$1"; case "$t" in *quiet*) q=1 ;; *) q=0; jmux agent working ;; esac
+sleep 0.6
+echo "$t" > "$(printf '%s' "$t" | tr ' ' '-').txt"
+case "$t" in *shared*) echo "$t" > shared.txt ;; esac
+git add -A; git commit -qm "$t"
+[ $q = 1 ] || jmux agent idle
+AGENT
+sed -i '' "s|jmux agent|$PWD/bin/jmux agent|g" "$DIR/fake-agent"; chmod +x "$DIR/fake-agent"
+EH=$($CLI events head)
+check "tasks start runs the open lines, two at a time" "$($CLI tasks start "$TR/TODO.md" --agent "$DIR/fake-agent" --max 2 | cut -f1,2,6 | tr '\t\n' ': ')" "^1:running:add alpha 2:running:add beta shared 3:queued:add gamma shared quiet 4:queued:add delta $"
+check "...each in its own worktree workspace, grouped under the checklist" "$($CLI list --json | python3 -c "import json,sys; print(sum(1 for w in json.load(sys.stdin) if w.get('group')=='TODO.md' and 'trepo-worktrees/task-' in w['cwd']))")" "^2$"
+i=0; until [ "$($CLI tasks | cut -f2 | sort -u | tr '\n' ' ')" = "done " ] || [ $i -gt 120 ]; do sleep 0.25; i=$((i+1)); done
+check "the queue drains as tasks finish, hooks or not" "$($CLI tasks | cut -f2 | tr '\n' ' ')" "^done done done done $"
+check "...a done task says what it changed" "$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='add alpha'][0])")" "^Done · +0 −0 · 1 new\|^Done · +1 −0.*ready to merge$"
+$CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='add delta'][0])")" >/dev/null; sleep 0.8
+$CLI snapshot "$SHOTS/tasks.png" >/dev/null
+check "done tasks can be merged from the palette" "$($CLI palette 'merge task' | head -1)" "^Merge Task: add alpha"
+WT1=$($CLI tasks | sed -n 1p | cut -f4)
+check "merge brings a task into the base" "$($CLI tasks merge 1 | cut -f1)" "^merged$"
+check "...as a merge commit, with its line ticked in the same commit" "$(git -C "$TR" log -1 --format=%s)|$(grep -c '^- \[x\] add alpha' "$TR/TODO.md")|$(git -C "$TR" status --porcelain | wc -l | tr -d ' ')" "^Merge task: add alpha|1|0$"
+check "...and removes its worktree, branch and workspace" "$(git -C "$TR" worktree list | grep -c "$(printf '%s' "$WT1" | tr '/' '-')")|$(git -C "$TR" branch --list "$WT1" | wc -l | tr -d ' ')|$($CLI list | grep -c 'add alpha')" "^0|0|0$"
+check "a second merge goes in on top" "$($CLI tasks merge 2 | cut -f1)" "^merged$"
+check "a conflicting merge backs out and says where" "$($CLI tasks merge 3)" "^conflict	shared.txt$"
+check "...leaving the base clean and the task done" "$(git -C "$TR" status --porcelain | wc -l | tr -d ' ')|$($CLI tasks | sed -n 3p | cut -f2)" "^0|done$"
+check "...with the conflict on its row" "$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='add gamma shared quiet'][0])")" "^Merge conflict in shared.txt"
+check "discard throws a task away, worktree and all" "$($CLI tasks discard 3)|$(git -C "$TR" branch --list 'task/*' | wc -l | tr -d ' ')" "^discarded|1$"
+check "merging a task that isn't done is refused" "$($CLI tasks merge 3)" "^error: task 3 is discarded"
+check "the run's events reach automations" "$($CLI events --once --since $EH | cut -f2 | grep -E '^task-' | sort -u | tr '\n' ' ')" "^task-conflict task-discarded task-done task-merged task-started $"
+$CLI tasks merge 4 >/dev/null
+printf -- '- [ ] write the notes\n- [ ] tidy up\n' > "$TR/NEXT.md"
+check "a supervisor gets told how to run the rest" "$($CLI tasks start "$TR/NEXT.md" --agent "sleep 3; echo" --max 1 --supervisor | cut -f2 | tr '\n' ' ')" "^running queued $"
+check "stop drops what hasn't started" "$($CLI tasks stop)" "^stopped	1 queued dropped$"
+SV=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='Supervisor'][0])")
+i=0; until $CLI read "$SV" | tr -d '\n' | grep -q "You are supervising" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...the supervisor in its own workspace, with the commands it needs" "$($CLI read "$SV" | tr -d '\n')" "You are supervising coding agents.*jmux tasks merge <number>"
+for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w.get('group') in ('TODO.md','NEXT.md')]"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook
