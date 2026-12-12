@@ -9,7 +9,10 @@
 //   swipe X1 Y1 X2 Y2 [ms]   drag from one point to the other (default 300 ms)
 //   down X Y | move X Y | up X Y
 //   button home|lock|side|siri
-//   key USAGE SHIFT          a USB HID keyboard usage (4 is a), with shift held if SHIFT is 1
+//   key USAGE MODS           a USB HID keyboard usage (4 is a); MODS 1 holds shift, 2 holds command
+// A reply of "soft <why>" is a failure that leaves the helper usable; "error" means start a new one.
+//   ui                       "ok " and the frontmost app's accessibility tree as one line of JSON: a flat list
+//                            of {role, label, value, id, frame [x y w h] in points, depth}
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <dlfcn.h>
@@ -23,11 +26,106 @@ typedef void *(*KeyFn)(uint32_t usage, uint32_t direction);
 enum { Digitizer = 0x32, Hardware = 0x33, Down = 1, Up = 2 };
 enum { MouseDown = 1, MouseUp = 2, MouseDragged = 6 };
 
+#define MSG(T, ...) ((T (*)(id, SEL, ##__VA_ARGS__))objc_msgSend)
+
 static id client;
+static id device;
 static dispatch_queue_t queue;
 static MouseFn mouse;
 static ButtonFn button;
 static KeyFn key;
+
+// The accessibility tree, through AccessibilityPlatformTranslation (macOS's bridge to iOS accessibility, which
+// Accessibility Inspector uses). Requests go to the device through CoreSimulator.
+@interface Bridge : NSObject
+@end
+@implementation Bridge
+- (id)accessibilityTranslationDelegateBridgeCallbackWithToken:(NSString *)token {
+  return ^id(id request) {
+    __block id response = nil;
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    MSG(void, id, dispatch_queue_t, void (^)(id))(device, NSSelectorFromString(@"sendAccessibilityRequestAsync:completionQueue:completionHandler:"), request, queue, ^(id r) {
+      response = r;
+      dispatch_semaphore_signal(sem);
+    });
+    dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    return response;
+  };
+}
+- (CGRect)accessibilityTranslationConvertPlatformFrameToSystem:(CGRect)rect withToken:(NSString *)token { return rect; }
+- (id)accessibilityTranslationRootParentWithToken:(NSString *)token { return nil; }
+@end
+
+static id translator;
+static Bridge *bridge;
+static NSString *token;
+
+static id attr(id el, NSString *name) { return MSG(id, id)(el, NSSelectorFromString(@"accessibilityAttributeValue:"), name); }
+
+static CGRect frameOf(id el) {
+#if defined(__x86_64__)
+  return ((CGRect (*)(id, SEL))objc_msgSend_stret)(el, NSSelectorFromString(@"accessibilityFrame"));
+#else
+  return MSG(CGRect)(el, NSSelectorFromString(@"accessibilityFrame"));
+#endif
+}
+
+static NSString *text(id v) {
+  if (!v || v == NSNull.null) return @"";
+  if ([v isKindOfClass:NSString.class]) return v;
+  if ([v isKindOfClass:NSAttributedString.class]) return [v string];
+  if ([v isKindOfClass:NSNumber.class]) return [v stringValue];
+  return @"";
+}
+
+static void walk(id el, int depth, NSMutableArray *out) {
+  if (depth > 60 || out.count >= 3000) return;
+  MSG(void, id)(MSG(id)(el, NSSelectorFromString(@"translation")), NSSelectorFromString(@"setBridgeDelegateToken:"), token);
+  NSString *role = text(MSG(id)(el, NSSelectorFromString(@"accessibilityRole")));
+  if ([role hasPrefix:@"AX"]) role = [role substringFromIndex:2];
+  CGRect f = frameOf(el);
+  [out addObject:@{
+    @"role": role, @"label": text(MSG(id)(el, NSSelectorFromString(@"accessibilityLabel"))),
+    @"value": text(attr(el, @"AXValue")), @"id": text(attr(el, @"AXIdentifier")),
+    @"frame": @[@(round(f.origin.x)), @(round(f.origin.y)), @(round(f.size.width)), @(round(f.size.height))],
+    @"depth": @(depth),
+  }];
+  NSArray *kids = attr(el, @"AXChildren");
+  if ([kids isKindOfClass:NSArray.class]) for (id k in kids) walk(k, depth + 1, out);
+}
+
+static NSString *ui(NSString **json) {
+  if (!translator) {
+    if (!dlopen("/System/Library/PrivateFrameworks/AccessibilityPlatformTranslation.framework/AccessibilityPlatformTranslation", RTLD_NOW)) return @"no AccessibilityPlatformTranslation on this Mac";
+    bridge = [Bridge new];
+    token = NSUUID.UUID.UUIDString;
+    // Elements ask the shared translators, so all of them need the bridge.
+    for (NSString *name in @[@"AXPTranslator", @"AXPTranslator_macOS", @"AXPTranslator_iOS"]) {
+      id t = MSG(id)(NSClassFromString(name), NSSelectorFromString(@"sharedInstance"));
+      if (!t) continue;
+      MSG(void, id)(t, NSSelectorFromString(@"setBridgeTokenDelegate:"), bridge);
+      MSG(void, BOOL)(t, NSSelectorFromString(@"setSupportsDelegateTokens:"), YES);
+      MSG(void, BOOL)(t, NSSelectorFromString(@"setAccessibilityEnabled:"), YES);
+    }
+    translator = MSG(id)(NSClassFromString(@"AXPTranslator_iOS"), NSSelectorFromString(@"sharedInstance"));
+    if (!translator) return @"no iOS accessibility translator on this Mac";
+  }
+  // Right after a launch the app may not answer yet: try a few times.
+  id app = nil;
+  for (int i = 0; i < 4 && !app; i++) {
+    app = MSG(id, unsigned int, id)(translator, NSSelectorFromString(@"frontmostApplicationWithDisplayId:bridgeDelegateToken:"), 0, token);
+    if (!app) usleep(500000);
+  }
+  if (!app) return @"no app on screen answered (is the simulator still starting?)";
+  MSG(void, id)(app, NSSelectorFromString(@"setBridgeDelegateToken:"), token);
+  id root = MSG(id, id)(translator, NSSelectorFromString(@"macPlatformElementFromTranslation:"), app);
+  if (!root) return @"no accessibility element for the app";
+  NSMutableArray *out = [NSMutableArray array];
+  walk(root, 0, out);
+  NSData *d = [NSJSONSerialization dataWithJSONObject:out options:0 error:nil];
+  *json = d ? [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] : @"[]";
+  return nil;
+}
 
 static void out(NSString *s) { printf("%s\n", s.UTF8String); fflush(stdout); }
 
@@ -84,18 +182,21 @@ static NSString *run(NSArray<NSString *> *f) {
   if ([cmd isEqual:@"button"] && f.count > 1) {
     NSDictionary *sources = @{@"home": @0, @"lock": @1, @"side": @0xbb8, @"siri": @0x400002};
     NSNumber *s = sources[f[1]];
-    if (!s) return @"buttons are home, lock, side and siri";
+    if (!s) return @"soft buttons are home, lock, side and siri";
     return press(^void *(uint32_t d) { return button(s.unsignedIntValue, d, Hardware); });
   }
   if ([cmd isEqual:@"key"] && f.count > 1) {
     uint32_t usage = (uint32_t)v[0];
-    BOOL shift = f.count > 2 && v[1] == 1;
+    int mods = f.count > 2 ? (int)v[1] : 0;
+    BOOL shift = mods & 1, command = mods & 2;
     NSString *e = shift ? send(key(225, Down)) : nil;
+    if (!e && command) e = send(key(227, Down));
     if (!e) e = press(^void *(uint32_t d) { return key(usage, d); });
+    if (command) { NSString *e2 = send(key(227, Up)); e = e ?: e2; }
     if (shift) { NSString *e2 = send(key(225, Up)); e = e ?: e2; }
     return e;
   }
-  return [NSString stringWithFormat:@"unknown command %@", cmd];
+  return [NSString stringWithFormat:@"soft unknown command %@", cmd];
 }
 
 int main(int argc, const char *argv[]) {
@@ -119,7 +220,7 @@ int main(int argc, const char *argv[]) {
     id set = ctx ? ((id (*)(id, SEL, NSError **))objc_msgSend)(ctx, NSSelectorFromString(@"defaultDeviceSetWithError:"), &err) : nil;
     NSDictionary *byUDID = set ? ((id (*)(id, SEL))objc_msgSend)(set, NSSelectorFromString(@"devicesByUDID")) : nil;
     NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:udid];
-    id device = uuid ? byUDID[uuid] : nil;
+    device = uuid ? byUDID[uuid] : nil;
     if (!device) { out([NSString stringWithFormat:@"error no simulator %@", udid]); return 1; }
     id type = ((id (*)(id, SEL))objc_msgSend)(device, NSSelectorFromString(@"deviceType"));
     CGSize px = ((CGSize (*)(id, SEL))objc_msgSend)(type, NSSelectorFromString(@"mainScreenSize"));
@@ -138,8 +239,13 @@ int main(int argc, const char *argv[]) {
         NSString *l = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!l.length) { out(@"ok"); continue; }
         NSArray *f = [l componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if ([f.firstObject isEqual:@"ui"]) {
+          NSString *json = nil, *e = ui(&json);
+          out(e ? [@"soft " stringByAppendingString:e] : [@"ok " stringByAppendingString:json]);
+          continue;
+        }
         NSString *e = run(f);
-        out(e ? [@"error " stringByAppendingString:e] : @"ok");
+        out(!e ? @"ok" : [e hasPrefix:@"soft "] ? e : [@"error " stringByAppendingString:e]);
       }
     }
   }

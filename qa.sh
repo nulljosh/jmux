@@ -1134,7 +1134,11 @@ cat > "$DIR/simhid" <<'HID'
 Q=$JMUX_QA_DIR
 [ -f "$Q/HIDFAIL" ] && { echo "error can't reach the simulator: no HID client"; exit 1; }
 echo "$1" >> "$Q/hid-starts.log"; echo "ready 1179 2556 3"
-while IFS= read -r l; do echo "$l" >> "$Q/hid.log"; echo ok; done
+while IFS= read -r l; do
+  if [ "$l" = ui ]; then
+    if [ -f "$Q/UIFAIL" ]; then echo "soft no app on screen answered (is the simulator still starting?)"; else echo "ok $(cat "$Q/ui.json" 2>/dev/null || echo '[]')"; fi
+  else echo "$l" >> "$Q/hid.log"; echo ok; fi
+done
 HID
 chmod +x "$DIR/simhid"; : > "$DIR/hid.log"
 hid() { tail -n "${1:-1}" "$DIR/hid.log" | tr '\n' ','; }
@@ -1168,6 +1172,34 @@ pkill -f "$DIR/simhid" 2>/dev/null; sleep 0.5; touch "$DIR/HIDFAIL"
 check "a helper that can't reach the device says why" "$($CLI sim tap 1 1)" "^error: can't reach the simulator: no HID client$"
 rm -f "$DIR/HIDFAIL"
 check "...and the next command starts a fresh one" "$($CLI sim tap 1 1)|$(wc -l < "$DIR/hid-starts.log" | tr -d ' ')" "^ok|2$"
+# 20.0: what's on the simulator's screen, by name: sim ui, tap and fill by label, wait, and Inspect in the pane
+uij() { printf '[{"role":"Application","label":"Demo","value":"","id":"","frame":[0,0,393,852],"depth":0},%s{"role":"TextField","label":"Email","value":"","id":"email","frame":[24,300,345,44],"depth":1},{"role":"StaticText","label":"Paste Link","value":"","id":"","frame":[24,600,100,20],"depth":1},{"role":"Button","label":"Paste Link","value":"","id":"paste","frame":[24,722,345,80],"depth":1},{"role":"Button","label":"Scan Code","value":"","id":"","frame":[24,630,345,80],"depth":1},{"role":"Other","label":"","value":"","id":"","frame":[0,0,0,0],"depth":1}%s]' "$1" "$2" > "$DIR/ui.json"; }
+uij '{"role":"StaticText","label":"Sign in","value":"","id":"","frame":[24,100,345,40],"depth":1},' ''
+check "sim ui lists what's on screen: role, label, id, frame" "$($CLI sim ui | tr '\n' '~')" '^Application "Demo" 0,0 393x852~  StaticText "Sign in" 24,100 345x40~  TextField "Email" #email 24,300 345x44~  StaticText "Paste Link" 24,600 100x20~  Button "Paste Link" #paste 24,722 345x80~  Button "Scan Code" 24,630 345x80~$'
+check "...or the JSON" "$($CLI sim ui --json)" '^\[{"role":"Application","label":"Demo"'
+check "sim tap by label taps its middle, the button before the text" "$($CLI sim tap Paste Link)|$(hid)" '^tapped Button "Paste Link" at 197,762|tap 0.5000 0.8944,$'
+check "...by accessibility id" "$($CLI sim tap paste)" '^tapped Button "Paste Link" at 197,762$'
+check "...or a label that contains it" "$($CLI sim tap scan)|$(hid)" '^tapped Button "Scan Code" at 197,670|tap 0.5000 0.7864,$'
+check "...and says what is there when nothing matches" "$($CLI sim tap Nope)" '^error: nothing called "Nope" on screen (on screen: Email, Paste Link, Scan Code)$'
+check "sim fill taps the field, selects what's in it and types over it" "$($CLI sim fill Email 'me@x.co')|$(hid 9)" '^filled TextField "Email"|tap 0.5000 0.3779,key 4 2,key 16 0,key 8 0,key 31 1,key 27 0,key 55 0,key 6 0,key 18 0,$'
+(sleep 1; uij '{"role":"StaticText","label":"Welcome back","value":"","id":"","frame":[24,100,345,40],"depth":1},' '') &
+check "sim wait waits for something to show up" "$($CLI sim wait Welcome back --timeout 5)" '^found StaticText "Welcome back" at 197,120$'
+(sleep 1; uij '' '') &
+check "...or to go away" "$($CLI sim wait welcome --gone --timeout 5)" '^gone$'
+check "...and gives up after the timeout" "$($CLI sim wait Nope --timeout 1)" '^error: after 1s, nothing called "Nope" (on screen: Email, Paste Link, Scan Code)$'
+HS=$(wc -l < "$DIR/hid-starts.log"); touch "$DIR/UIFAIL"
+check "an app that doesn't answer says so" "$($CLI sim ui)" '^error: no app on screen answered (is the simulator still starting?)$'
+rm -f "$DIR/UIFAIL"
+check "...and keeps the helper" "$($CLI sim ui | head -1)|$(($(wc -l < "$DIR/hid-starts.log") - HS))" '^Application "Demo" 0,0 393x852|0$'
+EH=$($CLI events head)
+$CLI browser click Inspect --pane $SP >/dev/null
+i=0; until [ "$($CLI browser eval "String(document.querySelectorAll('.el').length)" --pane $SP)" = 4 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "Inspect outlines each labelled element on the screen" "$($CLI browser eval "[...document.querySelectorAll('.el')].map(e => e.dataset.l).join(',') + '|' + document.getElementById('insp').className" --pane $SP)" '^TextField "Email",StaticText "Paste Link",Button "Paste Link",Button "Scan Code"|on$'
+check "...where they are" "$($CLI browser eval "const b = document.querySelectorAll('.el')[2].style; [b.left, b.top, b.width].map(v => parseFloat(v).toFixed(1)).join(',')" --pane $SP)" '^6.1,84.7,87.8$'
+$CLI browser eval "document.querySelectorAll('.el')[2].click(); 'ok'" --pane $SP >/dev/null; sleep 0.5
+check "...and a click copies the command that taps it" "$($CLI events --once --since $EH | grep sim-copy | cut -f5)" '^jmux sim tap "Paste Link"$'
+$CLI browser click Inspect --pane $SP >/dev/null; sleep 0.3
+check "...until Inspect is off" "$($CLI browser eval "String(document.querySelectorAll('.el').length)" --pane $SP)" '^0$'
 $CLI sim close >/dev/null
 check "File → Open Simulator is in the palette" "$($CLI palette 'open simulator' | grep -c 'Open Simulator')" "^1$"
 

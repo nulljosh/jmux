@@ -33,7 +33,7 @@ final class SimHID {
     init(udid: String) { self.udid = udid }
 
     /// Build commands once the screen size is known, then send them in order. done runs on the main
-    /// thread with "ok" or "error: …".
+    /// thread with the last reply ("ok", or "ok " and data) or the first "error: …".
     func run(_ make: @escaping (CGSize) -> Result<[String], SimError>, done: @escaping (String) -> Void) {
         q.async {
             var reply = "ok"
@@ -47,7 +47,7 @@ final class SimHID {
                     reply = "ok"
                     for (i, c) in cmds.enumerated() {
                         let r = self.call(c)
-                        if r == "ok" { continue }
+                        if r == "ok" || r.hasPrefix("ok ") { reply = r; continue }
                         reply = r
                         if r == Self.stopped, i == 0, attempt == 0 { reply = "" }
                         break
@@ -107,7 +107,8 @@ final class SimHID {
     private func call(_ cmd: String) -> String {
         guard let input, (try? input.write(contentsOf: Data((cmd + "\n").utf8))) != nil,
               let r = readLine(timeout: 30) else { quit(); return Self.stopped }
-        if r == "ok" { return r }
+        if r == "ok" || r.hasPrefix("ok ") { return r }
+        if r.hasPrefix("soft ") { return "error: " + r.dropFirst(5) }
         quit()
         return "error: " + (r.hasPrefix("error ") ? String(r.dropFirst(6)) : r)
     }
@@ -127,6 +128,28 @@ final class SimHID {
             guard let d = output?.availableData, !d.isEmpty else { return nil }
             buffer.append(d)
         }
+    }
+}
+
+/// One element of the app's accessibility tree, from jmux-simhid's `ui`. Frames are in points.
+struct SimElement {
+    let role, label, value, id: String
+    let frame: CGRect
+    let depth: Int
+    var center: CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
+    var shown: Bool { depth == 0 || (frame.width > 0 && frame.height > 0) }
+    /// What a person would call it: its label, else its id, else its value.
+    var name: String { Sim.oneLine(label.isEmpty ? (id.isEmpty ? value : id) : label) }
+    /// Button "Paste Link"
+    var title: String { "\(role) \"\(name)\"" }
+    var at: String { "\(Int(center.x.rounded())),\(Int(center.y.rounded()))" }
+    /// For `jmux sim ui`: Button "Paste Link" #paste 24,722 345x80
+    var line: String {
+        var l = String(repeating: "  ", count: depth) + role
+        if !label.isEmpty { l += " \"\(Sim.oneLine(label))\"" }
+        if !value.isEmpty, value != label { l += " = \"\(Sim.oneLine(value))\"" }
+        if !id.isEmpty { l += " #\(id)" }
+        return l + " \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))"
     }
 }
 
@@ -256,6 +279,54 @@ enum Sim {
 
     static func f4(_ v: Double) -> String { String(format: "%.4f", v) }
 
+    static func oneLine(_ s: String) -> String {
+        s.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// jmux-simhid's `ui` reply ("ok [...]") as elements.
+    static func elements(_ reply: String) -> [SimElement]? {
+        guard reply.hasPrefix("ok "), let list = try? JSONSerialization.jsonObject(with: Data(reply.dropFirst(3).utf8)) as? [[String: Any]] else { return nil }
+        return list.map { e in
+            let f = (e["frame"] as? [Double]) ?? [0, 0, 0, 0]
+            return SimElement(role: e["role"] as? String ?? "", label: e["label"] as? String ?? "", value: e["value"] as? String ?? "",
+                              id: e["id"] as? String ?? "", frame: f.count == 4 ? CGRect(x: f[0], y: f[1], width: f[2], height: f[3]) : .zero,
+                              depth: e["depth"] as? Int ?? 0)
+        }
+    }
+
+    /// Roles you act on, preferred when a label matches more than one element.
+    static let actionable: Set<String> = ["Button", "TextField", "SecureTextField", "SearchField", "TextArea", "Link", "Cell", "Switch",
+                                          "CheckBox", "Slider", "RadioButton", "PopUpButton", "MenuButton", "MenuItem", "Tab", "ComboBox", "Incrementor"]
+
+    /// The element a person means by q: label, then id, then value, exactly; then a label containing it.
+    static func find(_ q: String, in els: [SimElement]) -> SimElement? {
+        let norm = { (s: String) in oneLine(s).lowercased() }
+        let q = norm(q)
+        guard !q.isEmpty else { return nil }
+        let on = els.filter { $0.depth > 0 && $0.shown }
+        func best(_ m: [SimElement]) -> SimElement? { m.first { actionable.contains($0.role) } ?? m.first }
+        return best(on.filter { norm($0.label) == q }) ?? best(on.filter { norm($0.id) == q })
+            ?? best(on.filter { norm($0.value) == q }) ?? best(on.filter { norm($0.label).contains(q) })
+    }
+
+    /// For an error: what can be tapped on screen.
+    static func tappable(_ els: [SimElement]) -> String {
+        let names = els.filter { $0.depth > 0 && $0.shown && actionable.contains($0.role) && !$0.name.isEmpty }.map(\.name)
+        return names.isEmpty ? "nothing to tap on screen" : "on screen: " + names.prefix(12).joined(separator: ", ")
+    }
+
+    /// "x y" or "x y ms" in points or percentages, as opposed to a label.
+    static func isPoint(_ a: String) -> Bool {
+        let p = a.split(whereSeparator: { $0 == " " || $0 == "," })
+        guard p.count == 2 || p.count == 3 else { return false }
+        return p.prefix(2).allSatisfy { Double($0.hasSuffix("%") ? $0.dropLast() : $0) != nil } && (p.count == 2 || Int(p[2]) != nil)
+    }
+
+    /// QA must not touch the clipboard of the Mac it runs on.
+    static var pasteboard: NSPasteboard {
+        ProcessInfo.processInfo.environment["JMUX_QA"] == nil ? .general : NSPasteboard(name: NSPasteboard.Name("jmux.qa"))
+    }
+
     /// `sim tap X Y [ms]` and `sim swipe X1 Y1 X2 Y2 [ms]` (or `swipe up|down|left|right`) as helper commands.
     static func gesture(_ sub: String, _ args: String, screen: CGSize) -> Result<[String], SimError> {
         let a = args.split(whereSeparator: { $0 == " " || $0 == "," })
@@ -302,18 +373,25 @@ enum Sim {
         button:hover{background:#3f4259}
         main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
         #s{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;max-width:100%;max-height:100%;border-radius:7%/3.2%;box-shadow:0 0 0 6px #0b0c10,0 0 0 7px #3a3c4d,0 12px 40px rgba(0,0,0,.45);visibility:hidden}
+        #insp.on{background:#5b8cff;color:#fff}
+        #ov{position:fixed;pointer-events:none}
+        .el{position:absolute;box-sizing:border-box;border:1.5px solid #5b8cff;background:rgba(91,140,255,.10);border-radius:4px;pointer-events:auto;cursor:copy}
+        .el:hover{background:rgba(91,140,255,.28);z-index:2}
+        .el:hover::after{content:attr(data-l);position:absolute;left:-1.5px;top:calc(100% + 4px);background:#5b8cff;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
         #msg{color:#8b8fa3;text-align:center;max-width:300px;line-height:1.5}
         #msg:empty{display:none}
         @media (max-width:680px){header h1{display:none}}
         @media (max-width:540px){#st{display:none}}
+        @media (max-width:480px){header{gap:6px;padding:8px}button{padding:4px 7px}}
         </style></head><body>
         <header><h1>\(esc(d.name))</h1><span id=st>\(esc(d.runtime))</span>
         <button onclick="act('home')" title="Go to the Home Screen">Home</button>
+        <button onclick="inspectToggle()" id=insp title="Outline what's on screen; click one to copy a jmux sim tap for it">Inspect</button>
         <button onclick="act('shot')" title="Copy a screenshot; ⌘V in a pane pastes its path">Screenshot</button>
         <button onclick="act('appearance')" title="Switch between light and dark">Appearance</button>
         <button onclick="act('boot')" id=boot hidden>Boot</button>
-        <button onclick="act('simulator')" title="Open this device in the Simulator app">Open in Simulator</button></header>
-        <main><img id=s alt="\(esc(d.name)) screen"><p id=msg>Starting…</p></main>
+        <button onclick="act('simulator')" title="Open this device in the Simulator app">Simulator</button></header>
+        <div id=ov></div><main><img id=s alt="\(esc(d.name)) screen"><p id=msg>Starting…</p></main>
         <script>
         const udid = "\(d.udid)", s = document.getElementById('s'), msg = document.getElementById('msg'), st = document.getElementById('st');
         let frames = 0;
@@ -333,7 +411,28 @@ enum Sim {
           else return;
           e.preventDefault();
         });
-        function show(src) { const i = new Image(); i.onload = () => { s.src = i.src; s.style.visibility = 'visible'; s.hidden = false; msg.textContent = ''; frames++; }; i.src = src; }
+        function show(src) { const i = new Image(); i.onload = () => { s.src = i.src; s.style.visibility = 'visible'; s.hidden = false; msg.textContent = ''; frames++; if (inspecting) act('inspect'); else draw(); }; i.src = src; }
+        // Inspect: outline the app's elements over the screen; a click copies the command that taps one.
+        const ov = document.getElementById('ov');
+        let inspecting = false, els = [], pw = 1, ph = 1;
+        function inspectToggle() { inspecting = !inspecting; document.getElementById('insp').classList.toggle('on', inspecting); if (inspecting) act('inspect'); draw(); }
+        function inspect(list, w, h) { els = list; pw = w; ph = h; draw(); }
+        function draw() {
+          ov.textContent = '';
+          if (!inspecting || s.hidden || !frames) return;
+          const r = s.getBoundingClientRect();
+          Object.assign(ov.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
+          for (const e of els) {
+            const [x, y, w, h] = e.frame, name = (e.label || e.id).replace(/\\s+/g, ' ').trim();
+            if (!e.depth || !name || w <= 0 || h <= 0) continue;
+            const b = document.createElement('div');
+            b.className = 'el'; b.dataset.l = e.role + ' "' + name + '"';
+            Object.assign(b.style, {left: x / pw * 100 + '%', top: y / ph * 100 + '%', width: w / pw * 100 + '%', height: h / ph * 100 + '%'});
+            b.onclick = () => act('copytap', {label: name});
+            ov.appendChild(b);
+          }
+        }
+        window.addEventListener('resize', draw);
         function state(text, note, canBoot) {
           st.textContent = text; document.getElementById('boot').hidden = !canBoot;
           if (note) { msg.textContent = note; s.hidden = true; } else if (frames) { msg.textContent = ''; s.hidden = false; }
@@ -487,6 +586,36 @@ extension AppState {
         }
     }
 
+    /// The frontmost app's elements, and the screen size in points.
+    func simUI(_ udid: String, done: @escaping (Result<(els: [SimElement], json: String, size: CGSize), SimError>) -> Void) {
+        var size = CGSize(width: 1, height: 1)
+        simHID(udid).run({ s in size = s; return .success(["ui"]) }) { r in
+            guard let els = Sim.elements(r) else { return done(.failure(SimError(r.hasPrefix("error: ") ? String(r.dropFirst(7)) : "no accessibility tree"))) }
+            done(.success((els, String(r.dropFirst(3)), size)))
+        }
+    }
+
+    /// Tap the element a label names; done gets what was tapped, or why not.
+    func simTapLabel(_ udid: String, _ label: String, done: @escaping (Result<SimElement, SimError>) -> Void) {
+        simUI(udid) { [weak self] r in
+            guard let self else { return }
+            switch r {
+            case .failure(let e): done(.failure(e))
+            case .success(let ui):
+                guard let el = Sim.find(label, in: ui.els) else {
+                    return done(.failure(SimError("nothing called \"\(label)\" on screen (\(Sim.tappable(ui.els)))")))
+                }
+                let x = el.center.x / ui.size.width, y = el.center.y / ui.size.height
+                guard x >= 0, x <= 1, y >= 0, y <= 1 else {
+                    return done(.failure(SimError("\(el.title) is off screen at \(el.at): swipe to it first")))
+                }
+                self.simInput(udid, { _ in .success(["tap \(Sim.f4(x)) \(Sim.f4(y))"]) }) { r in
+                    done(r.hasPrefix("error: ") ? .failure(SimError(String(r.dropFirst(7)))) : .success(el))
+                }
+            }
+        }
+    }
+
     /// Refresh sooner than the once-a-second timer for a moment after input.
     func simPoke() {
         guard Date().timeIntervalSince(Sim.pokedAt) > 0.3 else { return }
@@ -512,10 +641,29 @@ extension AppState {
             simInput(udid, { _ in .success(["key \(k) 0"]) }, done: failed)
         case "home":
             simInput(udid, { _ in .success(["button home"]) }, done: failed)
+        case "inspect":
+            guard !simInspecting.contains(udid) else { return }
+            simInspecting.insert(udid)
+            simUI(udid) { [weak self] r in
+                self?.simInspecting.remove(udid)
+                switch r {
+                case .failure(let e): p.view.flash(e.message)
+                case .success(let ui):
+                    p.view.browser?.evaluateJavaScript("inspect(\(ui.json), \(ui.size.width), \(ui.size.height))")
+                }
+            }
+        case "copytap":
+            guard let label = body["label"] as? String, !label.isEmpty else { return }
+            let cmd = "jmux sim tap \"" + label.replacingOccurrences(of: "\"", with: "\\\"") + "\""
+            let pb = Sim.pasteboard
+            pb.clearContents()
+            pb.setString(cmd, forType: .string)
+            p.view.flash("Copied: \(cmd)")
+            emit("sim-copy", pane: p, workspace: p.workspace, detail: cmd)
         case "shot":
             simShot(udid, to: nil) { path in
                 guard !path.hasPrefix("error") else { p.view.flash("No screenshot: the simulator isn't running"); return }
-                let pb = NSPasteboard.general
+                let pb = Sim.pasteboard
                 pb.clearContents()
                 pb.writeObjects([URL(fileURLWithPath: path) as NSURL])
                 p.view.flash("Screenshot copied · ⌘V in a pane pastes its path")
@@ -548,11 +696,12 @@ extension AppDelegate {
         }
     }
 
-    /// `jmux sim …`: list | open [device] | device | shot [file] | tap | swipe | type | key | button | size | url <url> | appearance [light|dark] | statusbar clean|reset | close
+    /// `jmux sim …`: list | open [device] | device | shot [file] | tap | swipe | type | fill | key | button | ui | wait | size | url <url> | appearance [light|dark] | statusbar clean|reset | close
     func simCommand(_ f: [String], reply: @escaping (String) -> Void) {
         let sub = f.count > 1 ? f[1] : "list"
         let a = f.count > 2 ? f[2] : ""
         let ws = f.count > 3 ? workspaceFor(f[3]) : nil
+        let extra = f.count > 4 ? f[4] : ""
         let st = state
 
         // Listing runs simctl, so do it off the main thread.
@@ -607,8 +756,67 @@ extension AppDelegate {
                 guard a == "clean" || a == "reset" else { return reply("error: sim statusbar clean|reset") }
                 Sim.simctlAsync(args) { s, _, e in reply(s == 0 ? "ok" : "error: " + e.trimmingCharacters(in: .whitespacesAndNewlines)) }
             }
+        case "tap" where !a.isEmpty && !Sim.isPoint(a):
+            target { u in
+                st.simTapLabel(u, a) { r in
+                    switch r {
+                    case .success(let el): reply("tapped \(el.title) at \(el.at)")
+                    case .failure(let e): reply("error: " + e.message)
+                    }
+                }
+            }
         case "tap", "swipe":
             target { u in st.simInput(u, { Sim.gesture(sub, a, screen: $0) }, done: reply) }
+        case "ui":
+            target { u in
+                st.simUI(u) { r in
+                    switch r {
+                    case .failure(let e): reply("error: " + e.message)
+                    case .success(let ui): reply(a == "--json" ? ui.json : ui.els.filter(\.shown).map(\.line).joined(separator: "\n"))
+                    }
+                }
+            }
+        case "wait": // sim wait <label> [seconds] [gone]
+            guard !a.isEmpty else { return reply("error: sim wait <label> [--timeout N] [--gone]") }
+            let opts = extra.split(separator: " ")
+            let secs = opts.first.flatMap { Double($0) } ?? 10
+            let gone = opts.contains("gone")
+            let deadline = Date().addingTimeInterval(secs)
+            target { u in
+                func poll() {
+                    st.simUI(u) { r in
+                        var why = ""
+                        switch r {
+                        case .success(let ui):
+                            let el = Sim.find(a, in: ui.els)
+                            if gone, el == nil { return reply("gone") }
+                            if !gone, let el { return reply("found \(el.title) at \(el.at)") }
+                            why = gone ? "\"\(a)\" still on screen" : "nothing called \"\(a)\" (\(Sim.tappable(ui.els)))"
+                        case .failure(let e): why = e.message
+                        }
+                        guard Date() < deadline else { return reply("error: after \(Int(secs))s, \(why)") }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { poll() }
+                    }
+                }
+                poll()
+            }
+        case "fill": // sim fill <label> <text>: tap it, select what's there, type over it
+            let text = extra.replacingOccurrences(of: "\u{1E}", with: "\t").replacingOccurrences(of: "\u{1F}", with: "\n")
+            guard !a.isEmpty else { return reply("error: sim fill <label> <text>") }
+            if case .failure(let e) = Sim.typing(text) { return reply("error: " + e.message) }
+            target { u in
+                st.simTapLabel(u, a) { r in
+                    switch r {
+                    case .failure(let e): reply("error: " + e.message)
+                    case .success(let el):
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            st.simInput(u, { _ in Sim.typing(text).map { ["key 4 2"] + $0 } }) { r in
+                                reply(r.hasPrefix("error: ") ? r : "filled \(el.title)")
+                            }
+                        }
+                    }
+                }
+            }
         case "type":
             guard !a.isEmpty else { return reply("error: sim type <text>") }
             target { u in st.simInput(u, { _ in Sim.typing(a) }, done: reply) }
@@ -635,7 +843,7 @@ extension AppDelegate {
             st.closePane(p)
             reply("ok")
         default:
-            reply("error: sim list | open [device] | run [--scheme S] [dir] | shot [file] | tap X Y | swipe X1 Y1 X2 Y2 | type <text> | key <name> | button home | size | url <url> | appearance [light|dark] | statusbar clean|reset | close")
+            reply("error: sim list | open [device] | run [--scheme S] [dir] | shot [file] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui | wait <label> | size | url <url> | appearance [light|dark] | statusbar clean|reset | close")
         }
     }
 

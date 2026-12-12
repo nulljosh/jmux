@@ -66,6 +66,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var simBooting = Set<String>()
     /// One touch helper (jmux-simhid) per device, started on first use.
     var simHIDs: [String: SimHID] = [:]
+    /// Devices whose Inspect outline is being fetched.
+    var simInspecting = Set<String>()
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
