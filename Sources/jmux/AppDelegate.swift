@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func targetPane(_ id: String?) -> Pane? {
         guard let id, !id.isEmpty else { return state.selected?.focused }
         for ws in state.workspaces { if let p = ws.panes.first(where: { $0.id.uuidString == id }) { return p } }
+        if let p = state.sidePanel.allPanes.first(where: { $0.id.uuidString == id }) { return p }
         let ws = Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
             ?? state.workspaces.first { $0.displayName == id || $0.id.uuidString == id }
         return ws.map { $0.agentPanes.first ?? $0.focused }
@@ -100,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if arg(1) == "new-key" { RemoteServer.shared.resetPairing() }
             let r = RemoteServer.shared
             return r.port == 0 ? "off" : "\(r.port)\t\(r.pairingLink)"
+        case "side": return sideCommand(f)
         case "notify": // notify <title> <body> [pane]
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
             state.notify(pane: p, title: arg(1) ?? "", body: arg(2) ?? "")
@@ -668,6 +670,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         ])
         sub("View", [
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),
+            item("Toggle Side Panel", #selector(toggleSidePanel(_:)), "b", [.command, .option]),
+            item("Add to Side Panel…", #selector(addSideAction(_:))),
             item("Zoom Pane", #selector(zoomPane(_:)), "\r", [.command, .shift]),
             item("Broadcast Input to All Panes", #selector(toggleBroadcast(_:)), "i", [.command, .option]),
             .separator(),

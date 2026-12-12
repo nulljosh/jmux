@@ -46,6 +46,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))
     /// Other Macs' agents in this sidebar (Fleet.swift).
     lazy var fleet = Fleet(file: supportDir.appendingPathComponent("fleet.json"))
+    /// TUIs on the right of the main window (SidePanel.swift).
+    lazy var sidePanel = SidePanel(file: supportDir.appendingPathComponent("side.json"))
     var planTimer: Timer?
     /// Scripts that add badges and actions to rows (Plugins.swift).
     let plugins = PluginHost()
@@ -431,7 +433,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func pane(for view: TerminalView) -> Pane? {
         for ws in workspaces { if let p = ws.panes.first(where: { $0.view.term === view }) { return p } }
-        return nil
+        return sidePanel.allPanes.first { $0.view.term === view }
     }
 
     func refreshRings(_ ws: Workspace) {
@@ -1047,6 +1049,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         DispatchQueue.main.async {
             guard let p = self.pane(for: source) else { return }
+            if let (it, key) = self.sidePanel.owner(of: p) { return self.sideExited(p, it, key, code: exitCode) }
             self.emit("exit", pane: p, detail: exitCode.map(String.init) ?? "")
             self.closePane(p)
         }

@@ -184,6 +184,14 @@ case "$cmd" in
     [ -n "$f" ] && line="$line · 5h $f%"
     [ -n "$s" ] && line="$line · 7d $s%"
     printf '%s\n' "$line" ;;
+  side)    # jmux side [show|hide] | add <command> [--name N] [--follow] | list | select N | remove N | restart | width N
+    case "${1:-}" in
+      add)
+        c=${2:?usage: jmux side add <command> [--name N] [--follow]}; shift 2; n=""; fl=0
+        while [ $# -gt 0 ]; do case "$1" in --name) n=$2; shift 2 ;; --follow) fl=1; shift ;; *) shift ;; esac; done
+        req side add "$c" "$n" "$fl" ;;
+      *) req side "$@" ;;
+    esac ;;
   plugins) # jmux plugins [show [ws] | run [name] [ws] | do <plugin> <n> [ws] | new <name> | dir]
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
@@ -276,6 +284,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux hooks [setup|remove]    wire Claude Code and Codex to jmux (agent state, messages)
   jmux claude-hook             Claude Code hook for any event (reads JSON on stdin)
   jmux statusline [-- cmd]     Claude Code status line: feeds the plan meter, then runs your own
+  jmux side add lazygit --follow  a TUI on the right, one per workspace in its folder (⌥⌘B shows and hides it)
+  jmux side [list|select N|remove N]   what's in the side panel; switch; take one out
   jmux plugins new todo         a starter plugin: a script whose first line is a badge on each workspace's row
   jmux plugins [show|run|do]   what's installed; one row's badges and actions; run again now; do action N
   jmux fleet add <link>         another Mac's agents in this sidebar (its Settings → iPhone → Copy Link)

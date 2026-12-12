@@ -6,6 +6,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private let split = NSSplitViewController()
     private let content = NSView()
     var sidebarItem: NSSplitViewItem!
+    /// The side panel on the right (SidePanel.swift).
+    private let sideBox = NSView()
+    var sideItem: NSSplitViewItem!
+    /// The panel's preferred width: below a divider drag, so dragging wins, and kept in step with it.
+    var sideWidth: NSLayoutConstraint?
     /// The workspace this window shows: the selected one, unless that one has a window of its own.
     private weak var shown: Workspace?
 
@@ -47,8 +52,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         toolbar.layoutAttribute = .left
         w.addTitlebarAccessoryViewController(toolbar)
 
+        let sideVC = NSViewController()
+        sideVC.view = sideBox
+        sideItem = NSSplitViewItem(viewController: sideVC)
+        sideItem.minimumThickness = 240
+        sideItem.canCollapse = true
+        sideItem.isCollapsed = true
+        // Resizing the window resizes the workspace, not the panel.
+        sideItem.holdingPriority = .defaultLow + 20
+
         split.addSplitViewItem(sidebarItem)
         split.addSplitViewItem(contentItem)
+        split.addSplitViewItem(sideItem)
         split.splitView.dividerStyle = .thin
         if !AppState.qa { split.splitView.autosaveName = "jmux.split" }
         w.contentViewController = split
@@ -81,6 +96,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.layer?.backgroundColor = Theme.background.cgColor
         sidebarItem.viewController.view.layer?.backgroundColor = Theme.sidebar.cgColor
         content.subviews.forEach { $0.removeFromSuperview() }
+        rebuildSide(sideBox, item: sideItem, split: split.splitView)
         guard let ws = shown else { window?.title = "jmux"; return }
         let v: NSView
         if let z = ws.zoomed { z.view.removeFromSuperview(); v = z.view } else { v = PaneLayout.build(ws.root, state: state, in: content.bounds) }

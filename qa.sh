@@ -948,6 +948,7 @@ $CLI new "$PR" plugrepo >/dev/null; sleep 1.5
 pbadges() { $CLI list --json | python3 -c "import json,sys; print('|'.join(p['text'] for w in json.load(sys.stdin) if w['name']=='$1' for p in w.get('plugins',[])))"; }
 check "plugins are the scripts in the folder, each on its own clock" "$($CLI plugins | cut -f1,2 | tr '\t\n' ':,')" "^broken:1,todo:1,where:2,$"
 $CLI plugins run >/dev/null
+i=0; until [ "$(pbadges plugrepo)" = "2 todos|plugrepo on main" ] || [ $i -gt 20 ]; do sleep 0.25; i=$((i+1)); done
 check "...each puts a badge on the workspace's row" "$(pbadges plugrepo)" "^2 todos|plugrepo on main$"
 check "...run in that workspace's folder, so another row gets its own" "$($CLI plugins show 1 | grep -c '^todo')" "^0$"
 printf '// TODO three\n' >> "$PR/a.js"
@@ -975,6 +976,46 @@ rm -f "$PD/where.2s.sh"; sleep 1.5
 check "removing a plugin takes its badges away" "$(pbadges plugrepo)" "^3 todos$"
 check "plugins new writes a starter, ready to run" "$($CLI plugins new mine)|$(test -x "$PD/mine.30s.sh" && echo x)" "/plugins/mine.30s.sh|x$"
 rm -f "$PD"/*; $CLI key w cmd,shift >/dev/null; sleep 0.5
+
+# 16.0: the side panel: TUIs on the right that stay put across workspaces; follow ones get a copy per workspace
+cat > "$DIR/fake-tui" <<'T'
+#!/bin/sh
+clear; echo "fake-tui in $PWD"; read x; exit 0
+T
+chmod +x "$DIR/fake-tui"
+mkdir -p "$DIR/side-a" "$DIR/side-b"
+SA=$($CLI new "$DIR/side-a" side-a | tail -1); sleep 1
+sidef() { $CLI side list | sed -n "${1}p" | cut -f"$2"; }
+check "an empty side panel says how to add to it" "$($CLI side)" "^error: nothing in the side panel yet"
+check "a TUI goes in the side panel" "$($CLI side add "$DIR/fake-tui" --follow)|$($CLI side list | cut -f1-3,7 | tr '\t' ' ')" "^1|1 fake-tui follow \*$"
+S1=$(sidef 1 5); i=0; until $CLI read "$S1" | grep -q "fake-tui in" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...running in the workspace's folder" "$($CLI read "$S1" | tr -d '\n')" "fake-tui in .*side-a"
+check "...and remembered for next launch" "$(python3 -c "import json; d=json.load(open('$DIR/side.json')); print(len(d['items']), d['items'][0]['follow'], d['visible'])")" "^1 True True$"
+$CLI new "$DIR/side-b" side-b >/dev/null; sleep 1.5
+S2=$(sidef 1 5); i=0; until $CLI read "$S2" | grep -q "fake-tui in" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "another workspace gets its own copy, in its own folder" "$([ "$S1" != "$S2" ] && echo new)|$($CLI read "$S2" | tr -d '\n' | grep -o 'fake-tui in.*side-b')|$(sidef 1 6)" "^new|fake-tui in.*side-b|2$"
+$CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='side-a'][0])")" >/dev/null; sleep 0.5
+check "...and going back shows the first one again" "$(sidef 1 5)" "^$S1$"
+check "a shared item is one copy for every workspace" "$($CLI side add "$DIR/fake-tui" --name logs)|$(sidef 2 2)|$(sidef 2 3)|$(sidef 2 7)" "^2|logs|-|\*$"
+check "items switch like tabs" "$($CLI side select 1)|$(sidef 1 7)|$(sidef 2 7)" "^ok|\*|$"
+check "...at the panel's width" "$(python3 -c "import json; print(int(json.load(open('$DIR/side.json'))['width']))")" "^460$"
+$CLI snapshot "$SHOTS/side.png" >/dev/null
+$CLI side width 520 >/dev/null; sleep 0.5; $CLI side hide >/dev/null; $CLI side show >/dev/null; sleep 0.5
+check "...and keeps a width you give it" "$(python3 -c "import json; print(int(json.load(open('$DIR/side.json'))['width']))")" "^520$"
+$CLI key b cmd,opt >/dev/null; sleep 0.5
+check "⌥⌘B hides it, and the workspace keeps the window" "$(sidef 1 7)|$($CLI side list | grep -c fake-tui)" "^|2$"
+check "...and brings it back" "$($CLI side show)|$(sidef 1 7)" "^shown|\*$"
+EH=$($CLI events head)
+$CLI send 'q\r' "$S1" >/dev/null
+i=0; until [ "$($CLI side status)" = "fake-tui quit" ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "a TUI that quits leaves a way to start it again" "$($CLI side status)|$($CLI events --once --since $EH | cut -f2 | grep -c side-exited)" "^fake-tui quit|1$"
+$CLI side restart >/dev/null; sleep 1
+check "...which starts a fresh copy" "$($CLI side status)|$([ "$(sidef 1 5)" != "$S1" ] && echo new)" "^running|new$"
+$CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='side-b'][0])")" >/dev/null; sleep 0.3
+$CLI key w cmd,shift >/dev/null; sleep 1
+check "closing a workspace stops its copy" "$(sidef 1 6)" "^1$"
+check "items come out" "$($CLI side remove 2)|$($CLI side remove 1)|$($CLI side list)|$($CLI side)" "^removed	logs|removed	fake-tui||error: nothing"
+$CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='side-a'][0])")" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.5
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
