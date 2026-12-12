@@ -264,6 +264,18 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
     esac ;;
+  run)     # jmux run <file> [args] | jmux run [name]: a file runs with its language's tool; else a jmux.json command
+    if [ $# -gt 0 ] && [ -f "$1" ]; then
+      f=$1; shift; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+      a=""; for x in "$@"; do a="$a$(printf '%s' "$x" | tr '\t\n' '  ')$(printf '\037')"; done
+      out=$(req run-file "$f" "$PATH" "${JMUX_PANE_ID:-}" "$a")
+      case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" | cut -f1 ;; esac
+    else req run "$@"; fi ;;
+  repl)    # jmux repl <lang> [code]: a REPL pane for the language (reused); code is typed into it
+    l=${1:?usage: jmux repl <py|js|ts|rb|swift|...> [code]}; shift
+    c=$(printf '%s' "$*" | tr '\t\n' '\036\037')
+    out=$(req repl "$l" "$PATH" "${JMUX_PANE_ID:-}" "$c")
+    case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" | cut -f1 ;; esac ;;
   test)    # jmux test [dir|file.flow ...] [--device NAME] [--junit FILE] [--out DIR] [--headless]
     # Runs every flow (default: ./flows) and exits 1 if any fails. Without a running jmux (CI), it starts a
     # hidden one of its own and quits it after; failure screenshots then go to --out (default ./jmux-results).
@@ -450,6 +462,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux inbox [pane]            messages to this pane (queued or delivered)
   jmux waiting                 agents waiting on you
   jmux run [name]              list this project's jmux.json commands, or run one in a new pane
+  jmux run app.py [args]       run a file with its language's tool (50 languages, by extension or shebang) in a pane beside you
+  jmux repl py ['print(1)']    a REPL pane per language, reused; code is typed into it (jmux read shows the answer)
   jmux events [--since N] [--once]  follow events: working, blocked, idle, off, notify, workspace-new/close, exit
   jmux allow|deny <pane|ws>    answer a permission prompt without switching to it
   jmux reply <pane|ws> <text>  answer an agent's question

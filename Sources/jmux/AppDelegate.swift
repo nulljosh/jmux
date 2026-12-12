@@ -251,6 +251,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "reply": return state.decide(p, .reply(arg(3) ?? ""))
             default: return "error: decide allow|deny|reply"
             }
+        case "run-file": // run-file <path> <PATH> <pane> <args, \u{1F}-separated>: run a file with its language's tool
+            let args = (arg(4) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init).filter { !$0.isEmpty }
+            return state.runFile(arg(1) ?? "", args: args, path: arg(2) ?? "")
+        case "repl": // repl <lang> <PATH> <pane> <code>
+            return state.repl(arg(1) ?? "", code: Flow.unsep(arg(4) ?? ""), path: arg(2) ?? "")
         case "run": // run [name]: the project's jmux.json commands, or run one in a new pane to the right
             guard let n = arg(1), !n.isEmpty else {
                 guard let pc = state.projectCommands(from: state.selected?.focused.cwd) else { return "error: no jmux.json here or above" }

@@ -295,6 +295,7 @@ check "OSC 9;4;0 clears it" "$($CLI list --json | grep -c progress)" 0
 
 # Prompt marks, ⌘K (4.10)
 $CLI new /tmp marks >/dev/null; sleep 1
+$CLI send "PS1='$ '; clear\\n" >/dev/null; sleep 0.6   # a runner's long hostname would wrap the prompt
 $CLI send "true\\n" >/dev/null; sleep 0.6; $CLI send "echo before-marks\\n" >/dev/null; sleep 0.6
 $CLI send "seq 1 300\\n" >/dev/null; sleep 1.2
 check "⌘↑ jumps to the last prompt" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
@@ -1175,7 +1176,7 @@ check "a helper that can't reach the device says why" "$($CLI sim tap 1 1)" "^er
 rm -f "$DIR/HIDFAIL"
 check "...and the next command starts a fresh one" "$($CLI sim tap 1 1)|$(wc -l < "$DIR/hid-starts.log" | tr -d ' ')" "^ok|2$"
 # 20.0: what's on the simulator's screen, by name: sim ui, tap and fill by label, wait, and Inspect in the pane
-uij() { printf '[{"role":"Application","label":"Demo","value":"","id":"","frame":[0,0,393,852],"depth":0},%s{"role":"TextField","label":"Email","value":"","id":"email","frame":[24,300,345,44],"depth":1},{"role":"StaticText","label":"Paste Link","value":"","id":"","frame":[24,600,100,20],"depth":1},{"role":"Button","label":"Paste Link","value":"","id":"paste","frame":[24,722,345,80],"depth":1},{"role":"Button","label":"Scan Code","value":"","id":"","frame":[24,630,345,80],"depth":1},{"role":"Other","label":"","value":"","id":"","frame":[0,0,0,0],"depth":1}%s]' "$1" "$2" > "$DIR/ui.json"; }
+uij() { printf '[{"role":"Application","label":"Demo","value":"","id":"","frame":[0,0,393,852],"depth":0},%s{"role":"TextField","label":"Email","value":"","id":"email","frame":[24,300,345,44],"depth":1},{"role":"StaticText","label":"Paste Link","value":"","id":"","frame":[24,600,100,20],"depth":1},{"role":"Button","label":"Paste Link","value":"","id":"paste","frame":[24,722,345,80],"depth":1},{"role":"Button","label":"Scan Code","value":"","id":"","frame":[24,630,345,80],"depth":1},{"role":"Other","label":"","value":"","id":"","frame":[0,0,0,0],"depth":1}%s]' "$1" "$2" > "$DIR/ui.json.tmp" && mv "$DIR/ui.json.tmp" "$DIR/ui.json"; }
 uij '{"role":"StaticText","label":"Sign in","value":"","id":"","frame":[24,100,345,40],"depth":1},' ''
 check "sim ui lists what's on screen: role, label, id, frame" "$($CLI sim ui | tr '\n' '~')" '^Application "Demo" 0,0 393x852~  StaticText "Sign in" 24,100 345x40~  TextField "Email" #email 24,300 345x44~  StaticText "Paste Link" 24,600 100x20~  Button "Paste Link" #paste 24,722 345x80~  Button "Scan Code" 24,630 345x80~$'
 check "...or the JSON" "$($CLI sim ui --json)" '^\[{"role":"Application","label":"Demo"'
@@ -1354,7 +1355,7 @@ cp "$DIR/frame.orig.png" "$DIR/frame.png"; rm -f "$DIR/mac.png"
 # 24.0: jmux test runs a folder of flows, a line each, a JUnit report and GitHub annotations; a hidden jmux of its own when none is running
 uij '' ''; mkdir -p "$DIR/t/sub" "$DIR/t0"
 printf 'sim tap "Paste Link"\n' > "$DIR/t/ok.flow"; printf 'sim wait Email --timeout 2\n' > "$DIR/t/sub/two.flow"; printf '# bad\nsim wait Nope --timeout 1\n' > "$DIR/t/bad.flow"
-TO=$(cd "$DIR" && "$OLDPWD/$CLI" test t --junit out/report.xml); TS=$?
+TO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t --junit out/report.xml); TS=$?
 check "jmux test runs every flow in a folder, in name order" "$(printf '%s' "$TO" | tr '\n' '~')|$TS" '^FAIL t/bad.flow~    ✗ 1 sim wait Nope --timeout 1~    after 1s, nothing called "Nope" (on screen: [^~]*)~    FAIL at step 1 of 1 (line 2) · screenshot: [^~]*png~PASS t/ok.flow (1 step, [0-9.]*s)~PASS t/sub/two.flow (1 step, [0-9.]*s)~FAIL 2/3 flows passed in [0-9.]*s|1$'
 check "...and writes a JUnit report CI can read" "$(python3 -c 'import xml.etree.ElementTree as E,sys; s=E.parse(sys.argv[1]).getroot()[0]; f=[c for c in s if c.find("failure") is not None][0]; print(s.get("tests"), s.get("failures"), f.get("name"), f.find("failure").get("message")[:26])' "$DIR/out/report.xml")" '^3 1 t/bad.flow after 1s, nothing called "$'
 check "on GitHub Actions a failure is an annotation on its line" "$(cd "$DIR" && GITHUB_ACTIONS=true "$OLDPWD/$CLI" test t/bad.flow | grep '^::error')" '^::error file=t/bad.flow,line=2,title=jmux flow failed::after 1s, nothing called "Nope"'
@@ -1365,6 +1366,30 @@ HO=$(cd "$DIR" && QA_STUBS="$DIR" JMUX_SOCKET="$DIR/nothing-here.sock" "$OLDPWD/
 check "with no jmux running it starts a hidden one, and failure screenshots land in ./jmux-results" "$(printf '%s' "$HO" | head -1)|$(printf '%s' "$HO" | tail -1)|$HS|$(ls "$DIR/jmux-results" | grep -c 'bad-.*png')" '^started a hidden jmux for the flows|FAIL 2/3 flows passed in [0-9.]*s|1|1$'
 sleep 1
 check "...then quits it and leaves nothing behind" "$(pgrep -f "jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' ')|$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')" "^$NP|$NT$"
+
+# 25.0: jmux run <file> picks its language's tool (extension, jmux.json, shebang) in a pane beside you; jmux repl keeps a REPL pane
+RD="$DIR/runs"; mkdir -p "$RD"
+printf 'import sys\nprint("hi from python", *sys.argv[1:])\n' > "$RD/hello.py"
+printf '#include <stdio.h>\nint main(void) { puts("hi from c"); return 0; }\n' > "$RD/hello.c"
+printf '#!/bin/sh\necho "shebang ok $1"\n' > "$RD/tool"; printf 'note one\n' > "$RD/notes.xyz"; printf 'let x: number = 1\n' > "$RD/a.ts"
+printf '<h1>hi</h1>\n' > "$RD/page.html"; printf '# Notes\n' > "$RD/README.md"
+$CLI new "$RD" "Runs" >/dev/null; sleep 1
+rpane() { $CLI list --json | python3 -c "import json,sys; print(next((p['id'] for w in json.load(sys.stdin) for p in w['panes'] if p.get('name') == sys.argv[1]), ''))" "$1"; }
+rcount() { $CLI list --json | python3 -c "import json,sys; print(sum(1 for w in json.load(sys.stdin) for p in w['panes'] if p.get('name') == sys.argv[1]))" "$1"; }
+rwait() { i=0; until $CLI read "$1" 2>/dev/null | grep -q "$2" || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done; $CLI read "$1" | grep -c "$2"; }
+check "jmux run hello.py runs it with python3 in a pane beside you, arguments and all" "$(cd "$RD" && "$OLDPWD/$CLI" run hello.py one "two words")|$(rwait "$(rpane '▶ hello.py')" 'hi from python one two words')" "^running python3 -u hello.py one 'two words'|1$"
+check "...and running it again reuses that pane" "$(cd "$RD" && "$OLDPWD/$CLI" run hello.py again)|$(rcount '▶ hello.py')|$(rwait "$(rpane '▶ hello.py')" 'hi from python again')" '^running python3 -u hello.py again|1|1$'
+check "a C file compiles to a scratch binary and runs" "$(cd "$RD" && "$OLDPWD/$CLI" run hello.c)|$(rwait "$(rpane '▶ hello.c')" '^hi from c')" '^running cc hello.c -o [^ ]*jmux-run/hello && [^ ]*jmux-run/hello|1$'
+check "no extension: the shebang says what to run it with" "$(cd "$RD" && "$OLDPWD/$CLI" run tool x)|$(rwait "$(rpane '▶ tool')" 'shebang ok x')" '^running /bin/sh tool x|1$'
+check "...runs stack in one column on the right" "$($CLI fractions)" '^0.500,0.500$'
+check "a missing tool says which, and how to get it" "$(cd "$RD" && PATH=/usr/bin:/bin "$OLDPWD/$CLI" run a.ts 2>&1)|$(cd "$RD" && PATH=/usr/bin:/bin "$OLDPWD/$CLI" run a.ts >/dev/null 2>&1; echo $?)" '^error: TypeScript files need bun or deno or tsx or npx: brew install oven-sh/bun/bun|1$'
+check "...and an unknown kind of file says how to teach it" "$(cd "$RD" && "$OLDPWD/$CLI" run notes.xyz 2>&1)" '^error: jmux doesn.t know how to run .xyz files: add a runner to jmux.json, like "runners": {".xyz": "tool $file"}$'
+printf '{"runners": {".xyz": "cat $file"}}\n' > "$RD/jmux.json"
+check "jmux.json runners teach it" "$(cd "$RD" && "$OLDPWD/$CLI" run notes.xyz)|$(rwait "$(rpane '▶ notes.xyz')" '^note one')" '^running cat notes.xyz|1$'
+check "a page opens in a browser pane, Markdown in a preview" "$(cd "$RD" && "$OLDPWD/$CLI" run page.html)|$(cd "$RD" && "$OLDPWD/$CLI" run README.md)" '^opened page.html in a browser pane|previewing README.md$'
+check "jmux repl py starts a Python REPL pane and types code into it" "$($CLI repl py 'print(6*7)')|$(rwait "$(rpane 'Python REPL')" '^42')" '^started Python REPL (\(ipython\|python3\))|1$'
+check "...then reuses it" "$($CLI repl py 'print(7*7)')|$(rcount 'Python REPL')|$(rwait "$(rpane 'Python REPL')" '^49')" '^sent to Python REPL (\(ipython\|python3\))|1|1$'
+check "a language without a REPL says which have one" "$($CLI repl cobol 2>&1)" '^error: no REPL for cobol (try: py, js'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

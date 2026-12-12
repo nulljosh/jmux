@@ -80,6 +80,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 22.0.0 | Flows: `jmux flow run` replays sim and mac steps from a text file and stops at the first failure with a screenshot; `jmux flow save` keeps an agent's steps; Record in the simulator pane turns taps into steps by name | done |
 | 23.0.0 | Visual checks: `jmux sim match` and `jmux mac match` compare the screen with a saved picture (saved the first run), leave out the status bar, and write a diff picture when it changed; a flow step too | done |
 | 24.0.0 | Flows in CI: `jmux test` runs a folder of flows with a line each, exits 1 on a failure, starts a hidden jmux when none is running, writes JUnit and GitHub annotations; a workflow runs the iPhone app's flows on a GitHub Mac | done |
+| 25.0.0 | Any language: `jmux run <file>` picks its tool by extension (about 50 languages), jmux.json runners or shebang, in a reused pane; pages, Markdown and flows open the right way; `jmux repl <lang>` keeps a REPL pane per language | done |
 
 ## Toward v100 (big bets)
 
@@ -88,8 +89,56 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 - iPhone companion: push, inline replies and approvals.
 - ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.
 - ~~Scriptable sidebars, a right-side dock for TUIs, plugins.~~ Plugins shipped in 15.0.0, the dock as the side panel in 16.0.0.
-- Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0), ~~flows: record, save and replay~~ (22.0.0), ~~visual checks~~ (23.0.0), ~~flows in CI~~ (24.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.
+- Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0), ~~flows: record, save and replay~~ (22.0.0), ~~visual checks~~ (23.0.0), ~~flows in CI~~ (24.0.0), ~~any language~~ (25.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.
 - ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.
+
+## Roadmap to v1000 (2026-12-12)
+
+jmux is a terminal where agents can see, touch, run and test what they build. Each major release is one feature that ships with headless checks, a landing chapter and green CI. At the current pace (a few majors on a long day) v100 is close; past it the numbers mark eras, not dates.
+
+Rules for the road: every feature has a headless test before it ships; macOS 13 on Intel keeps working as long as Apple allows; local first, cloud optional; the core stays free and open source; no feature that needs a person to babysit it.
+
+### v26 to v40, one release each
+
+| Version | Release |
+|---|---|
+| 26 | Web steps in flows: `browser open`, `click`, `fill`, `wait`, so one flow covers a web page, the iPhone app and a Mac app |
+| 27 | Flow language: `expect` (text, value, count), variables and `${ENV}`, secrets from the Keychain, `include other.flow`, `repeat` |
+| 28 | Flow repair: when a step misses because a label changed, name the closest match; `jmux flow fix` rewrites the line |
+| 29 | Device matrix: `jmux test --devices "SE, Pro Max, iPad"` plus dark mode and large text, in parallel, with a contact sheet of every screen |
+| 30 | Accessibility audit: `jmux sim audit` finds unlabeled buttons, tap targets under 44 points and low-contrast text, as flow steps too |
+| 31 | App Store screenshots: flows run per required size with a clean status bar, captions and frames, uploaded with `asc` |
+| 32 | Logs and crashes: a pane with the app's log stream and symbolicated crashes, linked to the flow step that caused them |
+| 33 | Network: watch the simulator's HTTP traffic in a pane; `mock GET /api/user user.json` in a flow |
+| 34 | Performance: launch time, memory and frame drops from a flow run, with budgets that fail the build |
+| 35 | Agents write flows: `jmux flow gen "sign up and open settings"` explores the app by name and saves a flow that passes |
+| 36 | Localization: run flows in other languages and pseudo-locales; flag clipped and overlapping text from the screenshots |
+| 37 | Android emulator pane with the same verbs (`jmux emu tap "Sign in"`), through adb and the UI dump; runs in CI and on the M4 |
+| 38 | Real iPhones over USB and Wi-Fi with devicectl: install, launch, screenshots, logs; taps through a test runner |
+| 39 | iPhone companion: push when an agent needs you, approve or answer from the lock screen |
+| 40 | Linux jmux: a headless core so the Pi and Linux CI join the fleet and run flows against web and Android |
+
+### v41 to v100, in blocks
+
+- **41 to 50, the editor:** a code pane with syntax colours and language servers, jump from a failing step or compiler error to the line, inline edits that become review comments for the agent.
+- **51 to 60, supervisor 2:** budgets and cost per task, retries on another model, an eval harness that replays past agent tasks to compare models and prompts, scores per agent.
+- **61 to 70, teams:** share a workspace live as read-only, hand a pane to a teammate, a shared flows library per repo, comments on panes and runs.
+- **71 to 80, runs in the cloud:** `jmux test --cloud` on hosted Mac and Linux machines, a run history with video of every flow, flaky step detection, run only the flows a diff touches.
+- **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.
+- **91 to 100, issue to App Store:** an agent takes an issue, reproduces it with a flow, fixes it, passes the device matrix, refreshes screenshots and opens the pull request, with a person approving three gates (plan, diff, release). That loop working end to end on a real app is v100.
+
+### v100 to v1000, eras of a hundred
+
+- **100s, ship:** TestFlight and App Store submission, answers to review notes, release notes from the diff, staged rollouts watched for crashes, the same for Mac and web deploys.
+- **200s, organizations:** accounts, roles, audit logs, single sign-on, policies for what agents may touch, shared fleets.
+- **300s, every platform:** watchOS, tvOS and visionOS simulators, Windows apps, every major browser engine, game engines in a pane.
+- **400s, autonomy:** agents with standing goals, nightly exploratory testing that files bugs with a repro flow, flows that heal themselves, dependency upkeep.
+- **500s, understanding:** a map of every app's screens and paths learned from flows, coverage of what's tested, the impact of a change before it lands.
+- **600s, the physical world:** device labs, simulated location, motion, camera input and Bluetooth, hardware in the loop.
+- **700s, open protocol:** the jmux socket as a published spec other terminals and editors speak, SDKs, a hosted API.
+- **800s, scale:** thousands of agents per team, scheduling across fleets, shared build and flow caches, cost control.
+- **900s, trust:** signed provenance for every change an agent makes, reproducible runs, formal checks on the flows that matter most, an audit a person can read.
+- **1000:** describe an app; agents build it, test it on every platform, ship it and keep it healthy, and people approve what matters.
 
 ## Ingested 2026-12-07
 - [x] GitHub tests failing. Improve CI/CD. (4.11.0: the runner's shell is bash, which had no integration)
