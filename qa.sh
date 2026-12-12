@@ -1274,6 +1274,52 @@ rm -f "$DIR/UNTRUSTED"
 check "...and once it's on, the next command works" "$($CLI mac allow)|$($CLI mac click TextEdit Save)|$(($(wc -l < "$DIR/ax-starts.log") - AS))" '^jmux can use your Mac apps.|clicked Button "Save" in TextEdit|[12]$'
 check "mac log: what agents did, newest last" "$($CLI mac log | wc -l | tr -d ' ')|$($CLI mac log | tail -1 | cut -f2,3 | tr '\t' '~')" '^10|TextEdit~clicked Button "Save"$'
 
+# 22.0: flows: sim and mac steps in a text file, replayed and checked; saved from an agent's steps or recorded in the pane
+mkdir -p "$DIR/qaflows"; uij '' ''; axj ''; JMUX_PANE_ID=$MP $CLI flow save "$DIR/qaflows/before.flow" >/dev/null
+SP=$($CLI sim open | cut -f4)
+i=0; until [ "$($CLI browser eval "String(frames > 0)" --pane $SP)" = true ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+printf '# QA\nsim tap "Paste Link"\nsim fill Email "me@x.co"\n\njmux sim key return\nsim wait Scan --timeout 2\nmac click TextEdit Save\nmac fill TextEdit Name "Ada L"\nsleep 0.1\n' > "$DIR/qaflows/ok.flow"
+check "flow run replays each step" "$($CLI flow run "$DIR/qaflows/ok.flow" | tr '\n' '~')" '^✓ 1 sim tap "Paste Link"~✓ 2 sim fill Email "me@x.co"~✓ 3 jmux sim key return~✓ 4 sim wait Scan --timeout 2~✓ 5 mac click TextEdit Save~✓ 6 mac fill TextEdit Name "Ada L"~✓ 7 sleep 0.1~PASS 7/7 steps in [0-9.]*s~$'
+check "...really sending them" "$(hid 2)|$(ax)" '^key 18 0,key 40 0,|set 502:2 Ada L,$'
+printf 'sim tap Later\n' > "$DIR/qaflows/later.flow"; (sleep 1; uij '{"role":"Button","label":"Later","value":"","id":"","frame":[24,400,345,44],"depth":1},' '') &
+check "a step waits a moment for its element (a sheet still sliding in)" "$($CLI flow run "$DIR/qaflows/later.flow" | tr '\n' '~')|$(hid)" '^✓ 1 sim tap Later~PASS 1/1 steps in [1-4]\.[0-9]s~|tap 0\.5000 0\.4953,$'
+uij '' ''
+printf 'sim tap Scan Code\nsim wait Nope --timeout 1\nsim tap Email\n' > "$DIR/qaflows/bad.flow"
+HL=$(wc -l < "$DIR/hid.log")
+FO=$($CLI flow run "$DIR/qaflows/bad.flow"); FS=$?
+check "a step that fails stops the flow, with why and a screenshot" "$(printf '%s' "$FO" | tr '\n' '~')|$FS|$(($(wc -l < "$DIR/hid.log") - HL))" '^✓ 1 sim tap Scan Code~✗ 2 sim wait Nope --timeout 1~    after 1s, nothing called "Nope" (on screen: Email, Paste Link, Scan Code)~FAIL at step 2 of 3 (line 2) · screenshot: .*/flows/bad-[0-9-]*\.png|1|1$'
+check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
+HL=$(wc -l < "$DIR/hid.log")
+printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac or sleep|0$'
+printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
+check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
+JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
+JMUX_PANE_ID=$MP $CLI sim wait Nope --timeout 1 >/dev/null; JMUX_PANE_ID=$MP $CLI sim wait Email --timeout 3 >/dev/null
+JMUX_PANE_ID=$MP $CLI mac click TextEdit Save >/dev/null; JMUX_PANE_ID=$MP $CLI sim ui >/dev/null
+check "flow steps: what this pane ran that worked, as flow lines" "$(JMUX_PANE_ID=$MP $CLI flow steps | tr '\n' '~')" '^sim tap "Paste Link"~sim type "hi \\"you\\"\\nok"~sim wait Email --timeout 3~mac click TextEdit Save~$'
+check "flow save writes them" "$(JMUX_PANE_ID=$MP $CLI flow save "$DIR/qaflows/agent.flow")|$(head -1 "$DIR/qaflows/agent.flow" | cut -c1-29)" "^saved 4 steps to $DIR/qaflows/agent.flow|# Saved from an agent's steps$"
+check "...and they run back" "$($CLI flow run "$DIR/qaflows/agent.flow" | tail -1)" '^PASS 4/4 steps in'
+check "...once: then there's nothing to save" "$(JMUX_PANE_ID=$MP $CLI flow save "$DIR/qaflows/again.flow")" "^error: nothing to save yet"
+JMUX_PANE_ID=$MP $CLI sim key return >/dev/null
+check "...and it never writes over a flow" "$(JMUX_PANE_ID=$MP $CLI flow save "$DIR/qaflows/agent.flow")" "^error: $DIR/qaflows/agent.flow already exists$"
+touch_at() { $CLI browser eval "const r = s.getBoundingClientRect(), p = (x, y) => ({clientX: r.left + r.width * x, clientY: r.top + r.height * y, button: 0, pointerId: 1, bubbles: true}); s.dispatchEvent(new PointerEvent('pointerdown', p($1, $2))); s.dispatchEvent(new PointerEvent('pointermove', p(${3:-$1}, ${4:-$2}))); s.dispatchEvent(new PointerEvent('pointerup', p(${3:-$1}, ${4:-$2}))); 'ok'" --pane $SP >/dev/null; sleep 0.6; }
+check "flow record starts recording the pane" "$($CLI flow record)|$($CLI browser eval "document.getElementById('rec').className + ' ' + document.getElementById('rec').textContent" --pane $SP)" '^recording .*: use it in its pane, then jmux flow stop|on Stop$'
+touch_at 0.5 0.8944
+$CLI browser eval "for (const k of ['a', 'b', 'Enter']) document.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true})); 'ok'" --pane $SP >/dev/null
+touch_at 0.5 0.05; touch_at 0.5 0.7 0.5 0.3
+$CLI browser click Home --pane $SP >/dev/null; sleep 0.3
+check "...your taps become steps by name, else points; typing, keys, swipes and Home too" "$($CLI flow stop "$DIR/qaflows/rec.flow")|$(grep -v '^#' "$DIR/qaflows/rec.flow" | tr '\n' '~')" "^saved $DIR/qaflows/rec.flow|sim tap \"Paste Link\"~sim type ab~sim key return~sim tap 19[67] 4[23]~sim swipe 19[67] 59[67] 19[67] 25[56]~sim button home~$"
+check "...while still working the device" "$(hid 2)" '^up 0\.[45][09][0-9][0-9] 0\.[23][09][0-9][0-9],button home,$'
+check "...and the button is back to Record" "$($CLI browser eval "document.getElementById('rec').textContent" --pane $SP)|$($CLI flow stop)" '^Record|error: not recording (jmux flow record)$'
+EH=$($CLI events head)
+$CLI browser click Record --pane $SP >/dev/null; sleep 0.3; touch_at 0.5 0.378; $CLI browser click Stop --pane $SP >/dev/null
+i=0; until $CLI events --once --since $EH | grep -q flow-saved || [ $i -gt 20 ]; do sleep 0.25; i=$((i+1)); done
+RF=$($CLI events --once --since $EH | grep flow-saved | cut -f5)
+check "the pane's Record and Stop save to the workspace's flows folder" "$RF|$(grep -v '^#' "$RF" 2>/dev/null)" '/flows/recording-[0-9-]*\.flow|sim tap Email$'
+rm -f "${RF:?}"; rmdir "$(dirname "$RF")" 2>/dev/null
+$CLI sim close >/dev/null
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook

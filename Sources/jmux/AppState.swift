@@ -72,6 +72,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var macAX: Helper?
     /// What agents did in Mac apps, newest last, for `jmux mac log`.
     var macLog: [String] = []
+    /// Steps each pane ran that worked (`jmux flow save`), by pane id.
+    var flowSteps: [String: [String]] = [:]
+    /// Simulator panes being recorded as flows, by device.
+    var flowRecs: [String: FlowRecording] = [:]
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces

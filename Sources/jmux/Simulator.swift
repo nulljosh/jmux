@@ -301,6 +301,7 @@ enum Sim {
         main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
         #s{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;max-width:100%;max-height:100%;border-radius:7%/3.2%;box-shadow:0 0 0 6px #0b0c10,0 0 0 7px #3a3c4d,0 12px 40px rgba(0,0,0,.45);visibility:hidden}
         #insp.on{background:#5b8cff;color:#fff}
+        #rec.on{background:#e5484d;color:#fff}
         #ov{position:fixed;pointer-events:none}
         .el{position:absolute;box-sizing:border-box;border:1.5px solid #5b8cff;background:rgba(91,140,255,.10);border-radius:4px;pointer-events:auto;cursor:copy}
         .el:hover{background:rgba(91,140,255,.28);z-index:2}
@@ -314,6 +315,7 @@ enum Sim {
         <header><h1>\(esc(d.name))</h1><span id=st>\(esc(d.runtime))</span>
         <button onclick="act('home')" title="Go to the Home Screen">Home</button>
         <button onclick="inspectToggle()" id=insp title="Outline what's on screen; click one to copy a jmux sim tap for it">Inspect</button>
+        <button onclick="act('record')" id=rec title="Record your taps and typing as a flow; press Stop to save it">Record</button>
         <button onclick="act('shot')" title="Copy a screenshot; ⌘V in a pane pastes its path">Screenshot</button>
         <button onclick="act('appearance')" title="Switch between light and dark">Appearance</button>
         <button onclick="act('boot')" id=boot hidden>Boot</button>
@@ -360,6 +362,7 @@ enum Sim {
           }
         }
         window.addEventListener('resize', draw);
+        function recording(on) { const r = document.getElementById('rec'); r.classList.toggle('on', on); r.textContent = on ? 'Stop' : 'Record'; }
         function state(text, note, canBoot) {
           st.textContent = text; document.getElementById('boot').hidden = !canBoot;
           if (note) { msg.textContent = note; s.hidden = true; } else if (frames) { msg.textContent = ''; s.hidden = false; }
@@ -555,6 +558,7 @@ extension AppState {
     /// The page's buttons, and touches and keys from the pane.
     func simAction(_ action: String, udid: String, from p: Pane, body: [String: Any] = [:]) {
         let failed: (String) -> Void = { r in if r.hasPrefix("error: ") { p.view.flash(String(r.dropFirst(7))) } }
+        flowSaw(udid, action, body)
         switch action {
         case "touch":
             guard let phase = body["phase"] as? String, ["down", "move", "up"].contains(phase),
@@ -600,6 +604,25 @@ extension AppState {
             Sim.simctlAsync(["ui", udid, "appearance"]) { _, out, _ in
                 let next = out.contains("dark") ? "light" : "dark"
                 Sim.simctlAsync(["ui", udid, "appearance", next]) { _, _, _ in p.view.flash(next == "dark" ? "Dark" : "Light") }
+            }
+        case "record":
+            guard flowRecs[udid] != nil else {
+                flowRecord(udid)
+                return p.view.flash("Recording: your taps and typing become a flow. Press Stop to save it.")
+            }
+            let folder = (flowFolder(udid) as NSString).deletingLastPathComponent
+            flowStop(udid, to: nil) { [weak self] r in
+                switch r {
+                case .failure(let e): p.view.flash(e.message.prefix(1).uppercased() + e.message.dropFirst())
+                case .success(let path):
+                    let rel = path.hasPrefix(folder + "/") ? String(path.dropFirst(folder.count + 1)) : path
+                    let cmd = "jmux flow run " + Flow.quote(rel)
+                    let pb = Sim.pasteboard
+                    pb.clearContents()
+                    pb.setString(cmd, forType: .string)
+                    p.view.flash("Saved \(rel) · copied: \(cmd)")
+                    self?.emit("flow-saved", pane: p, workspace: p.workspace, detail: path)
+                }
             }
         case "boot":
             simBoot(udid)

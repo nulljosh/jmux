@@ -262,6 +262,17 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
     esac ;;
+  flow)    # jmux flow run <file.flow> | save <file> | steps | record | stop [file]
+    case "${1:-steps}" in
+      run)
+        f=${2:?usage: jmux flow run <file.flow>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+        out=$(req flow run "$f" "${JMUX_PANE_ID:-}"); printf '%s\n' "$out"
+        case "$(printf '%s\n' "$out" | tail -1)" in PASS*) ;; *) exit 1 ;; esac ;;
+      save|stop)
+        f=${2:-}; [ -n "$f" ] && case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+        req flow "$1" "$f" "${JMUX_PANE_ID:-}" ;;
+      *) req flow "${1:-steps}" "" "${JMUX_PANE_ID:-}" ;;
+    esac ;;
   mac)     # jmux mac [apps | ui <app> [--menus] [--json] | click <app> <label> | fill <app> <label> <text> | type <app> <text> | key <app> <key> | menu <app> <path> | wait <app> <label> [--timeout N] [--gone] | shot <app> [file] | log | allow]
     sep() { printf '%s' "$1" | tr '\t\n' '\036\037'; }   # tabs and newlines would split the request
     sub=${1:-apps}; app=${2:-}; [ $# -gt 0 ] && shift; [ $# -gt 0 ] && shift
@@ -388,6 +399,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim run                 build this Xcode project, run it there, print a screenshot path; also shot, url, appearance
   jmux sim tap X Y             touch the screen (points, or 50% 80%); also swipe, type <text>, key return, button home
   jmux sim ui                  what's on screen: each element's role, label and frame; then tap "Sign In", fill, wait
+  jmux flow run login.flow     replay a flow: sim and mac steps, one per line; stops at the first that fails, with a screenshot
+  jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps
   jmux mac apps                the Mac apps that are running; jmux mac allow turns on Accessibility for jmux
   jmux mac ui <app>            what's in its windows: each element's role, label and frame (--menus for the menu bar)
   jmux mac click <app> "Save"  press a button, tick a box or pick a row by name; also fill, type, key cmd+s, wait
