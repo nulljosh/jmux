@@ -786,6 +786,15 @@ extension AppDelegate {
                     }
                 }
             }
+        case "match": // sim match <file.png> ["--tolerance N% --update --all"]
+            guard !a.isEmpty else { return reply("error: sim match <file.png> [--tolerance 1%] [--update] [--all]") }
+            let tmp = Match.scratch(st)
+            target { u in
+                st.simShot(u, to: tmp) { path in
+                    guard !path.hasPrefix("error") else { return reply(path) }
+                    Match.checkAsync(now: path, baseline: a, Match.Options(extra), skipTop: 0.07, done: reply)
+                }
+            }
         case "close":
             let w = ws ?? st.selected
             guard let p = st.simPanes.first(where: { $0.pane.workspace === w })?.pane, let w else { return reply("error: no simulator pane") }
@@ -793,7 +802,7 @@ extension AppDelegate {
             st.closePane(p)
             reply("ok")
         default:
-            reply("error: sim list | open [device] | run [--scheme S] [dir] | shot [file] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui | wait <label> | size | url <url> | appearance [light|dark] | statusbar clean|reset | close")
+            reply("error: sim list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui | wait <label> | size | url <url> | appearance [light|dark] | statusbar clean|reset | close")
         }
     }
 

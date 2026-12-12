@@ -311,6 +311,17 @@ extension AppDelegate {
                 let out = a.isEmpty ? dir.appendingPathComponent("\(app.name.replacingOccurrences(of: " ", with: "-"))-\(df.string(from: Date())).png").path : a
                 st.macCall(["shot \(app.pid) \(out)"]) { r in answer(r, out) }
             }
+        case "match": // a: the baseline, b: "--tolerance N% --update"
+            guard !a.isEmpty else { return reply("error: mac match <app> <file.png> [--tolerance 1%] [--update]") }
+            withApp { app in
+                let tmp = Match.scratch(st)
+                st.macCall(["shot \(app.pid) \(tmp)"]) { r in
+                    switch r {
+                    case .failure(let e): reply("error: " + e.message)
+                    case .success: Match.checkAsync(now: tmp, baseline: a, Match.Options(b), skipTop: 0, done: reply)
+                    }
+                }
+            }
         case "log":
             reply(st.macLog.isEmpty ? "nothing yet" : st.macLog.suffix(50).joined(separator: "\n"))
         case "allow":
@@ -324,7 +335,7 @@ extension AppDelegate {
                 reply("Turn on jmux in System Settings > Privacy & Security > Accessibility, then try again (if it's on already, switch it off and on). For jmux mac shot, Screen Recording too.")
             }
         default:
-            reply("error: mac apps | ui <app> [--menus] [--json] | click <app> <label> | fill <app> <label> <text> | type <app> <text> | key <app> <key> | menu <app> <path> | wait <app> <label> [--timeout N] [--gone] | shot <app> [file] | log | allow")
+            reply("error: mac apps | ui <app> [--menus] [--json] | click <app> <label> | fill <app> <label> <text> | type <app> <text> | key <app> <key> | menu <app> <path> | wait <app> <label> [--timeout N] [--gone] | shot <app> [file] | match <app> <file.png> | log | allow")
         }
     }
 }

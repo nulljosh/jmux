@@ -1226,7 +1226,7 @@ while IFS= read -r l; do
     press*) if [ -f "$Q/STALE" ]; then rm -f "$Q/STALE"; echo "soft stale"; else echo "ok press"; fi ;;
     "menu 502 File > Save") echo "ok File > Save…" ;;
     menu*) echo 'soft no "Nope" in File: New, Open…, Save…' ;;
-    shot*) if [ -f "$Q/NOSCREEN" ]; then echo "error screen"; else printf png > "${l#shot 502 }"; echo ok; fi ;;
+    shot*) if [ -f "$Q/NOSCREEN" ]; then echo "error screen"; elif [ -f "$Q/mac.png" ]; then cp "$Q/mac.png" "${l#shot 502 }"; echo ok; else printf png > "${l#shot 502 }"; echo ok; fi ;;
     *) echo ok ;;
   esac; fi
 done
@@ -1291,7 +1291,7 @@ check "a step that fails stops the flow, with why and a screenshot" "$(printf '%
 check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
 HL=$(wc -l < "$DIR/hid.log")
 printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
-check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac or sleep|0$'
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac or sleep|0$'
 printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
 check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
 JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
@@ -1309,7 +1309,7 @@ touch_at 0.5 0.8944
 $CLI browser eval "for (const k of ['a', 'b', 'Enter']) document.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true})); 'ok'" --pane $SP >/dev/null
 touch_at 0.5 0.05; touch_at 0.5 0.7 0.5 0.3
 $CLI browser click Home --pane $SP >/dev/null; sleep 0.3
-check "...your taps become steps by name, else points; typing, keys, swipes and Home too" "$($CLI flow stop "$DIR/qaflows/rec.flow")|$(grep -v '^#' "$DIR/qaflows/rec.flow" | tr '\n' '~')" "^saved $DIR/qaflows/rec.flow|sim tap \"Paste Link\"~sim type ab~sim key return~sim tap 19[67] 4[23]~sim swipe 19[67] 59[67] 19[67] 25[56]~sim button home~$"
+check "...your taps become steps by name, else points; typing, keys, swipes and Home too" "$($CLI flow stop "$DIR/qaflows/rec.flow")|$(grep -v '^#' "$DIR/qaflows/rec.flow" | tr '\n' '~')" "^saved $DIR/qaflows/rec.flow|sim tap \"Paste Link\"~sim type ab~sim key return~sim tap 19[5-8] 4[1-4]~sim swipe 19[5-8] 59[3-8] 19[5-8] 25[3-8]~sim button home~$"
 check "...while still working the device" "$(hid 2)" '^up 0\.[45][09][0-9][0-9] 0\.[23][09][0-9][0-9],button home,$'
 check "...and the button is back to Record" "$($CLI browser eval "document.getElementById('rec').textContent" --pane $SP)|$($CLI flow stop)" '^Record|error: not recording (jmux flow record)$'
 EH=$($CLI events head)
@@ -1319,6 +1319,35 @@ RF=$($CLI events --once --since $EH | grep flow-saved | cut -f5)
 check "the pane's Record and Stop save to the workspace's flows folder" "$RF|$(grep -v '^#' "$RF" 2>/dev/null)" '/flows/recording-[0-9-]*\.flow|sim tap Email$'
 rm -f "${RF:?}"; rmdir "$(dirname "$RF")" 2>/dev/null
 $CLI sim close >/dev/null
+
+# 23.0: visual checks: sim match compares the screen with a saved picture, leaving out the status bar; a diff when it changed
+mkpng() { python3 - "$@" <<'PY'
+import sys, zlib, struct
+path, w, h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+x0, y0, x1, y1 = map(int, sys.argv[4].split(',')) if len(sys.argv) > 4 else (0, 0, 0, 0)
+rows = b''.join(b'\x00' + b''.join(b'\xe0\x30\x30\xff' if x0 <= x < x1 and y0 <= y < y1 else b'\xf0\xf0\xf5\xff' for x in range(w)) for y in range(h))
+chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+PY
+}
+cp "$DIR/frame.png" "$DIR/frame.orig.png"; mkpng "$DIR/frame.png" 100 200
+check "sim match saves the first picture as the baseline" "$($CLI sim match "$DIR/look/home.png")|$(cmp -s "$DIR/frame.png" "$DIR/look/home.png" && echo same)" '^saved home.png as the baseline: the next match compares with it|same$'
+check "...then matches it" "$($CLI sim match "$DIR/look/home.png")" '^matches home.png (0.0% differs)$'
+mkpng "$DIR/frame.png" 100 200 40,90,52,121
+check "a change fails, with what changed beside the baseline" "$($CLI sim match "$DIR/look/home.png")|$(ls "$DIR/look" | tr '\n' ' ')" "^error: 2.0% of the screen differs from home.png, more than 0.50% (diff: $DIR/look/home.diff.png, now: $DIR/look/home.new.png); --update accepts it|home.diff.png home.new.png home.png $"
+check "...the diff is the screen's size" "$(sips -g pixelWidth -g pixelHeight "$DIR/look/home.diff.png" | awk '/pixel/ {print $2}' | tr '\n' 'x')" '^100x200x$'
+check "...within --tolerance it passes, and the diff goes" "$($CLI sim match "$DIR/look/home.png" --tolerance 3%)|$(ls "$DIR/look" | tr '\n' ' ')" '^matches home.png (2.0% differs)|home.png $'
+mkpng "$DIR/frame.png" 100 200 0,0,100,10
+check "the status bar doesn't count, unless --all" "$($CLI sim match "$DIR/look/home.png")|$($CLI sim match "$DIR/look/home.png" --all | sed 's/ from .*//')" '^matches home.png (0.0% differs)|error: 5.0% of the screen differs$'
+check "--update takes the screen as the baseline" "$($CLI sim match "$DIR/look/home.png" --update)|$($CLI sim match "$DIR/look/home.png" --all)" '^updated home.png|matches home.png (0.0% differs)$'
+mkpng "$DIR/frame.png" 50 50
+check "a different size says so" "$($CLI sim match "$DIR/look/home.png")" '^error: the screen is 50x50 and home.png is 100x200: match it on the same device, or --update$'
+mkpng "$DIR/frame.png" 100 200 0,0,100,10
+printf 'sim match look/home.png --all\n' > "$DIR/m.flow"
+check "sim match is a flow step, next to the flow" "$($CLI flow run "$DIR/m.flow" | tr '\n' '~')" '^✓ 1 sim match look/home.png --all~PASS 1/1'
+mkpng "$DIR/mac.png" 80 60
+check "mac match does the same for an app's window" "$($CLI mac match TextEdit "$DIR/look/te.png")|$($CLI mac match TextEdit "$DIR/look/te.png")" '^saved te.png as the baseline: the next match compares with it|matches te.png (0.0% differs)$'
+cp "$DIR/frame.orig.png" "$DIR/frame.png"; rm -f "$DIR/mac.png"
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

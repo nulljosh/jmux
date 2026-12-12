@@ -95,9 +95,12 @@ enum Flow {
                 guard !a.label.isEmpty else { return .failure(SimError("sim wait <label> [--timeout N] [--gone]")) }
                 return .success(["sim", "wait", a.label, pane, a.opts])
             case "shot": return .success(["sim", "shot", file(rest.first ?? ""), pane])
+            case "match":
+                guard let f = rest.first(where: { !$0.hasPrefix("--") }) else { return .failure(SimError("sim match <file.png> [--tolerance 1%] [--all]")) }
+                return .success(["sim", "match", file(f), pane, rest.filter { $0 != f && $0 != "--update" }.joined(separator: " ")])
             case "key", "button", "url", "appearance", "statusbar", "ui", "size":
                 return .success(["sim", sub, rest.first ?? "", pane])
-            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, shot, url, appearance, statusbar, ui)"))
+            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, match, shot, url, appearance, statusbar, ui)"))
             }
         case "mac":
             guard w.count >= 3 else { return .failure(SimError("mac <step> <app> …")) }
@@ -113,8 +116,11 @@ enum Flow {
                 guard !a.label.isEmpty else { return .failure(SimError("mac wait <app> <label> [--timeout N] [--gone]")) }
                 return .success(["mac", "wait", app, pane, a.label, a.opts])
             case "shot": return .success(["mac", "shot", app, pane, file(rest.first ?? "")])
+            case "match":
+                guard let f = rest.first(where: { !$0.hasPrefix("--") }) else { return .failure(SimError("mac match <app> <file.png> [--tolerance 1%]")) }
+                return .success(["mac", "match", app, pane, file(f), rest.filter { $0 != f && $0 != "--update" }.joined(separator: " ")])
             case "ui": return .success(["mac", "ui", app, pane, ""])
-            default: return .failure(SimError("mac \(sub) isn't a flow step (steps: click, fill, type, key, menu, wait, shot, ui)"))
+            default: return .failure(SimError("mac \(sub) isn't a flow step (steps: click, fill, type, key, menu, wait, match, shot, ui)"))
             }
         default:
             return .failure(SimError("steps start with sim, mac or sleep"))
@@ -138,6 +144,8 @@ enum Flow {
         case ("sim", "fill"): return "sim fill \(quote(at(2))) \(quote(unsep(at(4))))"
         case ("sim", "wait"): return "sim " + wait(at(2), at(4))
         case ("sim", "key"), ("sim", "button"): return "sim \(at(1)) \(at(2))"
+        case ("sim", "match"): return (["sim match", quote(at(2))] + at(4).split(separator: " ").map(String.init).filter { $0 != "--update" }).joined(separator: " ")
+        case ("mac", "match"): return (["mac match", quote(at(2)), quote(at(4))] + at(5).split(separator: " ").map(String.init).filter { $0 != "--update" }).joined(separator: " ")
         case ("sim", "url"): return "sim url \(quote(at(2)))"
         case ("sim", "appearance") where !at(2).isEmpty: return "sim appearance \(at(2))"
         case ("mac", "click"), ("mac", "menu"): return "mac \(at(1)) \(quote(at(2))) \(quote(at(4)))"
@@ -378,12 +386,12 @@ extension AppDelegate {
                     reply(out.joined(separator: "\n"))
                 }
             }
-            // A step whose element isn't there yet (a sheet still sliding in or out) tries again for a few
-            // seconds. Waits have their own timeout.
+            // A step whose element isn't there yet (a sheet still sliding in or out), or a screen still
+            // settling before a match, tries again for a few seconds. Waits have their own timeout.
             let deadline = Date().addingTimeInterval(s.req[1] == "wait" ? 0 : 5)
             func attempt() {
                 send(s.req) { r in
-                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen"),
+                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs"),
                        Date() < deadline {
                         return DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { attempt() }
                     }

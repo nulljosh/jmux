@@ -78,6 +78,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 20.0.0 | The simulator by name: `jmux sim ui` reads the accessibility tree; tap, fill and wait by label; Inspect outlines elements in the pane | done |
 | 21.0.0 | Mac apps by name: `jmux mac ui / click / fill / type / key / menu / wait / shot / log / allow` through jmux-ax (Accessibility API, background apps, no mouse); off-limits apps; signed with jmux's own certificate so the permission survives updates | done |
 | 22.0.0 | Flows: `jmux flow run` replays sim and mac steps from a text file and stops at the first failure with a screenshot; `jmux flow save` keeps an agent's steps; Record in the simulator pane turns taps into steps by name | done |
+| 23.0.0 | Visual checks: `jmux sim match` and `jmux mac match` compare the screen with a saved picture (saved the first run), leave out the status bar, and write a diff picture when it changed; a flow step too | done |
 
 ## Toward v100 (big bets)
 
@@ -86,7 +87,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 - iPhone companion: push, inline replies and approvals.
 - ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.
 - ~~Scriptable sidebars, a right-side dock for TUIs, plugins.~~ Plugins shipped in 15.0.0, the dock as the side panel in 16.0.0.
-- Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0), ~~flows: record, save and replay~~ (22.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.
+- Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0), ~~flows: record, save and replay~~ (22.0.0), ~~visual checks~~ (23.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.
 - ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.
 
 ## Ingested 2026-12-07
