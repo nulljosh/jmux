@@ -878,6 +878,7 @@ SV=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] 
 i=0; until $CLI read "$SV" | tr -d '\n' | grep -q "You are supervising" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
 check "...the supervisor in its own workspace, with the commands it needs" "$($CLI read "$SV" | tr -d '\n')" "You are supervising coding agents.*jmux tasks merge <number>"
 for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w.get('group') in ('TODO.md','NEXT.md')]"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+check "closing a task's workspace drops the task, so the run can end" "$($CLI tasks | cut -f2 | tr '\n' ' ')" "^discarded discarded $"
 
 # 14.0: the fleet: a second jmux plays another Mac; its agents join this sidebar, to read, allow, answer and type to
 FB="$DIR/fleetb"; mkdir -p "$FB/cfg/jmux" "$FB/qa"; FPORT=$((40000 + $$ % 9000))
@@ -1016,6 +1017,46 @@ $CLI key w cmd,shift >/dev/null; sleep 1
 check "closing a workspace stops its copy" "$(sidef 1 6)" "^1$"
 check "items come out" "$($CLI side remove 2)|$($CLI side remove 1)|$($CLI side list)|$($CLI side)" "^removed	logs|removed	fake-tui||error: nothing"
 $CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='side-a'][0])")" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.5
+
+# 17.0: plans: a planner agent writes the checklist from a goal; you look it over, then the tasks run
+PL="$DIR/plrepo"; mkdir -p "$PL"; git -C "$PL" init -q -b main; git -C "$PL" config user.email qa@example.com; git -C "$PL" config user.name QA
+echo base > "$PL/base.txt"; git -C "$PL" add -A; git -C "$PL" commit -qm base
+cat > "$DIR/fake-plan-agent" <<'AGENT'
+#!/bin/sh
+# Stand-in for an agent: plans when asked to write a checklist, otherwise does the task and commits.
+J="$JMUX_CLI"; t="$1"
+case "$t" in
+  *"Markdown checklist to "*)
+    f=$(printf '%s' "$t" | grep -o '/[^ ]*\.md' | head -1)
+    "$J" agent working >/dev/null; sleep 0.5
+    case "$t" in *nothing*) ;; *) printf '# Plan\n- [ ] add alpha file\n- [ ] add beta file\n' > "$f" ;; esac
+    "$J" agent idle >/dev/null ;;
+  *) "$J" agent working >/dev/null; sleep 0.3; echo "$t" > "$(printf '%s' "$t" | tr ' ' '-').txt"; git add -A; git commit -qm "$t"; "$J" agent idle >/dev/null ;;
+esac
+AGENT
+chmod +x "$DIR/fake-plan-agent"
+JC="$PWD/$CLI"; EH=$($CLI events head)
+check "planning needs a repo" "$(cd / && $JC tasks plan 'anything')" "^error: / isn't in a git repo$"
+check "a goal starts a planner" "$(cd "$PL" && $JC tasks plan 'add two files' --agent "$DIR/fake-plan-agent" --max 2 | cut -f1,2)" "^planning	.*/plans/plrepo-add-two-files.md$"
+check "...in its own workspace, heading the run's group" "$($CLI list --json | python3 -c "import json,sys; print([w.get('group') for w in json.load(sys.stdin) if w['name']=='Plan: add two files'][0])")" "^add two files$"
+i=0; until [ "$($CLI tasks plan | cut -f1)" = ready ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
+check "the planner writes the checklist, and jmux says it's ready" "$($CLI tasks plan | cut -f1,3)" "^ready	2$"
+check "...on the planner's row" "$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='Plan: add two files'][0])")" "^Plan ready · 2 tasks"
+check "...and to automations" "$($CLI events --once --since $EH | cut -f2 | grep -E '^plan-' | tr '\n' ' ')" "^plan-started plan-ready $"
+check "a ready plan is in the palette" "$($CLI palette 'start tasks' | grep -c 'Start Tasks: add two files')" "^1$"
+PF=$($CLI tasks plan | cut -f2); printf -- '- [ ] add gamma file\n' >> "$PF"
+check "it starts as written, edits and all" "$($CLI tasks go | cut -f6 | tr '\n' ',')" "^add alpha file,add beta file,add gamma file,$"
+i=0; until [ "$($CLI tasks | cut -f2 | sort -u | tr '\n' ' ')" = "done " ] || [ $i -gt 120 ]; do sleep 0.25; i=$((i+1)); done
+check "...and the tasks run under the planner" "$($CLI tasks | cut -f2 | tr '\n' ' ')|$($CLI tasks plan | cut -f1)|$($CLI list --json | python3 -c "import json,sys; print(sum(1 for w in json.load(sys.stdin) if w.get('group')=='add two files'))")|$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='Plan: add two files'][0])")" "^done done done |started|4|Planned 2 tasks$"
+(cd "$PL" && $JC tasks plan 'two more' --agent "$DIR/fake-plan-agent" --max 2 --go >/dev/null)
+i=0; until [ "$($CLI tasks plan | cut -f1)" = started ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
+check "with --go the run starts once the plan is written" "$($CLI tasks plan | cut -f1)|$($CLI tasks | wc -l | tr -d ' ')" "^started|2$"
+i=0; until [ "$($CLI tasks | cut -f2 | sort -u | tr '\n' ' ')" = "done " ] || [ $i -gt 120 ]; do sleep 0.25; i=$((i+1)); done
+(cd "$PL" && $JC tasks plan 'nothing at all' --agent "$DIR/fake-plan-agent" >/dev/null)
+i=0; until [ "$($CLI tasks plan | cut -f1)" = empty ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
+check "a planner that writes nothing says so" "$($CLI tasks plan | cut -f1)|$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='Plan: nothing at all'][0])")" "^empty|No plan written"
+check "...and there's nothing to start" "$($CLI tasks go)" "^error: the plan is empty$"
+for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w.get('group') in ('add two files','two more','nothing at all')]"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

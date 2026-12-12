@@ -72,10 +72,11 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 14.0.0 | Fleet: other Macs' agents in the sidebar over the iPhone link; read, allow, deny, reply and type from here | done |
 | 15.0.0 | Plugins: scripts that put badges and actions on each workspace's row, xbar-style; CI and TODO examples | done |
 | 16.0.0 | Side panel: TUIs on the right that stay across workspaces; follow items get a copy per workspace in its folder | done |
+| 17.0.0 | Plans: a planner agent writes the task checklist from a goal; review or edit it, then run it (or --go) | done |
 
 ## Toward v100 (big bets)
 
-- ~~Orchestrator: a supervisor agent that plans, spawns, waits on, reviews and merges other agents, built on wait, messages and events.~~ Shipped in 13.0.0 as tasks; next, the supervisor writing the checklist itself.
+- ~~Orchestrator: a supervisor agent that plans, spawns, waits on, reviews and merges other agents, built on wait, messages and events.~~ Shipped in 13.0.0 as tasks, and in 17.0.0 a planner writes the checklist from a goal.
 - ~~One window for a fleet: this Mac, the M4 mini and the Pi as remote owners, with one combined agent list.~~ Shipped in 14.0.0 for Macs; the Pi needs a jmux that runs on Linux first.
 - iPhone companion: push, inline replies and approvals.
 - ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.

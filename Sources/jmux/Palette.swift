@@ -292,6 +292,11 @@ extension AppDelegate {
                 }
             }
         }
+        if let plan = state.taskPlan, plan.state == .ready {
+            items.append(PaletteItem(title: "Start Tasks: \(plan.goal)", subtitle: "\(plan.count) tasks", symbol: "checklist") { [weak self] in
+                _ = self?.state.startPlan()
+            })
+        }
         for it in state.taskRun?.items ?? [] where it.state == .done {
             items.append(PaletteItem(title: "Merge Task: \(it.text)", subtitle: it.branch, symbol: "arrow.triangle.merge", shortcut: nil) { [weak self] in
                 _ = self?.state.mergeTask(it.n)

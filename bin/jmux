@@ -205,6 +205,12 @@ case "$cmd" in
         case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
         req tasks start "$f" "$agent" "$max" "$sup" ;;
       exited) req tasks exited "${JMUX_PANE_ID:-}" >/dev/null ;;
+      planned) req tasks planned "${JMUX_PANE_ID:-}" >/dev/null ;;
+      plan)
+        [ $# -ge 2 ] || { req tasks plan; exit; }
+        g=$2; shift 2; agent=""; max=3; go=0; sup=0
+        while [ $# -gt 0 ]; do case "$1" in --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --go) go=1; shift ;; --supervisor) sup=1; shift ;; *) shift ;; esac; done
+        req tasks plan "$g" "$PWD" "$agent" "$max" "$go" "$sup" ;;
       *) req tasks "${1:-}" "${2:-}" ;;
     esac ;;
   vault)   # jmux vault [search <words> | show <id> | open <id> [fork|N] | fork <id> N | status]: every Claude Code session
@@ -292,6 +298,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux fleet [machines]        every agent on every Mac: machine, workspace, state, pane, status
   jmux fleet decide <mac> allow <pane> | send <mac> <pane> <text> | read <mac> <pane>
   jmux tasks start TODO.md      one agent per open "- [ ]" line, each in its own worktree (--max 3, --agent, --supervisor)
+  jmux tasks plan "goal" [--go]  an agent writes the checklist for this repo; jmux tasks go starts it
   jmux tasks                   the run: number, state, pane, branch, diff, task
   jmux tasks merge N | discard N | stop   merge a done task (ticks its line), throw one away, start no more
   jmux vault [search <words>]  every Claude Code session on this Mac: id, last active, prompts, folder, title

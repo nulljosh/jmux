@@ -27,7 +27,9 @@ final class TaskRun {
     let agent: String
     let max: Int
     var items: [Item] = []
-    var group: String { (plan as NSString).lastPathComponent }
+    /// The sidebar group: a planned run's goal, else the checklist's file name.
+    var label: String?
+    var group: String { label ?? (plan as NSString).lastPathComponent }
     var supervisor: Workspace?
 
     init(plan: String, repo: String, base: String, agent: String, max: Int) {
@@ -69,19 +71,20 @@ extension AppState {
     }
 
     /// Start a run from a checklist file. `agent` is the command each task runs, with the task as its last argument.
-    func startTasks(plan: String, agent: String?, max: Int, supervisor: Bool) -> String {
+    func startTasks(plan: String, repo given: String? = nil, group: String? = nil, agent: String?, max: Int, supervisor: Bool) -> String {
         if let r = taskRun, r.items.contains(where: { $0.state == .running || $0.state == .blocked || $0.state == .queued }) {
             return "error: a run from \(r.group) is still going (jmux tasks stop)"
         }
         guard let text = try? String(contentsOfFile: plan, encoding: .utf8) else { return "error: can't read \(plan)" }
         let dir = (plan as NSString).deletingLastPathComponent
-        let repo = gitOut(dir, ["rev-parse", "--show-toplevel"])
+        let repo = given ?? gitOut(dir, ["rev-parse", "--show-toplevel"])
         guard !repo.isEmpty else { return "error: \(dir) isn't in a git repo" }
         let base = gitOut(repo, ["rev-parse", "--abbrev-ref", "HEAD"])
         let open = TaskRun.parse(text)
         guard !open.isEmpty else { return "error: no open tasks (- [ ] lines) in \(plan)" }
         let cmd = agent.flatMap { $0.isEmpty ? nil : $0 } ?? ConfigFile.value("tasks-agent") ?? "claude"
         let r = TaskRun(plan: plan, repo: repo, base: base, agent: cmd, max: Swift.max(1, max))
+        r.label = group
         let stamp = String(Int(Date().timeIntervalSince1970) % 100000, radix: 36)
         r.items = open.enumerated().map { i, t in
             TaskRun.Item(n: i + 1, text: t.text, line: t.line, branch: "task/\(stamp)-\(i + 1)-\(TaskRun.slug(t.text))")
@@ -130,6 +133,19 @@ extension AppState {
         case .idle, nil: if it.worked { finishTask(it) }
         }
         refreshTaskNotes()
+    }
+
+    /// A task's workspace closed by hand: a task still going is dropped (its worktree stays, to look at or remove),
+    /// so it doesn't hold the run open; a planner still planning stops planning.
+    func taskWorkspaceClosed(_ ws: Workspace) {
+        if let r = taskRun, let it = r.item(ws), [.running, .blocked, .queued].contains(it.state) {
+            it.state = .discarded
+            it.note = "Closed"
+            it.ws = nil
+            emit("task-discarded", detail: "\(it.n) \(it.text)")
+            DispatchQueue.main.async { self.fillTasks() }
+        }
+        if let p = taskPlan, p.ws === ws, p.state == .planning { p.state = .empty }
     }
 
     /// `jmux tasks exited`: the agent's command ended.

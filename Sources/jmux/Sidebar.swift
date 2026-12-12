@@ -41,6 +41,11 @@ struct Sidebar: View {
                         .contextMenu {
                             Button("Rename…") { draft = ws.displayName; renaming = ws }
                             PluginMenus(ws: ws, state: state)
+                            if state.isPlanner(ws), let plan = state.taskPlan {
+                                Button("Start Tasks") { _ = state.startPlan() }.disabled(plan.state != .ready)
+                                Button("Open Plan") { _ = state.openPreview(plan.file, in: ws) }
+                                Divider()
+                            }
                             if let it = state.taskRun?.item(ws) {
                                 Button("Merge Task") { _ = state.mergeTask(it.n) }.disabled(it.state != .done)
                                 Button("Discard Task…") { if Self.confirmDiscard(it.text) { _ = state.discardTask(it.n) } }

@@ -164,6 +164,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "start":
                 guard let plan = arg(2), !plan.isEmpty else { return "error: tasks start <plan file>" }
                 return state.startTasks(plan: plan, agent: arg(3), max: Int(arg(4) ?? "") ?? 3, supervisor: arg(5) == "1")
+            case "plan": // plan [goal cwd agent max go supervisor]; no goal: the plan's status
+                guard let g = arg(2), !g.isEmpty else { return state.planStatus }
+                return state.planTasks(goal: g, cwd: arg(3).flatMap { $0.isEmpty ? nil : $0 } ?? state.selected?.focused.cwd ?? Home.path,
+                                       agent: arg(4), max: Int(arg(5) ?? "") ?? 3, go: arg(6) == "1", supervisor: arg(7) == "1")
+            case "go": return state.startPlan()
+            case "planned":
+                if let p = targetPane(arg(2)), !(arg(2) ?? "").isEmpty { state.planExited(p) }
+                return "ok"
             case "merge": return state.mergeTask(Int(arg(2) ?? "") ?? 0)
             case "discard": return state.discardTask(Int(arg(2) ?? "") ?? 0)
             case "stop": return state.stopTasks()
@@ -645,6 +653,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sub("File", [
             item("New Workspace", #selector(newWorkspace(_:)), "n"),
             item("New Tab", #selector(newTabAction(_:)), "t"),
+            item("Plan Tasks…", #selector(planTasksAction(_:))),
             item("Start Tasks from Checklist…", #selector(startTasksAction(_:))),
             item("Split Right", #selector(splitRight(_:)), "d"),
             item("Split Down", #selector(splitDown(_:)), "d", [.command, .shift]),

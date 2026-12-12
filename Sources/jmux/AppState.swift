@@ -54,6 +54,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var pluginTimer: Timer?
     /// The checklist being worked through by agents (Tasks.swift).
     var taskRun: TaskRun?
+    /// A planner writing the next run's checklist (Planning.swift).
+    var taskPlan: TaskPlan?
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -89,6 +91,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func closeWorkspace(_ ws: Workspace, record: Bool = true) {
         emit("workspace-close", pane: ws.focused, workspace: ws)
+        taskWorkspaceClosed(ws)
         closeWindow(of: ws)
         if record { remember(ws.focused, workspace: ws) }
         ws.panes.forEach(killSession)
@@ -588,6 +591,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         p.agent = s
         updateKeepAwake()
         taskAgentChanged(p, s)
+        planAgentChanged(p, s)
         emit(s?.rawValue ?? "off", pane: p, detail: s == .blocked ? (p.workspace?.lastNote?.body ?? "") : (p.status ?? ""))
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }
