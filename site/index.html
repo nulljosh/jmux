@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#side">New in jmux 16: lazygit and friends, on the right, for every workspace <span aria-hidden="true">›</span></a>
+      <a class="news" href="#tasks">New in jmux 17: give it a goal, and an agent writes the plan <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -136,7 +136,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>433</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>446</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -283,10 +283,10 @@ on-blocked = say "an agent needs you"</pre>
   <section class="chapter alt center" id="tasks">
     <div class="wrap">
       <p class="label reveal">Tasks</p>
-      <h2 class="reveal">Hand it a checklist.</h2>
-      <p class="intro reveal">Each open item in a Markdown checklist gets its own agent, workspace and git worktree, a few at a time. When one finishes, its row says what it changed. Merge it and it lands as one commit with its box ticked. If it conflicts, jmux backs out and names the files. Add a supervisor and one more agent reviews and merges the rest.</p>
+      <h2 class="reveal">Hand it a goal.</h2>
+      <p class="intro reveal">A planner agent reads the repo and writes the checklist: tasks that can run side by side, one per line. Look it over, then start it. Each item gets its own agent, workspace and git worktree, a few at a time. When one finishes, its row says what it changed. Merge it and it lands as one commit with its box ticked. If it conflicts, jmux backs out and names the files. Add a supervisor and one more agent reviews and merges the rest.</p>
       <div class="shot mid reveal">
-        <img src="img/tasks.png" width="2200" height="1120" alt="jmux running a checklist: the sidebar groups four tasks under TODO.md with two of four done, one task's agent working, one waiting on you, and a done task saying what it changed and that it's ready to merge" loading="lazy">
+        <img src="img/tasks.png" width="2200" height="1120" alt="jmux after planning sign in with Apple: the planner's row says it planned 4 tasks, and under it two tasks are done and ready to merge, one needs you to allow an edit and one is still working; the planner's pane shows the checklist it wrote" loading="lazy">
       </div>
     </div>
   </section>
