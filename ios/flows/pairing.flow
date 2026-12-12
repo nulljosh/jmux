@@ -1,0 +1,5 @@
+# Pairing: with no camera, Scan Code says what to do instead.
+sim wait "Scan the code it shows"
+sim tap "Scan Code"
+sim wait "camera isn't available"
+sim wait "Copy the link from jmux Settings"

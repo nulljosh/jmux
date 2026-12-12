@@ -3,7 +3,7 @@
 # Outside jmux (no $JMUX_SOCKET) every command is a silent no-op, so hooks are safe anywhere.
 SOCK="${JMUX_SOCKET:-$HOME/Library/Application Support/jmux/jmux.sock}"
 # The status line is the exception: it has to print something with or without the app.
-[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
+[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
 req() { # fields joined by tabs, one line
   line=$1; shift
@@ -264,6 +264,75 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
     esac ;;
+  test)    # jmux test [dir|file.flow ...] [--device NAME] [--junit FILE] [--out DIR] [--headless]
+    # Runs every flow (default: ./flows) and exits 1 if any fails. Without a running jmux (CI), it starts a
+    # hidden one of its own and quits it after; failure screenshots then go to --out (default ./jmux-results).
+    dev=""; junit=""; out=""; headless=""; files=""; n=0; needsim=""
+    us=$(printf '\037')
+    add() {
+      files="${files:+$files$us}$1"; n=$((n + 1))
+      grep -q '^[[:space:]]*\(jmux[[:space:]]\{1,\}\)\{0,1\}sim[[:space:]]' "$1" && needsim=1
+    }
+    targets=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --device) dev=${2:?usage: --device NAME}; shift 2 ;;
+        --junit) junit=${2:?usage: --junit FILE}; case "$junit" in /*) ;; *) junit="$PWD/$junit" ;; esac; shift 2 ;;
+        --out) out=${2:?usage: --out DIR}; case "$out" in /*) ;; *) out="$PWD/$out" ;; esac; shift 2 ;;
+        --headless) headless=1; shift ;;
+        *) targets="$targets
+$1"; shift ;;
+      esac
+    done
+    [ -n "$targets" ] || targets="
+flows"
+    while IFS= read -r t; do
+      [ -n "$t" ] || continue
+      case "$t" in /*) ;; *) t="$PWD/$t" ;; esac
+      if [ -d "$t" ]; then
+        found=$(find "$t" -name '*.flow' -type f | LC_ALL=C sort)
+        while IFS= read -r f; do [ -n "$f" ] && add "$f"; done <<EOF_F
+$found
+EOF_F
+      elif [ -f "$t" ]; then add "$t"
+      else echo "error: no such file or folder: $t" >&2; exit 2; fi
+    done <<EOF_T
+$targets
+EOF_T
+    [ "$n" -gt 0 ] || { echo "error: no .flow files to run (looked in:$(printf '%s' "$targets" | tr '\n' ' '))" >&2; exit 2; }
+    T=""; HP=""
+    if [ -n "$headless" ] || ! { [ -S "$SOCK" ] && [ "$(req ping 2>/dev/null)" = pong ]; }; then
+      self=$(readlink -f "$0" 2>/dev/null || echo "$0"); here=$(dirname "$self")
+      app=${JMUX_APP:-}
+      for c in "$here/../../MacOS/jmux" "$here/../build/jmux.app/Contents/MacOS/jmux" /Applications/jmux.app/Contents/MacOS/jmux "$HOME/Applications/jmux.app/Contents/MacOS/jmux"; do
+        [ -n "$app" ] && break; [ -x "$c" ] && app=$c
+      done
+      [ -n "$app" ] && [ -x "$app" ] || { echo "error: can't find jmux.app to run the flows in (set JMUX_APP to its Contents/MacOS/jmux)" >&2; exit 2; }
+      T=$(mktemp -d "${TMPDIR:-/tmp}/jmux-test.XXXXXX")
+      SOCK="$T/jmux.sock"
+      JMUX_QA=1 JMUX_QA_DIR="$T" JMUX_SOCKET="$SOCK" "$app" >"$T/log" 2>&1 & HP=$!
+      done_() { req quit >/dev/null 2>&1; sleep 0.5; kill "$HP" 2>/dev/null; rm -rf "${T:?}"; }
+      trap done_ EXIT; trap 'exit 130' INT TERM
+      i=0; until [ -S "$SOCK" ] && [ "$(req ping 2>/dev/null)" = pong ]; do
+        i=$((i + 1)); [ $i -gt 100 ] && { echo "error: the hidden jmux didn't start:" >&2; tail -5 "$T/log" >&2; exit 2; }
+        sleep 0.2
+      done
+      [ -n "$out" ] || out="$PWD/jmux-results"
+      echo "started a hidden jmux for the flows" >&2
+    fi
+    # One simulator for every flow; a cold boot (CI) can take a couple of minutes.
+    if [ -n "$needsim" ]; then
+      o=$(req sim open "$dev" "${JMUX_PANE_ID:-}")
+      case "$o" in error*) echo "$o" >&2; exit 2 ;; esac
+      pane=$(printf '%s' "$o" | cut -f4)
+      i=0; until r=$(req sim ui "" "$pane") && case "$r" in error*) false ;; *) true ;; esac; do
+        i=$((i + 1)); [ $i -gt 180 ] && { echo "error: the simulator didn't come up: $r" >&2; exit 2; }
+        sleep 1
+      done
+    else pane=${JMUX_PANE_ID:-}; fi
+    gh=""; [ "${GITHUB_ACTIONS:-}" = true ] && gh=1
+    res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh"); printf '%s\n' "$res"
+    case "$(printf '%s\n' "$res" | tail -1)" in PASS*) exit 0 ;; *) exit 1 ;; esac ;;
   flow)    # jmux flow run <file.flow> | save <file> | steps | record | stop [file]
     case "${1:-steps}" in
       run)
@@ -403,6 +472,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim run                 build this Xcode project, run it there, print a screenshot path; also shot, url, appearance
   jmux sim tap X Y             touch the screen (points, or 50% 80%); also swipe, type <text>, key return, button home
   jmux sim ui                  what's on screen: each element's role, label and frame; then tap "Sign In", fill, wait
+  jmux test [flows/] [--junit report.xml]   run every flow and exit 1 on a failure; starts a hidden jmux if none is running (CI)
   jmux sim match home.png      compare the screen with a saved picture (saved the first time); a diff when it changed; also mac match
   jmux flow run login.flow     replay a flow: sim and mac steps, one per line; stops at the first that fails, with a screenshot
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps

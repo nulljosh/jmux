@@ -332,9 +332,97 @@ extension AppDelegate {
                     }
                 }
             }
+        case "test": // test <files, \u{1F}-separated> <pane> <junit> <out> <base> <gh>
+            let paths = file.split(separator: "\u{1F}").map(String.init)
+            guard !paths.isEmpty else { return reply("error: no flows to run") }
+            flowTest(paths, pane: pane, junit: f.count > 4 ? f[4] : "", out: f.count > 5 ? f[5] : "",
+                     base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", reply: reply)
         default:
-            reply("error: flow run <file> | save <file> | steps | record | stop [file]")
+            reply("error: flow run <file> | save <file> | steps | record | stop [file] | test <files>")
         }
+    }
+
+    /// Run several flows one after another (jmux test): a line per flow, the failing step under a failure,
+    /// a JUnit report for CI, and GitHub annotations on the failing line when asked.
+    func flowTest(_ paths: [String], pane: String, junit: String, out: String, base: String, github: Bool,
+                  reply: @escaping (String) -> Void) {
+        struct Case { var name: String; var time: Double; var failure: String?; var why = ""; var line = 0 }
+        var cases: [Case] = [], lines: [String] = []
+        let start = Date()
+        func rel(_ p: String) -> String {
+            guard !base.isEmpty else { return (p as NSString).lastPathComponent }
+            let b = base.hasSuffix("/") ? base : base + "/"
+            return p.hasPrefix(b) ? String(p.dropFirst(b.count)) : p
+        }
+        func finish() {
+            let failed = cases.filter { $0.failure != nil }.count
+            let t = Date().timeIntervalSince(start)
+            if !junit.isEmpty {
+                func x(_ s: String) -> String {
+                    s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                        .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+                }
+                var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                xml += String(format: "<testsuites name=\"jmux\" tests=\"%d\" failures=\"%d\" time=\"%.2f\">\n", cases.count, failed, t)
+                xml += String(format: "  <testsuite name=\"jmux flows\" tests=\"%d\" failures=\"%d\" time=\"%.2f\">\n", cases.count, failed, t)
+                for c in cases {
+                    let head = String(format: "    <testcase classname=\"jmux.flows\" name=\"%@\" file=\"%@\" time=\"%.2f\"", x(c.name), x(c.name), c.time)
+                    if let f = c.failure {
+                        xml += head + ">\n      <failure message=\"\(x(c.why))\">\(x(f))</failure>\n    </testcase>\n"
+                    } else { xml += head + "/>\n" }
+                }
+                xml += "  </testsuite>\n</testsuites>\n"
+                try? FileManager.default.createDirectory(atPath: (junit as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                if (try? xml.write(toFile: junit, atomically: true, encoding: .utf8)) == nil { lines.append("(couldn't write \(junit))") }
+            }
+            let n = cases.count, flows = n == 1 ? "flow" : "flows"
+            lines.append(String(format: failed == 0 ? "PASS %d/%d \(flows) in %.1fs" : "FAIL %d/%d \(flows) passed in %.1fs", n - failed, n, t))
+            reply(lines.joined(separator: "\n"))
+        }
+        func next(_ i: Int) {
+            guard i < paths.count else { return finish() }
+            let t0 = Date(), name = rel(paths[i])
+            flowRun(paths[i], pane: pane) { [weak self] r in
+                guard self != nil else { return }
+                var r = r
+                let rows = r.components(separatedBy: "\n")
+                let last = rows.last ?? ""
+                let dt = Date().timeIntervalSince(t0)
+                if last.hasPrefix("PASS") {
+                    let steps = last.split(separator: " ").dropFirst().first.map { String($0.split(separator: "/").last ?? "") } ?? ""
+                    lines.append(String(format: "PASS %@ (%@ step%@, %.1fs)", name, steps, steps == "1" ? "" : "s", dt))
+                    cases.append(Case(name: name, time: dt, failure: nil))
+                } else {
+                    // Keep the screenshot where the caller wants it (a hidden jmux's folder goes away).
+                    if !out.isEmpty, let m = r.range(of: " · screenshot: ") {
+                        let shot = String(r[m.upperBound...]).components(separatedBy: "\n")[0]
+                        let dest = (out as NSString).appendingPathComponent((shot as NSString).lastPathComponent)
+                        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+                        try? FileManager.default.removeItem(atPath: dest)
+                        if (try? FileManager.default.moveItem(atPath: shot, toPath: dest)) != nil { r = r.replacingOccurrences(of: shot, with: dest) }
+                    }
+                    let detail = r.components(separatedBy: "\n").filter { !$0.hasPrefix("✓") }
+                    var c = Case(name: name, time: dt, failure: r)
+                    if let x = detail.firstIndex(where: { $0.hasPrefix("✗") }), x + 1 < detail.count {
+                        c.why = detail[x + 1].trimmingCharacters(in: .whitespaces)
+                    } else { c.why = (detail.first ?? "").replacingOccurrences(of: "error: ", with: "") }
+                    if let lr = r.range(of: #"\(line (\d+)\)"#, options: .regularExpression) {
+                        c.line = Int(r[lr].filter(\.isNumber)) ?? 0
+                    } else if let lr = r.range(of: #"^error: line (\d+):"#, options: .regularExpression) {
+                        c.line = Int(r[lr].filter(\.isNumber)) ?? 0
+                    }
+                    lines.append("FAIL \(name)")
+                    lines += detail.map { "    " + $0.trimmingCharacters(in: .whitespaces) }
+                    if github {
+                        let msg = c.why.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: "\n", with: "%0A")
+                        lines.append("::error file=\(name)\(c.line > 0 ? ",line=\(c.line)" : ""),title=jmux flow failed::\(msg)")
+                    }
+                    cases.append(c)
+                }
+                next(i + 1)
+            }
+        }
+        next(0)
     }
 
     /// Run a flow's steps in order; stop at the first that fails, with a screenshot.

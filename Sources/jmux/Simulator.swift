@@ -526,23 +526,37 @@ extension AppState {
     }
 
     /// Tap the element a label names; done gets what was tapped, or why not.
+    /// Tap by name. iOS drops a tap on something still moving (a sheet sliding up), so this waits until the
+    /// element is in the same place on two reads in a row, for up to 2.5 seconds.
     func simTapLabel(_ udid: String, _ label: String, done: @escaping (Result<SimElement, SimError>) -> Void) {
-        simUI(udid) { [weak self] r in
-            guard let self else { return }
-            switch r {
-            case .failure(let e): done(.failure(e))
-            case .success(let ui):
-                guard let el = Sim.find(label, in: ui.els) else {
-                    return done(.failure(SimError("nothing called \"\(label)\" on screen (\(Sim.tappable(ui.els)))")))
-                }
-                let x = el.center.x / ui.size.width, y = el.center.y / ui.size.height
-                guard x >= 0, x <= 1, y >= 0, y <= 1 else {
-                    return done(.failure(SimError("\(el.title) is off screen at \(el.at): swipe to it first")))
-                }
-                self.simInput(udid, { _ in .success(["tap \(Sim.f4(x)) \(Sim.f4(y))"]) }) { r in
-                    done(r.hasPrefix("error: ") ? .failure(SimError(String(r.dropFirst(7)))) : .success(el))
+        let deadline = Date().addingTimeInterval(2.5)
+        var last: CGRect?
+        func read() {
+            simUI(udid) { [weak self] r in
+                guard let self else { return }
+                switch r {
+                case .failure(let e): done(.failure(e))
+                case .success(let ui):
+                    guard let el = Sim.find(label, in: ui.els) else {
+                        return done(.failure(SimError("nothing called \"\(label)\" on screen (\(Sim.tappable(ui.els)))")))
+                    }
+                    let still = last.map { abs($0.minX - el.frame.minX) < 1 && abs($0.minY - el.frame.minY) < 1 && abs($0.width - el.frame.width) < 1 } ?? false
+                    if still || Date() >= deadline { return self.simTapAt(udid, el, size: ui.size, done: done) }
+                    last = el.frame
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { read() }
                 }
             }
+        }
+        read()
+    }
+
+    private func simTapAt(_ udid: String, _ el: SimElement, size: CGSize, done: @escaping (Result<SimElement, SimError>) -> Void) {
+        let x = el.center.x / size.width, y = el.center.y / size.height
+        guard x >= 0, x <= 1, y >= 0, y <= 1 else {
+            return done(.failure(SimError("\(el.title) is off screen at \(el.at): swipe to it first")))
+        }
+        simInput(udid, { _ in .success(["tap \(Sim.f4(x)) \(Sim.f4(y))"]) }) { r in
+            done(r.hasPrefix("error: ") ? .failure(SimError(String(r.dropFirst(7)))) : .success(el))
         }
     }
 

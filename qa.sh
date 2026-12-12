@@ -1067,7 +1067,7 @@ for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w
 cat > "$DIR/xcrun" <<'XCRUN'
 #!/bin/sh
 # Stand-in xcrun: simctl with three devices (state in files), and xcodebuild that "builds" Demo.app.
-Q=$JMUX_QA_DIR; echo "$*" >> "$Q/xcrun.log"
+Q=${QA_STUBS:-$JMUX_QA_DIR}; echo "$*" >> "$Q/xcrun.log"
 st() { cat "$Q/sim-$1" 2>/dev/null || echo Shutdown; }
 A=AAAAAAAA-0000-4000-8000-000000000001; B=BBBBBBBB-0000-4000-8000-000000000002; C=CCCCCCCC-0000-4000-8000-000000000003
 case "$1 $2" in
@@ -1133,7 +1133,7 @@ check "a device that's already up shows at once (the page may still be loading)"
 cat > "$DIR/simhid" <<'HID'
 #!/bin/sh
 # Stand-in jmux-simhid: a 1179x2556 3x screen; it logs each command.
-Q=$JMUX_QA_DIR
+Q=${QA_STUBS:-$JMUX_QA_DIR}
 [ -f "$Q/HIDFAIL" ] && { echo "error can't reach the simulator: no HID client"; exit 1; }
 echo "$1" >> "$Q/hid-starts.log"; echo "ready 1179 2556 3"
 while IFS= read -r l; do
@@ -1209,7 +1209,7 @@ check "File → Open Simulator is in the palette" "$($CLI palette 'open simulato
 cat > "$DIR/ax" <<'AX'
 #!/bin/sh
 # Stand-in jmux-ax: Notes (no windows), TextEdit (a window from axui.json) and two apps that are off limits.
-Q=$JMUX_QA_DIR
+Q=${QA_STUBS:-$JMUX_QA_DIR}
 echo start >> "$Q/ax-starts.log"; echo ready
 while IFS= read -r l; do
   echo "$l" >> "$Q/ax.log"
@@ -1283,7 +1283,9 @@ check "flow run replays each step" "$($CLI flow run "$DIR/qaflows/ok.flow" | tr 
 check "...really sending them" "$(hid 2)|$(ax)" '^key 18 0,key 40 0,|set 502:2 Ada L,$'
 printf 'sim tap Later\n' > "$DIR/qaflows/later.flow"; (sleep 1; uij '{"role":"Button","label":"Later","value":"","id":"","frame":[24,400,345,44],"depth":1},' '') &
 check "a step waits a moment for its element (a sheet still sliding in)" "$($CLI flow run "$DIR/qaflows/later.flow" | tr '\n' '~')|$(hid)" '^✓ 1 sim tap Later~PASS 1/1 steps in [1-4]\.[0-9]s~|tap 0\.5000 0\.4953,$'
-uij '' ''
+(for y in 700 640 580 520 460 400; do uij "{\"role\":\"Button\",\"label\":\"Later\",\"value\":\"\",\"id\":\"\",\"frame\":[24,$y,345,44],\"depth\":1}," ''; sleep 0.1; done) & MV=$!
+sleep 0.05; check "a tap by name waits for its element to stop moving (iOS drops taps mid-animation)" "$($CLI sim tap Later)|$(hid)" '^tapped Button "Later" at 197,422|tap 0\.5000 0\.4953,$'
+wait $MV; uij '' ''
 printf 'sim tap Scan Code\nsim wait Nope --timeout 1\nsim tap Email\n' > "$DIR/qaflows/bad.flow"
 HL=$(wc -l < "$DIR/hid.log")
 FO=$($CLI flow run "$DIR/qaflows/bad.flow"); FS=$?
@@ -1348,6 +1350,21 @@ check "sim match is a flow step, next to the flow" "$($CLI flow run "$DIR/m.flow
 mkpng "$DIR/mac.png" 80 60
 check "mac match does the same for an app's window" "$($CLI mac match TextEdit "$DIR/look/te.png")|$($CLI mac match TextEdit "$DIR/look/te.png")" '^saved te.png as the baseline: the next match compares with it|matches te.png (0.0% differs)$'
 cp "$DIR/frame.orig.png" "$DIR/frame.png"; rm -f "$DIR/mac.png"
+
+# 24.0: jmux test runs a folder of flows, a line each, a JUnit report and GitHub annotations; a hidden jmux of its own when none is running
+uij '' ''; mkdir -p "$DIR/t/sub" "$DIR/t0"
+printf 'sim tap "Paste Link"\n' > "$DIR/t/ok.flow"; printf 'sim wait Email --timeout 2\n' > "$DIR/t/sub/two.flow"; printf '# bad\nsim wait Nope --timeout 1\n' > "$DIR/t/bad.flow"
+TO=$(cd "$DIR" && "$OLDPWD/$CLI" test t --junit out/report.xml); TS=$?
+check "jmux test runs every flow in a folder, in name order" "$(printf '%s' "$TO" | tr '\n' '~')|$TS" '^FAIL t/bad.flow~    ✗ 1 sim wait Nope --timeout 1~    after 1s, nothing called "Nope" (on screen: [^~]*)~    FAIL at step 1 of 1 (line 2) · screenshot: [^~]*png~PASS t/ok.flow (1 step, [0-9.]*s)~PASS t/sub/two.flow (1 step, [0-9.]*s)~FAIL 2/3 flows passed in [0-9.]*s|1$'
+check "...and writes a JUnit report CI can read" "$(python3 -c 'import xml.etree.ElementTree as E,sys; s=E.parse(sys.argv[1]).getroot()[0]; f=[c for c in s if c.find("failure") is not None][0]; print(s.get("tests"), s.get("failures"), f.get("name"), f.find("failure").get("message")[:26])' "$DIR/out/report.xml")" '^3 1 t/bad.flow after 1s, nothing called "$'
+check "on GitHub Actions a failure is an annotation on its line" "$(cd "$DIR" && GITHUB_ACTIONS=true "$OLDPWD/$CLI" test t/bad.flow | grep '^::error')" '^::error file=t/bad.flow,line=2,title=jmux flow failed::after 1s, nothing called "Nope"'
+check "all passing exits 0" "$(cd "$DIR" && "$OLDPWD/$CLI" test t/ok.flow t/sub | tail -1)|$(cd "$DIR" && "$OLDPWD/$CLI" test t/ok.flow >/dev/null; echo $?)" '^PASS 2/2 flows in [0-9.]*s|0$'
+check "no flows, or a path that isn't there, says so" "$(cd "$DIR" && "$OLDPWD/$CLI" test t0 2>&1)|$(cd "$DIR" && "$OLDPWD/$CLI" test t0 >/dev/null 2>&1; echo $?)|$(cd "$DIR" && "$OLDPWD/$CLI" test nope 2>&1)" "^error: no .flow files to run (looked in: t0)|2|error: no such file or folder: $DIR/nope$"
+NP=$(pgrep -f "jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' '); NT=$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')
+HO=$(cd "$DIR" && QA_STUBS="$DIR" JMUX_SOCKET="$DIR/nothing-here.sock" "$OLDPWD/$CLI" test t 2>&1); HS=$?
+check "with no jmux running it starts a hidden one, and failure screenshots land in ./jmux-results" "$(printf '%s' "$HO" | head -1)|$(printf '%s' "$HO" | tail -1)|$HS|$(ls "$DIR/jmux-results" | grep -c 'bad-.*png')" '^started a hidden jmux for the flows|FAIL 2/3 flows passed in [0-9.]*s|1|1$'
+sleep 1
+check "...then quits it and leaves nothing behind" "$(pgrep -f "jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' ')|$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')" "^$NP|$NT$"
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

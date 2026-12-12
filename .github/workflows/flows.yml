@@ -1,0 +1,28 @@
+name: Flows
+# The iPhone app's flows, run by `jmux test` on a GitHub Mac with a real simulator. Started by hand
+# (gh workflow run flows.yml) while it proves itself; it is also the recipe in the README.
+on: workflow_dispatch
+jobs:
+  flows:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
+      - run: ./build.sh
+      - name: Boot an iPhone and install the app
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[-1].split("-")])
+          print(next(x["udid"] for k in reversed(ios) for x in d[k] if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcodebuild -project ios/jmux-ios.xcodeproj -target jmux -sdk iphonesimulator -configuration Debug SYMROOT="$PWD/build/ios-sym" CODE_SIGNING_ALLOWED=NO build -quiet
+          xcrun simctl install "$UDID" build/ios-sym/Debug-iphonesimulator/jmux.app
+          xcrun simctl launch "$UDID" com.jaybulb.jmux.ios
+      - run: bin/jmux test ios/flows --junit flows.xml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: flows, path: "flows.xml\njmux-results\nios/flows", if-no-files-found: ignore}
