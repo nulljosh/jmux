@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#macapps">New in jmux 21: the agent uses your Mac apps by name, in the background <span aria-hidden="true">›</span></a>
+      <a class="news" href="#flows">New in jmux 22: record a flow in the simulator and replay it on every change <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -136,7 +136,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>533</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>550</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -369,7 +369,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="install">
+  <section class="chapter alt center" id="flows">
+    <div class="wrap">
+      <p class="label reveal">Flows</p>
+      <h2 class="reveal">Record it once. Replay it on every change.</h2>
+      <p class="intro reveal">Press Record in the simulator pane and use your app. Each tap is saved by the name of what you tapped, not where it was, so the flow survives a redesign. <code>jmux flow run</code> plays the file back, checks every step and stops at the first one that fails, with a screenshot of that moment. Agents keep the steps they just ran with <code>jmux flow save</code>, so a bug they fixed stays fixed.</p>
+      <div class="shot mid reveal">
+        <img src="img/flows.png" width="2200" height="1120" alt="jmux with an agent that ran jmux flow run on a five step flow, every step passing, beside the iPhone simulator pane with its Record button" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -388,7 +399,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="compare">
+  <section class="chapter alt center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -407,7 +418,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="faq">
+  <section class="chapter" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
