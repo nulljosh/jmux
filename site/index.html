@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#byname">New in jmux 20: the agent reads your iOS app's screen and taps buttons by name <span aria-hidden="true">›</span></a>
+      <a class="news" href="#macapps">New in jmux 21: the agent uses your Mac apps by name, in the background <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -136,7 +136,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>503</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>533</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -358,7 +358,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="install">
+  <section class="chapter center" id="macapps">
+    <div class="wrap">
+      <p class="label reveal">Mac apps</p>
+      <h2 class="reveal">Your apps, not your mouse.</h2>
+      <p class="intro reveal"><code>jmux mac ui</code> reads an app's windows by name, every field, button and line of text, and the agent fills, clicks and types with <code>jmux mac fill</code>, <code>click</code> and <code>type</code>. The app stays in the background and your cursor stays yours, so you can keep working while it does. Each action shows on the agent's pane and in <code>jmux mac log</code>. System Settings, password managers and jmux itself are off limits.</p>
+      <div class="shot mid reveal">
+        <img src="img/macapps.png" width="2200" height="1120" alt="An agent in jmux that read a New Invoice window with jmux mac ui, filled in the client and clicked Send, beside that app's window showing Sent to Acme Co" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter alt center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -377,7 +388,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="compare">
+  <section class="chapter center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -396,7 +407,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter" id="faq">
+  <section class="chapter alt" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
@@ -406,6 +417,10 @@ on-blocked = say "an agent needs you"</pre>
       <details>
         <summary>Which agents does it work with?</summary>
         <p>Anything that runs in a terminal: Claude Code, Codex, Aider, Gemini CLI, or a plain build. Claude Code and Codex get full working, blocked and idle states through <code>jmux hooks setup</code>. Anything else can report with <code>jmux agent</code>, <code>jmux status</code> or <code>jmux notify</code>, or just ring the bell.</p>
+      </details>
+      <details>
+        <summary>Can an agent mess with my Mac?</summary>
+        <p>Only the apps you let it reach. <code>jmux mac</code> does nothing until you give jmux Accessibility access in System Settings (<code>jmux mac allow</code> opens the spot). Even then, agents can't touch System Settings, Keychain Access, password managers or jmux itself, and <code>jmux mac log</code> lists everything they did.</p>
       </details>
       <details>
         <summary>Do I need Ghostty?</summary>
