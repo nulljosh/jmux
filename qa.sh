@@ -13,6 +13,8 @@ export JMUX_SSH="$DIR/fake-ssh" JMUX_SSH_CONFIG="$DIR/ssh_config"
 export JMUX_APPEARANCE=dark   # light:/dark: themes pick the dark half, whatever this Mac is set to
 # The session vault reads Claude Code's sessions from here, never the real ~/.claude, and runs a stand-in claude.
 export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
+# Flows read Keychain secrets through a stand-in security: items are files in $DIR/keychain.
+export JMUX_SECURITY="$DIR/security"
 printf '#!/bin/sh\necho "fake-claude $*"\n' > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
 printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
 cat > "$DIR/fake-ssh" <<FAKE
@@ -1294,7 +1296,7 @@ check "a step that fails stops the flow, with why and a screenshot" "$(printf '%
 check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
 HL=$(wc -l < "$DIR/hid.log")
 printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
-check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser or sleep|0$'
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser or sleep|0$'
 printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
 check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
 JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
@@ -1321,6 +1323,7 @@ i=0; until $CLI events --once --since $EH | grep -q flow-saved || [ $i -gt 20 ];
 RF=$($CLI events --once --since $EH | grep flow-saved | cut -f5)
 check "the pane's Record and Stop save to the workspace's flows folder" "$RF|$(grep -v '^#' "$RF" 2>/dev/null)" '/flows/recording-[0-9-]*\.flow|sim tap Email$'
 rm -f "${RF:?}"; rmdir "$(dirname "$RF")" 2>/dev/null
+check "sim expect checks the simulator's screen: text, how many" "$({ $CLI sim expect text Email; $CLI sim expect count Nope 1; echo "rc=$?"; } | tr '\n' '~')" '^ok~error: expected 1 called "Nope", there are 0~rc=1~$'
 $CLI sim close >/dev/null
 
 # 23.0: visual checks: sim match compares the screen with a saved picture, leaving out the status bar; a diff when it changed
@@ -1405,9 +1408,32 @@ JMUX_PANE_ID=$AP $CLI browser wait text 'clicked agent' --timeout 2 >/dev/null; 
 check "an agent's browser steps are flow steps (not its reads or its misses)" "$(JMUX_PANE_ID=$AP $CLI flow steps | tr '\n' '~')" '^browser fill Email agent@example.invalid~browser click "Press me"~browser wait text "clicked agent" --timeout 2~browser press Tab~$'
 check "...that save and run back" "$(JMUX_PANE_ID=$AP $CLI flow save "$DIR/wf/agent.flow")|$($CLI flow run "$DIR/wf/agent.flow" | tail -1)" "^saved 4 steps to $DIR/wf/agent.flow|PASS 4/4 steps in"
 printf 'browser fly away\n' > "$DIR/wf/p1.flow"; printf 'browser fill Email\n' > "$DIR/wf/p2.flow"; printf 'browser wait soon x\n' > "$DIR/wf/p3.flow"
-check "a browser step that doesn't parse says what it takes" "$($CLI flow run "$DIR/wf/p1.flow")|$($CLI flow run "$DIR/wf/p2.flow")|$($CLI flow run "$DIR/wf/p3.flow")" '^error: line 1: browser fly isn.t a flow step (steps: open, click, fill, press, wait, eval, back, forward, reload, screenshot)|error: line 1: browser fill <target> <value>|error: line 1: browser wait text|selector <what> \[--timeout N\]$'
+check "a browser step that doesn't parse says what it takes" "$($CLI flow run "$DIR/wf/p1.flow")|$($CLI flow run "$DIR/wf/p2.flow")|$($CLI flow run "$DIR/wf/p3.flow")" '^error: line 1: browser fly isn.t a flow step (steps: open, click, fill, press, wait, expect, eval, back, forward, reload, screenshot)|error: line 1: browser fill <target> <value>|error: line 1: browser wait text|selector <what> \[--timeout N\]$'
 WT=$(cd "$DIR/wf" && GITHUB_ACTIONS= JMUX_SOCKET="$DIR/nothing-here.sock" "$OLDPWD/$CLI" test web.flow 2>&1); WTS=$?
 check "jmux test runs web flows in a hidden jmux too: no simulator needed" "$(printf '%s' "$WT" | tr '\n' '~')|$WTS" '^started a hidden jmux for the flows~PASS web.flow (5 steps, [0-9.]*s)~PASS 1/1 flow in [0-9.]*s|0$'
+
+# 27.0: the flow language: set and ${NAME} (else the environment), Keychain secrets kept out of the output, include, repeat, expect
+cat > "$DIR/security" <<'SEC'
+#!/bin/sh
+Q=${QA_STUBS:-$JMUX_QA_DIR}
+[ "$1 $2" = "find-generic-password -s" ] && [ "$4" = -w ] || exit 2
+[ -f "$Q/keychain/$3" ] || { echo "security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain." >&2; exit 44; }
+cat "$Q/keychain/$3"
+SEC
+chmod +x "$DIR/security"; mkdir -p "$DIR/keychain" "$DIR/lf"; printf 's3cret pass\n' > "$DIR/keychain/larder-test"; cp "$DIR/page.html" "$DIR/lf/"
+printf '# Sign in\nbrowser fill Email ${EMAIL}\nbrowser click "Press me"\n' > "$DIR/lf/login.flow"
+printf 'set EMAIL "${QA_USER}@example.invalid"\nbrowser open page.html\ninclude login.flow\nbrowser expect text "clicked ${QA_USER}@example.invalid"\nbrowser expect value Email "${QA_USER}@example.invalid"\nrepeat 2\n  browser click "Press me"\nend\nbrowser expect count "#email" 1\n' > "$DIR/lf/main.flow"
+check "set, \${NAME} from the shell, include, repeat and expect" "$(QA_USER=ada $CLI flow run "$DIR/lf/main.flow" | tr '\n' '~')" '^✓ 1 browser open page.html~✓ 2 browser fill Email ${EMAIL}~✓ 3 browser click "Press me"~✓ 4 browser expect text "clicked ${QA_USER}@example.invalid"~✓ 5 browser expect value Email "${QA_USER}@example.invalid"~✓ 6 browser click "Press me"~✓ 7 browser click "Press me"~✓ 8 browser expect count "#email" 1~PASS 8/8 steps in'
+printf 'secret PW larder-test\nbrowser fill Email ${PW}\nbrowser expect value Email nope\n' > "$DIR/lf/secret.flow"
+SO=$($CLI flow run "$DIR/lf/secret.flow")
+check "a secret comes from the Keychain and never shows, even when a check fails on it" "$(printf '%s' "$SO" | tr '\n' '~' | sed 's/ · screenshot.*//')|$(printf '%s' "$SO" | grep -c s3cret)|$($CLI browser eval "document.getElementById('email').value")" '^✓ 1 browser fill Email ${PW}~✗ 2 browser expect value Email nope~    expected Email to be "nope", it.s "••••"~FAIL at step 2 of 2 (line 3)|0|s3cret pass$'
+printf 'browser fill Email ${NOPE_X}\n' > "$DIR/lf/e1.flow"; printf '\nsecret X nope-item\n' > "$DIR/lf/e2.flow"; printf 'repeat 3\nbrowser reload\n' > "$DIR/lf/e3.flow"
+printf 'include gone.flow\n' > "$DIR/lf/e4.flow"; printf 'browser reload\nbrowser fill Email ${NOPE_Y}\n' > "$DIR/lf/inner.flow"; printf '# outer\ninclude inner.flow\n' > "$DIR/lf/e5.flow"
+check "what's wrong, and where: unset, no Keychain item, no end, no file, inside an include" "$(for e in 1 2 3 4 5; do $CLI flow run "$DIR/lf/e$e.flow"; done | tr '\n' '~')" '^error: line 1: ${NOPE_X} isn.t set (set NOPE_X <value> in the flow, or export NOPE_X)~error: line 2: no Keychain item called nope-item (add it: security add-generic-password -s nope-item -a $USER -w)~error: line 1: repeat without an end~error: line 1: no flow at gone.flow~error: line 2: inner.flow line 2: ${NOPE_Y} isn.t set'
+check "browser expect works from the command line too, and exits 1 when it doesn't hold" "$({ $CLI browser expect count '#email' 1; $CLI browser expect count '#email' 3; echo "rc=$?"; } | tr '\n' '~')" '^ok~error: expected 3 matching #email, there is 1~rc=1~$'
+AQ=$(rpane '▶ hello.c')
+JMUX_PANE_ID=$AQ $CLI browser expect text clicked >/dev/null; JMUX_PANE_ID=$AQ $CLI browser expect value Email 'not it' >/dev/null
+check "an agent's checks save into its flow too" "$(JMUX_PANE_ID=$AQ $CLI flow steps | tr '\n' '~')" '^browser expect text clicked~$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

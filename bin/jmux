@@ -5,6 +5,9 @@ SOCK="${JMUX_SOCKET:-$HOME/Library/Application Support/jmux/jmux.sock}"
 # The status line is the exception: it has to print something with or without the app.
 [ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
+flowenv() { # this shell's variables for a flow's ${NAME}: NAME=value, one per \037, none with a tab
+  env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -v "$(printf '\t')" | tr '\n' '\037'
+}
 req() { # fields joined by tabs, one line
   line=$1; shift
   for f in "$@"; do line="$line	$f"; done
@@ -88,18 +91,19 @@ case "$cmd" in
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
   preview) f=${1:?usage: jmux preview <file>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
            req preview "$f" "${2:-$JMUX_WORKSPACE_ID}" ;;
-  browser) # jmux browser <open|snapshot|click|fill|press|eval|console|wait|url|back|forward|reload|screenshot> [args] [--pane id] [--timeout s]
+  browser) # jmux browser <open|snapshot|click|fill|press|eval|console|wait|expect|url|back|forward|reload|screenshot> [args] [--pane id] [--timeout s]
     sub=${1:-snapshot}; [ $# -gt 0 ] && shift
-    bp=$JMUX_WORKSPACE_ID; to=""; a1=""; a2=""; n=0
+    bp=$JMUX_WORKSPACE_ID; to=""; a1=""; a2=""; a3=""; n=0
     while [ $# -gt 0 ]; do
       case "$1" in
         --pane) bp=$2; shift 2; continue ;;
         --timeout) to=$2; shift 2; continue ;;
       esac
-      n=$((n+1)); case $n in 1) a1=$1 ;; 2) a2=$1 ;; esac; shift
+      n=$((n+1)); case $n in 1) a1=$1 ;; 2) a2=$1 ;; 3) a3=$1 ;; esac; shift
     done
     b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
-    out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")" "${JMUX_PANE_ID:-}")
+    if [ "$sub" = expect ]; then out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")" "$(b64 "$a3")" "${JMUX_PANE_ID:-}")
+    else out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")" "${JMUX_PANE_ID:-}"); fi
     printf '%s\n' "$out"; case "$out" in error:*) exit 1 ;; esac ;;
   review)  req review "${1:-$JMUX_WORKSPACE_ID}" ;;
   pin)     req pin "${1:-on}" "${2:-$JMUX_WORKSPACE_ID}" ;;
@@ -196,7 +200,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | size | url <url> | appearance [light|dark] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | size | url <url> | appearance [light|dark] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -260,6 +264,9 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
       match) f=${2:?usage: jmux sim match <file.png> [--tolerance 1%] [--update] [--all]}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
              shift 2; req sim match "$f" "${JMUX_PANE_ID:-}" "$*" ;;
       fill) req sim fill "${2:-}" "${JMUX_PANE_ID:-}" "$(printf '%s' "${3:-}" | tr '\t\n' '\036\037')" ;;
+      expect) # jmux sim expect text <text> | value <label> <value> | count <label> <n>
+        out=$(req sim expect "${2:-}" "${JMUX_PANE_ID:-}" "${3:-}" "${4:-}"); printf '%s\n' "$out"
+        case "$out" in error*) exit 1 ;; esac ;;
       # Tabs and newlines would split the request: send them as the unit and record separators.
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
@@ -284,6 +291,11 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
     add() {
       files="${files:+$files$us}$1"; n=$((n + 1))
       grep -q '^[[:space:]]*\(jmux[[:space:]]\{1,\}\)\{0,1\}sim[[:space:]]' "$1" && needsim=1
+      # An included flow with sim steps needs the simulator too.
+      for inc in $(sed -n 's/^[[:space:]]*include[[:space:]]\{1,\}["'"'"']\{0,1\}\([^"'"'"']*\)["'"'"']\{0,1\}[[:space:]]*$/\1/p' "$1"); do
+        case "$inc" in /*) ;; *) inc="$(dirname "$1")/$inc" ;; esac
+        grep -qs '^[[:space:]]*\(jmux[[:space:]]\{1,\}\)\{0,1\}sim[[:space:]]' "$inc" && needsim=1
+      done
     }
     targets=""
     while [ $# -gt 0 ]; do
@@ -343,13 +355,13 @@ EOF_T
       done
     else pane=${JMUX_PANE_ID:-}; fi
     gh=""; [ "${GITHUB_ACTIONS:-}" = true ] && gh=1
-    res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh"); printf '%s\n' "$res"
+    res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh" "$(flowenv)"); printf '%s\n' "$res"
     case "$(printf '%s\n' "$res" | tail -1)" in PASS*) exit 0 ;; *) exit 1 ;; esac ;;
   flow)    # jmux flow run <file.flow> | save <file> | steps | record | stop [file]  (steps: sim, mac, browser, sleep)
     case "${1:-steps}" in
       run)
         f=${2:?usage: jmux flow run <file.flow>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
-        out=$(req flow run "$f" "${JMUX_PANE_ID:-}"); printf '%s\n' "$out"
+        out=$(req flow run "$f" "${JMUX_PANE_ID:-}" "$(flowenv)"); printf '%s\n' "$out"
         case "$(printf '%s\n' "$out" | tail -1)" in PASS*) ;; *) exit 1 ;; esac ;;
       save|stop)
         f=${2:-}; [ -n "$f" ] && case "$f" in /*) ;; *) f="$PWD/$f" ;; esac

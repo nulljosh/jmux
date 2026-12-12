@@ -39,6 +39,101 @@ enum Flow {
         return .success(out)
     }
 
+    /// A flow ready to run: `include` inlined, `repeat N … end` unrolled, and `${NAME}` filled in from
+    /// `set`, `secret` (a Keychain item) and then the environment. Steps keep their written text, so a
+    /// secret never shows; `secrets` lists the values to hide in what comes back.
+    struct Script {
+        struct Step { let line: Int; let text: String; let words: [String] }
+        var steps: [Step] = []
+        var secrets: [String] = []
+    }
+
+    static func expand(_ path: String, env: [String: String], keychain: (String) -> Result<String, SimError>) -> Result<Script, SimError> {
+        var script = Script(), vars: [String: String] = [:]
+        func fill(_ w: String) -> Result<String, SimError> {
+            var out = "", rest = Substring(w)
+            while let r = rest.range(of: "${") {
+                out += rest[..<r.lowerBound]
+                guard let close = rest[r.upperBound...].firstIndex(of: "}") else { return .failure(SimError("a ${ isn't closed")) }
+                let name = String(rest[r.upperBound..<close])
+                guard let v = vars[name] ?? env[name] else { return .failure(SimError("${\(name)} isn't set (set \(name) <value> in the flow, or export \(name))")) }
+                out += v; rest = rest[rest.index(after: close)...]
+            }
+            return .success(out + rest)
+        }
+        func read(_ file: String, top: Int?, depth: Int) -> SimError? {
+            guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return SimError("can't read \(file)") }
+            let base = (file as NSString).deletingLastPathComponent, name = (file as NSString).lastPathComponent
+            var open: [(n: Int, from: Int, line: Int)] = []
+            for (i, raw) in text.components(separatedBy: .newlines).enumerated() {
+                let t = raw.trimmingCharacters(in: .whitespaces)
+                if t.isEmpty || t.hasPrefix("#") { continue }
+                let at = top ?? i + 1
+                func fail(_ m: String) -> SimError { SimError(top == nil ? "line \(at): \(m)" : "line \(at): \(name) line \(i + 1): \(m)") }
+                let w: [String]
+                switch words(t) { case .failure(let e): return fail(e.message); case .success(let x): w = x }
+                guard let kw = w.first else { continue }
+                switch kw {
+                case "set":
+                    guard w.count == 3, w[1].range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return fail("set <NAME> <value>") }
+                    switch fill(w[2]) { case .failure(let e): return fail(e.message); case .success(let v): vars[w[1]] = v }
+                case "secret":
+                    guard w.count == 3, w[1].range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return fail("secret <NAME> <Keychain item>") }
+                    switch keychain(w[2]) {
+                    case .failure(let e): return fail(e.message)
+                    case .success(let v): vars[w[1]] = v; if !v.isEmpty { script.secrets.append(v) }
+                    }
+                case "include":
+                    guard w.count == 2 else { return fail("include <file.flow>") }
+                    guard depth < 8 else { return fail("includes go more than 8 deep") }
+                    let f: String
+                    switch fill(w[1]) { case .failure(let e): return fail(e.message); case .success(let v): f = v.hasPrefix("/") ? v : (base as NSString).appendingPathComponent(v) }
+                    guard FileManager.default.fileExists(atPath: f) else { return fail("no flow at \(w[1])") }
+                    if let e = read(f, top: at, depth: depth + 1) { return top == nil ? e : fail(e.message) }
+                case "repeat":
+                    guard w.count == 2, let n = Int(w[1]), (1...100).contains(n) else { return fail("repeat <1 to 100>, then the steps, then end") }
+                    open.append((n, script.steps.count, at))
+                case "end":
+                    guard let r = open.popLast() else { return fail("end without a repeat") }
+                    let block = Array(script.steps[r.from...])
+                    for _ in 1..<r.n { script.steps += block }
+                    if script.steps.count > 5000 { return fail("more than 5000 steps") }
+                default:
+                    var out: [String] = []
+                    for x in w { switch fill(x) { case .failure(let e): return fail(e.message); case .success(let v): out.append(v) } }
+                    script.steps.append(Script.Step(line: at, text: t, words: out))
+                }
+            }
+            if let r = open.last { return SimError("line \(r.line): repeat without an end") }
+            return nil
+        }
+        if let e = read(path, top: nil, depth: 0) { return .failure(e) }
+        return .success(script)
+    }
+
+    /// The CLI's environment, as NAME=value lines joined by \u{1F}.
+    static func env(_ s: String) -> [String: String] {
+        var e: [String: String] = [:]
+        for kv in s.split(separator: "\u{1F}") { if let i = kv.firstIndex(of: "=") { e[String(kv[..<i])] = String(kv[kv.index(after: i)...]) } }
+        return e
+    }
+
+    /// A Keychain item's password, read with `security` (JMUX_SECURITY stands in for it in QA).
+    static func keychain(_ item: String) -> Result<String, SimError> {
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JMUX_SECURITY"] ?? "/usr/bin/security")
+        p.arguments = ["find-generic-password", "-s", item, "-w"]
+        p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return .failure(SimError("can't read the Keychain")) }
+        let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        guard p.terminationStatus == 0 else {
+            return .failure(SimError("no Keychain item called \(quote(item)) (add it: security add-generic-password -s \(quote(item)) -a $USER -w)"))
+        }
+        var v = String(decoding: data, as: UTF8.self)
+        if v.hasSuffix("\n") { v.removeLast() }
+        return .success(v)
+    }
+
     /// A word as a flow writes it: bare when that's safe, else in double quotes.
     static func quote(_ s: String) -> String {
         let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./%:,@+-=#")
@@ -98,9 +193,15 @@ enum Flow {
             case "match":
                 guard let f = rest.first(where: { !$0.hasPrefix("--") }) else { return .failure(SimError("sim match <file.png> [--tolerance 1%] [--all]")) }
                 return .success(["sim", "match", file(f), pane, rest.filter { $0 != f && $0 != "--update" }.joined(separator: " ")])
+            case "expect":
+                switch (rest.first, rest.count) {
+                case ("text", 2): return .success(["sim", "expect", "text", pane, rest[rest.startIndex + 1], ""])
+                case ("value", 3), ("count", 3): return .success(["sim", "expect", rest.first!, pane, rest[rest.startIndex + 1], rest[rest.startIndex + 2]])
+                default: return .failure(SimError("sim expect text <text> | value <label> <value> | count <label> <n>"))
+                }
             case "key", "button", "url", "appearance", "statusbar", "ui", "size":
                 return .success(["sim", sub, rest.first ?? "", pane])
-            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, match, shot, url, appearance, statusbar, ui)"))
+            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, match, shot, url, appearance, statusbar, ui)"))
             }
         case "mac":
             guard w.count >= 3 else { return .failure(SimError("mac <step> <app> …")) }
@@ -144,9 +245,15 @@ enum Flow {
                 return .success(["browser", "wait", pane, to, b64(rest[0]), b64(rest[1])])
             case "back", "forward", "reload":
                 return .success(["browser", sub, pane, to])
+            case "expect":
+                switch (rest.first, rest.count) {
+                case ("text", 2): return .success(["browser", "expect", pane, to, b64("text"), b64(rest[1])])
+                case ("value", 3), ("count", 3): return .success(["browser", "expect", pane, to, b64(rest[0]), b64(rest[1]), b64(rest[2])])
+                default: return .failure(SimError("browser expect text <text> | value <field> <value> | count <selector> <n>"))
+                }
             case "screenshot", "shot":
                 return .success(["browser", "screenshot", pane, to, b64(file(rest.first ?? ""))])
-            default: return .failure(SimError("browser \(sub) isn't a flow step (steps: open, click, fill, press, wait, eval, back, forward, reload, screenshot)"))
+            default: return .failure(SimError("browser \(sub) isn't a flow step (steps: open, click, fill, press, wait, expect, eval, back, forward, reload, screenshot)"))
             }
         default:
             return .failure(SimError("steps start with sim, mac, browser or sleep"))
@@ -184,6 +291,8 @@ enum Flow {
         case ("browser", "fill"): return "browser fill \(quote(dec(4))) \(quote(dec(5)))"
         case ("browser", "wait"): return "browser wait \(dec(4)) \(quote(dec(5)))" + (at(3).isEmpty ? "" : " --timeout \(at(3))")
         case ("browser", "back"), ("browser", "forward"), ("browser", "reload"): return "browser \(at(1))"
+        case ("browser", "expect"): return (["browser expect", dec(4), quote(dec(5))] + (dec(4) == "text" ? [] : [quote(dec(6))])).joined(separator: " ")
+        case ("sim", "expect"): return (["sim expect", at(2), quote(at(4))] + (at(2) == "text" ? [] : [quote(at(5))])).joined(separator: " ")
         default: return nil
         }
     }
@@ -238,7 +347,7 @@ extension AppState {
     func flowNote(_ f: [String], reply: String) {
         guard !reply.hasPrefix("error"), let l = Flow.line(f) else { return }
         // Browser requests carry the workspace third and the asking pane last.
-        let pane = f.first == "browser" ? (f.count > 6 ? f[6] : "") : (f.count > 3 ? f[3] : "")
+        let pane = f.first == "browser" ? (f.count > 6 ? f[f[1] == "expect" ? min(7, f.count - 1) : 6] : "") : (f.count > 3 ? f[3] : "")
         flowSteps[pane, default: []].append(l)
         if flowSteps[pane]!.count > 500 { flowSteps[pane]!.removeFirst() }
     }
@@ -335,11 +444,11 @@ extension AppDelegate {
             }
         }
         switch sub {
-        case "run":
-            flowRun(file, pane: pane, reply: reply)
+        case "run": // run <file> <pane> <env: NAME=value lines, \u{1F}-separated>
+            flowRun(file, pane: pane, env: Flow.env(f.count > 4 ? f[4] : ""), reply: reply)
         case "steps":
             let s = st.flowSteps[pane] ?? []
-            reply(s.isEmpty ? "no steps yet: sim and mac commands that work in this pane are kept here" : s.joined(separator: "\n"))
+            reply(s.isEmpty ? "no steps yet: sim, mac and browser commands that work in this pane are kept here" : s.joined(separator: "\n"))
         case "save":
             let s = st.flowSteps[pane] ?? []
             guard !s.isEmpty else { return reply("error: nothing to save yet: this pane hasn't run a jmux sim or mac step that worked") }
@@ -368,7 +477,7 @@ extension AppDelegate {
             let paths = file.split(separator: "\u{1F}").map(String.init)
             guard !paths.isEmpty else { return reply("error: no flows to run") }
             flowTest(paths, pane: pane, junit: f.count > 4 ? f[4] : "", out: f.count > 5 ? f[5] : "",
-                     base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", reply: reply)
+                     base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", env: Flow.env(f.count > 8 ? f[8] : ""), reply: reply)
         default:
             reply("error: flow run <file> | save <file> | steps | record | stop [file] | test <files>")
         }
@@ -377,7 +486,7 @@ extension AppDelegate {
     /// Run several flows one after another (jmux test): a line per flow, the failing step under a failure,
     /// a JUnit report for CI, and GitHub annotations on the failing line when asked.
     func flowTest(_ paths: [String], pane: String, junit: String, out: String, base: String, github: Bool,
-                  reply: @escaping (String) -> Void) {
+                  env: [String: String] = [:], reply: @escaping (String) -> Void) {
         struct Case { var name: String; var time: Double; var failure: String?; var why = ""; var line = 0 }
         var cases: [Case] = [], lines: [String] = []
         let start = Date()
@@ -414,7 +523,7 @@ extension AppDelegate {
         func next(_ i: Int) {
             guard i < paths.count else { return finish() }
             let t0 = Date(), name = rel(paths[i])
-            flowRun(paths[i], pane: pane) { [weak self] r in
+            flowRun(paths[i], pane: pane, env: env) { [weak self] r in
                 guard self != nil else { return }
                 var r = r
                 let rows = r.components(separatedBy: "\n")
@@ -458,21 +567,31 @@ extension AppDelegate {
     }
 
     /// Run a flow's steps in order; stop at the first that fails, with a screenshot.
-    func flowRun(_ path: String, pane: String, reply: @escaping (String) -> Void) {
-        guard !path.isEmpty, let text = try? String(contentsOfFile: path, encoding: .utf8) else { return reply("error: can't read \(path.isEmpty ? "the flow" : path)") }
+    func flowRun(_ path: String, pane: String, env: [String: String] = [:], reply: @escaping (String) -> Void) {
+        guard !path.isEmpty, FileManager.default.isReadableFile(atPath: path) else { return reply("error: can't read \(path.isEmpty ? "the flow" : path)") }
+        // Reading the Keychain can wait on a prompt: off the main thread.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = Flow.expand(path, env: env, keychain: Flow.keychain)
+            DispatchQueue.main.async { self.flowRun(path, r, pane: pane, reply: reply) }
+        }
+    }
+
+    private func flowRun(_ path: String, _ expanded: Result<Flow.Script, SimError>, pane: String, reply: @escaping (String) -> Void) {
+        let script: Flow.Script
+        switch expanded { case .failure(let e): return reply("error: \(e.message)"); case .success(let s): script = s }
         let base = (path as NSString).deletingLastPathComponent
         var steps: [(line: Int, text: String, req: [String])] = []
-        for (i, raw) in text.components(separatedBy: .newlines).enumerated() {
-            let t = raw.trimmingCharacters(in: .whitespaces)
-            if t.isEmpty || t.hasPrefix("#") { continue }
-            switch Flow.words(t).flatMap({ Flow.request($0, pane: pane, base: base) }) {
-            case .failure(let e): return reply("error: line \(i + 1): \(e.message)")
-            case .success(let r): steps.append((i + 1, t, r))
+        for s in script.steps {
+            switch Flow.request(s.words, pane: pane, base: base) {
+            case .failure(let e): return reply("error: line \(s.line): \(e.message)")
+            case .success(let r): steps.append((s.line, s.text, r))
             }
         }
         guard !steps.isEmpty else { return reply("error: no steps in \(path)") }
         let st = state, start = Date(), n = steps.count
         var out: [String] = []
+        // Secrets never come back in what a step says.
+        func hide(_ r: String) -> String { script.secrets.reduce(r) { $0.replacingOccurrences(of: $1, with: "••••") } }
         func send(_ f: [String], _ done: @escaping (String) -> Void) {
             if f[0] == "sim" { simCommand(f, reply: done) } else if f[0] == "browser" { browserCommand(f, reply: done) } else { macCommand(f, reply: done) }
         }
@@ -493,7 +612,7 @@ extension AppDelegate {
                     return step(i + 1)
                 }
                 out.append("✗ \(i + 1) \(s.text)")
-                out.append("    " + (r.hasPrefix("error: ") ? String(r.dropFirst(7)) : r))
+                out.append("    " + hide(r.hasPrefix("error: ") ? String(r.dropFirst(7)) : r))
                 // A picture of where it stopped.
                 let df = DateFormatter(); df.dateFormat = "yyyyMMdd-HHmmss"
                 let dir = st.supportDir.appendingPathComponent("flows")
@@ -513,7 +632,7 @@ extension AppDelegate {
             let deadline = Date().addingTimeInterval(s.req[1] == "wait" ? 0 : 5)
             func attempt() {
                 send(s.req) { r in
-                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs") || r.contains("nothing matches"),
+                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs") || r.contains("nothing matches") || r.contains("expected "),
                        Date() < deadline {
                         return DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { attempt() }
                     }

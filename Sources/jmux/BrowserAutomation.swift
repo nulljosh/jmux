@@ -78,6 +78,19 @@ extension AppDelegate {
                 }
                 return 'error: timed out waiting for ' + kind + ' ' + what;
                 """, args: ["kind": arg(0), "what": arg(1), "ms": timeout * 1000], timeout: timeout + 2, reply: reply)
+        case "expect":
+            // expect text <t> | value <target> <v> | count <selector> <n>: a check, now (flows retry it)
+            guard ["text", "value", "count"].contains(arg(0)), !arg(1).isEmpty else { return reply("error: browser expect text <text> | value <field> <value> | count <selector> <n>") }
+            b.run(Self.findJS + """
+                if (kind === 'text') return (document.body?.innerText || '').includes(a) ? 'ok' : 'error: expected the page to say ' + JSON.stringify(a);
+                if (kind === 'count') {
+                  let c; try { c = document.querySelectorAll(a).length; } catch (e) { return 'error: ' + a + " isn't a CSS selector"; }
+                  return String(c) === b ? 'ok' : 'error: expected ' + b + ' matching ' + a + ', there ' + (c === 1 ? 'is ' : 'are ') + c;
+                }
+                const el = find(a); if (!el) return 'error: nothing matches ' + a;
+                const v = 'value' in el ? String(el.value) : (el.innerText || '').trim();
+                return v === b ? 'ok' : 'error: expected ' + a + ' to be ' + JSON.stringify(b) + ", it's " + JSON.stringify(v);
+                """, args: ["kind": arg(0), "a": arg(1), "b": arg(2)], timeout: 10, reply: reply)
         case "url":
             reply(b.url?.absoluteString ?? "")
         case "back": b.goBack(); b.whenLoaded(timeout: 10) { reply("ok") }
@@ -92,7 +105,7 @@ extension AppDelegate {
                 do { try png.write(to: URL(fileURLWithPath: path)); reply(path) } catch { reply("error: \(error.localizedDescription)") }
             }
         default:
-            reply("error: browser open|snapshot|click|fill|press|eval|console|wait|url|back|forward|reload|screenshot")
+            reply("error: browser open|snapshot|click|fill|press|eval|console|wait|expect|url|back|forward|reload|screenshot")
         }
     }
 

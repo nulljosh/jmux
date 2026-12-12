@@ -740,6 +740,28 @@ extension AppDelegate {
                     }
                 }
             }
+        case "expect": // sim expect text <text> | value <label> <value> | count <label> <n>: a check, now
+            let want = f.count > 5 ? f[5] : ""
+            guard ["text", "value", "count"].contains(a), !extra.isEmpty else { return reply("error: sim expect text <text> | value <label> <value> | count <label> <n>") }
+            target { u in
+                st.simUI(u) { r in
+                    guard case .success(let ui) = r else { if case .failure(let e) = r { reply("error: \(e.message)") }; return }
+                    let norm = { (s: String) in Sim.oneLine(s).lowercased() }
+                    let on = ui.els.filter { $0.depth > 0 && $0.shown }
+                    switch a {
+                    case "text":
+                        let q = norm(extra)
+                        reply(on.contains { norm($0.label).contains(q) || norm($0.value).contains(q) } ? "ok" : "error: expected \"\(extra)\" on screen (\(Sim.tappable(ui.els)))")
+                    case "value":
+                        guard let el = Sim.find(extra, in: ui.els) else { return reply("error: expected \"\(extra)\" on screen (\(Sim.tappable(ui.els)))") }
+                        reply(el.value == want ? "ok" : "error: expected \(el.title) to be \"\(want)\", it's \"\(Sim.oneLine(el.value))\"")
+                    default:
+                        guard let n = Int(want) else { return reply("error: sim expect count <label> <n>") }
+                        let c = on.filter { norm($0.label) == norm(extra) }.count
+                        reply(c == n ? "ok" : "error: expected \(n) called \"\(extra)\", there \(c == 1 ? "is" : "are") \(c)")
+                    }
+                }
+            }
         case "wait": // sim wait <label> [seconds] [gone]
             guard !a.isEmpty else { return reply("error: sim wait <label> [--timeout N] [--gone]") }
             let opts = extra.split(separator: " ")
