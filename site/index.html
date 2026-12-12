@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#languages">New in jmux 25: run any file in about 50 languages, and keep a REPL in a pane <span aria-hidden="true">›</span></a>
+      <a class="news" href="#web">New in jmux 26: web pages in flows, next to the iPhone and Mac steps <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -148,7 +148,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>579</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>586</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -425,7 +425,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="install">
+  <section class="chapter alt center" id="web">
+    <div class="wrap">
+      <p class="label reveal">Web steps in flows</p>
+      <h2 class="reveal">Test the web page in the same flow.</h2>
+      <p class="intro reveal">Flows take <code>browser</code> steps now: open a page, fill a field by its label, click, press a key and wait for text. One flow can sign up on the website, then check the iPhone app and the Mac app. When an agent works a page, <code>jmux flow save</code> keeps what it did, and <code>jmux test</code> runs web flows in CI with no simulator.</p>
+      <div class="shot mid reveal">
+        <img src="img/web.png" width="2800" height="1200" alt="jmux with a terminal showing a sign-up flow of browser steps and each step passing, next to a browser pane with the filled-in sign-up page saying Welcome, Ada" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -444,7 +455,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="compare">
+  <section class="chapter alt center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -463,7 +474,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="faq">
+  <section class="chapter" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
