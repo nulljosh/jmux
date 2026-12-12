@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         palette.onClosed = { [weak self] in if let p = self?.state.selected?.focused { self?.state.focus(p) } }
         server = SocketServer(path: state.socketPath) { [weak self] f, reply in
             guard let self else { return reply("error") }
-            if f.first == "browser" { self.browserCommand(f, reply: reply) }
+            if f.first == "browser" { self.browserCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
             else if f.first == "vault" { self.vaultCommand(f, reply: reply) }
             else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
             else if f.first == "plugins" { self.pluginsCommand(f, reply: reply) }
@@ -548,8 +548,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.selected?.panes.compactMap { p in p.url.map { "\($0.absoluteString)\t\(p.webTitle)" } }.joined(separator: "\n") ?? ""
         case "sidebar": return window.sidebarItem.isCollapsed ? "collapsed" : "shown" // debug
         case "panes": return state.selected?.panes.map { $0.id.uuidString }.joined(separator: "\n") ?? ""
-        case "fractions": // debug: top-level split fractions of the selected workspace
-            return state.selected?.root.fractions.map { String(format: "%.3f", Double($0)) }.joined(separator: ",") ?? ""
+        case "fractions": // debug: top-level split fractions of the selected workspace; "column": the focused pane's split
+            guard let ws = state.selected else { return "" }
+            let n = f.count > 1 && f[1] == "column" ? ws.root.leaf(for: ws.focused)?.parent : ws.root
+            return n?.fractions.map { String(format: "%.3f", Double($0)) }.joined(separator: ",") ?? ""
         case "notes":
             return state.notes.map { "\($0.pane?.unread == true ? "*" : " ")\t\($0.workspaceName)\t\($0.title)\t\($0.body)" }.joined(separator: "\n")
         default: return "error: unknown command"

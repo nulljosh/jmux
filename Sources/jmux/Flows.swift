@@ -122,14 +122,41 @@ enum Flow {
             case "ui": return .success(["mac", "ui", app, pane, ""])
             default: return .failure(SimError("mac \(sub) isn't a flow step (steps: click, fill, type, key, menu, wait, match, shot, ui)"))
             }
+        case "browser":
+            guard w.count >= 2 else { return .failure(SimError("browser <step>")) }
+            let sub = w[w.startIndex + 1]
+            var rest = Array(w.dropFirst(2)), to = ""
+            if let i = rest.firstIndex(of: "--timeout"), i + 1 < rest.count { to = rest[i + 1]; rest.removeSubrange(i...(i + 1)) }
+            func b64(_ s: String) -> String { Data(s.utf8).base64EncodedString() }
+            switch sub {
+            case "open", "click", "press", "eval":
+                let what = ["open": "url", "click": "target", "press": "key", "eval": "js"][sub]!
+                guard rest.count == 1 else { return .failure(SimError("browser \(sub) <\(what)>")) }
+                var a = rest[0]
+                // A page next to the flow opens from there.
+                if sub == "open", !a.contains("://"), FileManager.default.fileExists(atPath: file(a)) { a = file(a) }
+                return .success(["browser", sub, pane, to, b64(a)])
+            case "fill":
+                guard rest.count == 2 else { return .failure(SimError("browser fill <target> <value>")) }
+                return .success(["browser", "fill", pane, to, b64(rest[0]), b64(rest[1])])
+            case "wait":
+                guard rest.count == 2, rest[0] == "text" || rest[0] == "selector" else { return .failure(SimError("browser wait text|selector <what> [--timeout N]")) }
+                return .success(["browser", "wait", pane, to, b64(rest[0]), b64(rest[1])])
+            case "back", "forward", "reload":
+                return .success(["browser", sub, pane, to])
+            case "screenshot", "shot":
+                return .success(["browser", "screenshot", pane, to, b64(file(rest.first ?? ""))])
+            default: return .failure(SimError("browser \(sub) isn't a flow step (steps: open, click, fill, press, wait, eval, back, forward, reload, screenshot)"))
+            }
         default:
-            return .failure(SimError("steps start with sim, mac or sleep"))
+            return .failure(SimError("steps start with sim, mac, browser or sleep"))
         }
     }
 
     /// A request from the CLI as a flow step, when it's one worth replaying (it acts, or it waits).
     static func line(_ f: [String]) -> String? {
         func at(_ i: Int) -> String { f.count > i ? f[i] : "" }
+        func dec(_ i: Int) -> String { Data(base64Encoded: at(i)).map { String(decoding: $0, as: UTF8.self) } ?? at(i) }
         func wait(_ label: String, _ opts: String) -> String {
             let o = opts.split(separator: " ")
             var l = "wait \(quote(label))"
@@ -153,6 +180,10 @@ enum Flow {
         case ("mac", "type"): return "mac type \(quote(at(2))) \(quote(unsep(at(4))))"
         case ("mac", "fill"): return "mac fill \(quote(at(2))) \(quote(at(4))) \(quote(unsep(at(5))))"
         case ("mac", "wait"): return "mac wait \(quote(at(2))) " + String(wait(at(4), at(5)).dropFirst(5))
+        case ("browser", "open"), ("browser", "click"), ("browser", "press"): return "browser \(at(1)) \(quote(dec(4)))"
+        case ("browser", "fill"): return "browser fill \(quote(dec(4))) \(quote(dec(5)))"
+        case ("browser", "wait"): return "browser wait \(dec(4)) \(quote(dec(5)))" + (at(3).isEmpty ? "" : " --timeout \(at(3))")
+        case ("browser", "back"), ("browser", "forward"), ("browser", "reload"): return "browser \(at(1))"
         default: return nil
         }
     }
@@ -206,7 +237,8 @@ extension AppState {
     /// Note a CLI request that worked, so `jmux flow save` can write the pane's steps.
     func flowNote(_ f: [String], reply: String) {
         guard !reply.hasPrefix("error"), let l = Flow.line(f) else { return }
-        let pane = f.count > 3 ? f[3] : ""
+        // Browser requests carry the workspace third and the asking pane last.
+        let pane = f.first == "browser" ? (f.count > 6 ? f[6] : "") : (f.count > 3 ? f[3] : "")
         flowSteps[pane, default: []].append(l)
         if flowSteps[pane]!.count > 500 { flowSteps[pane]!.removeFirst() }
     }
@@ -442,7 +474,7 @@ extension AppDelegate {
         let st = state, start = Date(), n = steps.count
         var out: [String] = []
         func send(_ f: [String], _ done: @escaping (String) -> Void) {
-            if f[0] == "sim" { simCommand(f, reply: done) } else { macCommand(f, reply: done) }
+            if f[0] == "sim" { simCommand(f, reply: done) } else if f[0] == "browser" { browserCommand(f, reply: done) } else { macCommand(f, reply: done) }
         }
         func step(_ i: Int) {
             guard i < n else {
@@ -467,7 +499,9 @@ extension AppDelegate {
                 let dir = st.supportDir.appendingPathComponent("flows")
                 try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 let shot = dir.appendingPathComponent(((path as NSString).lastPathComponent as NSString).deletingPathExtension + "-\(df.string(from: Date())).png").path
-                let shotReq = s.req[0] == "sim" ? ["sim", "shot", shot, pane] : ["mac", "shot", s.req[2], pane, shot]
+                let shotReq = s.req[0] == "sim" ? ["sim", "shot", shot, pane]
+                    : s.req[0] == "browser" ? ["browser", "screenshot", pane, "", Data(shot.utf8).base64EncodedString()]
+                    : ["mac", "shot", s.req[2], pane, shot]
                 send(shotReq) { r in
                     let pic = r.hasPrefix("error") ? "" : " · screenshot: \(r)"
                     out.append("FAIL at step \(i + 1) of \(n) (line \(s.line))\(pic)")
@@ -479,7 +513,7 @@ extension AppDelegate {
             let deadline = Date().addingTimeInterval(s.req[1] == "wait" ? 0 : 5)
             func attempt() {
                 send(s.req) { r in
-                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs"),
+                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs") || r.contains("nothing matches"),
                        Date() < deadline {
                         return DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { attempt() }
                     }

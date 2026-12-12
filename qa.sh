@@ -1294,7 +1294,7 @@ check "a step that fails stops the flow, with why and a screenshot" "$(printf '%
 check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
 HL=$(wc -l < "$DIR/hid.log")
 printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
-check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac or sleep|0$'
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser or sleep|0$'
 printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
 check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
 JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
@@ -1381,7 +1381,7 @@ check "jmux run hello.py runs it with python3 in a pane beside you, arguments an
 check "...and running it again reuses that pane" "$(cd "$RD" && "$OLDPWD/$CLI" run hello.py again)|$(rcount '▶ hello.py')|$(rwait "$(rpane '▶ hello.py')" 'hi from python again')" '^running python3 -u hello.py again|1|1$'
 check "a C file compiles to a scratch binary and runs" "$(cd "$RD" && "$OLDPWD/$CLI" run hello.c)|$(rwait "$(rpane '▶ hello.c')" '^hi from c')" '^running cc hello.c -o [^ ]*jmux-run/hello && [^ ]*jmux-run/hello|1$'
 check "no extension: the shebang says what to run it with" "$(cd "$RD" && "$OLDPWD/$CLI" run tool x)|$(rwait "$(rpane '▶ tool')" 'shebang ok x')" '^running /bin/sh tool x|1$'
-check "...runs stack in one column on the right" "$($CLI fractions)" '^0.500,0.500$'
+check "...runs stack in one column on the right, sharing its height" "$($CLI fractions)|$($CLI fractions column)" '^0.500,0.500|0.333,0.333,0.33[34]$'
 check "a missing tool says which, and how to get it" "$(cd "$RD" && PATH=/usr/bin:/bin "$OLDPWD/$CLI" run a.ts 2>&1)|$(cd "$RD" && PATH=/usr/bin:/bin "$OLDPWD/$CLI" run a.ts >/dev/null 2>&1; echo $?)" '^error: TypeScript files need bun or deno or tsx or npx: brew install oven-sh/bun/bun|1$'
 check "...and an unknown kind of file says how to teach it" "$(cd "$RD" && "$OLDPWD/$CLI" run notes.xyz 2>&1)" '^error: jmux doesn.t know how to run .xyz files: add a runner to jmux.json, like "runners": {".xyz": "tool $file"}$'
 printf '{"runners": {".xyz": "cat $file"}}\n' > "$RD/jmux.json"
@@ -1390,6 +1390,24 @@ check "a page opens in a browser pane, Markdown in a preview" "$(cd "$RD" && "$O
 check "jmux repl py starts a Python REPL pane and types code into it" "$($CLI repl py 'print(6*7)')|$(rwait "$(rpane 'Python REPL')" '^42')" '^started Python REPL (\(ipython\|python3\))|1$'
 check "...then reuses it" "$($CLI repl py 'print(7*7)')|$(rcount 'Python REPL')|$(rwait "$(rpane 'Python REPL')" '^49')" '^sent to Python REPL (\(ipython\|python3\))|1|1$'
 check "a language without a REPL says which have one" "$($CLI repl cobol 2>&1)" '^error: no REPL for cobol (try: py, js'
+
+# 26.0: web steps in flows: browser open, fill, click, press, wait and more replay like sim and mac steps; an agent's save as a flow
+mkdir -p "$DIR/wf"; cp "$DIR/page.html" "$DIR/wf/page.html"
+printf '# A web flow\nbrowser open page.html\nbrowser fill Email "flow@example.invalid"\nbrowser click "Press me"\nbrowser wait text "clicked flow@example.invalid" --timeout 3\nbrowser wait text "later text"\n' > "$DIR/wf/web.flow"
+check "browser steps run in a flow: open a page next to it, fill, click, wait" "$($CLI flow run "$DIR/wf/web.flow" | tr '\n' '~')" '^✓ 1 browser open page.html~✓ 2 browser fill Email "flow@example.invalid"~✓ 3 browser click "Press me"~✓ 4 browser wait text "clicked flow@example.invalid" --timeout 3~✓ 5 browser wait text "later text"~PASS 5/5 steps in [0-9.]*s~$'
+printf 'browser click "Press me"\nbrowser click "No such button"\n' > "$DIR/wf/bad.flow"
+WO=$($CLI flow run "$DIR/wf/bad.flow"); WS=$?
+check "a browser step that fails says why, with a picture of the page" "$(printf '%s' "$WO" | tr '\n' '~')|$WS|$(test -s "$(printf '%s' "$WO" | sed -n 's/.*screenshot: //p')" && echo png)" '^✓ 1 browser click "Press me"~✗ 2 browser click "No such button"~    nothing matches No such button~FAIL at step 2 of 2 (line 2) · screenshot: .*|1|png$'
+AP=$(rpane '▶ tool')
+JMUX_PANE_ID=$AP $CLI browser fill Email 'agent@example.invalid' >/dev/null; JMUX_PANE_ID=$AP $CLI browser click 'Press me' >/dev/null
+JMUX_PANE_ID=$AP $CLI browser eval '1 + 1' >/dev/null; JMUX_PANE_ID=$AP $CLI browser click 'not on this page' >/dev/null
+JMUX_PANE_ID=$AP $CLI browser wait text 'clicked agent' --timeout 2 >/dev/null; JMUX_PANE_ID=$AP $CLI browser press Tab >/dev/null
+check "an agent's browser steps are flow steps (not its reads or its misses)" "$(JMUX_PANE_ID=$AP $CLI flow steps | tr '\n' '~')" '^browser fill Email agent@example.invalid~browser click "Press me"~browser wait text "clicked agent" --timeout 2~browser press Tab~$'
+check "...that save and run back" "$(JMUX_PANE_ID=$AP $CLI flow save "$DIR/wf/agent.flow")|$($CLI flow run "$DIR/wf/agent.flow" | tail -1)" "^saved 4 steps to $DIR/wf/agent.flow|PASS 4/4 steps in"
+printf 'browser fly away\n' > "$DIR/wf/p1.flow"; printf 'browser fill Email\n' > "$DIR/wf/p2.flow"; printf 'browser wait soon x\n' > "$DIR/wf/p3.flow"
+check "a browser step that doesn't parse says what it takes" "$($CLI flow run "$DIR/wf/p1.flow")|$($CLI flow run "$DIR/wf/p2.flow")|$($CLI flow run "$DIR/wf/p3.flow")" '^error: line 1: browser fly isn.t a flow step (steps: open, click, fill, press, wait, eval, back, forward, reload, screenshot)|error: line 1: browser fill <target> <value>|error: line 1: browser wait text|selector <what> \[--timeout N\]$'
+WT=$(cd "$DIR/wf" && GITHUB_ACTIONS= JMUX_SOCKET="$DIR/nothing-here.sock" "$OLDPWD/$CLI" test web.flow 2>&1); WTS=$?
+check "jmux test runs web flows in a hidden jmux too: no simulator needed" "$(printf '%s' "$WT" | tr '\n' '~')|$WTS" '^started a hidden jmux for the flows~PASS web.flow (5 steps, [0-9.]*s)~PASS 1/1 flow in [0-9.]*s|0$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

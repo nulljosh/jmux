@@ -105,7 +105,8 @@ extension AppDelegate {
 
     /// A browser pane by id; else the one in that workspace (or the current one), focused first.
     private func browserPane(_ id: String) -> Pane? {
-        if let p = state.workspaces.flatMap(\.panes).first(where: { $0.id.uuidString == id }) { return p.url != nil ? p : nil }
+        // A terminal pane's id (a flow's, an agent's) means the browser pane in its workspace.
+        if let p = state.workspaces.flatMap(\.panes).first(where: { $0.id.uuidString == id }), p.url != nil { return p }
         let ws = workspace(id) ?? state.selected
         guard let ws else { return nil }
         if ws.focused.url != nil { return ws.focused }
@@ -119,8 +120,10 @@ extension AppDelegate {
           try { const q = document.querySelector(t); if (q) return q; } catch (e) {}
           const all = [...document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[role=menuitem],label,summary')];
           const norm = s => (s || '').replace(/\\s+/g, ' ').trim().toLowerCase(), want = norm(t);
-          return all.find(e => norm(e.innerText || e.value || e.getAttribute('aria-label') || e.placeholder) === want)
+          const hit = all.find(e => norm(e.innerText || e.value || e.getAttribute('aria-label') || e.placeholder) === want)
               || all.find(e => norm(e.innerText || e.getAttribute('aria-label') || e.placeholder).includes(want)) || null;
+          // A label means the field it names.
+          return hit && hit.tagName === 'LABEL' ? (hit.control || hit.querySelector('input,textarea,select') || hit) : hit;
         }
 
         """

@@ -99,7 +99,7 @@ case "$cmd" in
       n=$((n+1)); case $n in 1) a1=$1 ;; 2) a2=$1 ;; esac; shift
     done
     b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
-    out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")")
+    out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")" "${JMUX_PANE_ID:-}")
     printf '%s\n' "$out"; case "$out" in error:*) exit 1 ;; esac ;;
   review)  req review "${1:-$JMUX_WORKSPACE_ID}" ;;
   pin)     req pin "${1:-on}" "${2:-$JMUX_WORKSPACE_ID}" ;;
@@ -345,7 +345,7 @@ EOF_T
     gh=""; [ "${GITHUB_ACTIONS:-}" = true ] && gh=1
     res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh"); printf '%s\n' "$res"
     case "$(printf '%s\n' "$res" | tail -1)" in PASS*) exit 0 ;; *) exit 1 ;; esac ;;
-  flow)    # jmux flow run <file.flow> | save <file> | steps | record | stop [file]
+  flow)    # jmux flow run <file.flow> | save <file> | steps | record | stop [file]  (steps: sim, mac, browser, sleep)
     case "${1:-steps}" in
       run)
         f=${2:?usage: jmux flow run <file.flow>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
@@ -488,7 +488,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim ui                  what's on screen: each element's role, label and frame; then tap "Sign In", fill, wait
   jmux test [flows/] [--junit report.xml]   run every flow and exit 1 on a failure; starts a hidden jmux if none is running (CI)
   jmux sim match home.png      compare the screen with a saved picture (saved the first time); a diff when it changed; also mac match
-  jmux flow run login.flow     replay a flow: sim and mac steps, one per line; stops at the first that fails, with a screenshot
+  jmux flow run login.flow     replay a flow: sim, mac and browser steps, one per line; stops at the first that fails, with a screenshot
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps
   jmux mac apps                the Mac apps that are running; jmux mac allow turns on Accessibility for jmux
   jmux mac ui <app>            what's in its windows: each element's role, label and frame (--menus for the menu bar)

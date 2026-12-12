@@ -202,12 +202,38 @@ extension AppState {
         if let last = ws.panes.last(where: { $0.url == nil && ($0.name?.hasPrefix("▶ ") == true || $0.name?.hasSuffix(" REPL") == true) }) {
             ws.focused = last
             split(vertical: true, cwd: cwd)
+            // Share the column's height evenly rather than halving the last pane each time.
+            if let col = ws.root.leaf(for: ws.focused)?.parent, col.vertical, !col.tabbed {
+                col.fractions = Array(repeating: 1 / CGFloat(col.children.count), count: col.children.count)
+                onLayoutChange?(); save()
+            }
         } else {
             split(vertical: false, cwd: cwd)
         }
         let p = ws.focused
         p.name = title
         return (p, true)
+    }
+
+    /// Type into a new pane once its shell has drawn a prompt (up to 3 seconds), so the text isn't
+    /// echoed once by the terminal and again by the shell.
+    func sendWhenReady(_ p: Pane, _ text: String, tries: Int = 60) {
+        let shown = String(decoding: p.view.term.getTerminal().getBufferAsData(), as: UTF8.self)
+        if tries <= 0 || !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { p.view.term.send(txt: text) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.sendWhenReady(p, text, tries: tries - 1) }
+    }
+
+    /// Type once the pane has shown something new and then stayed the same for 0.4 seconds (up to 10).
+    private func sendWhenQuiet(_ p: Pane, _ text: String, last: String, quiet: Int, tries: Int) {
+        let shown = String(decoding: p.view.term.getTerminal().getBufferAsData(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let lines = shown.components(separatedBy: "\n").count
+        let still = shown == last && lines >= 2
+        if tries <= 0 || (still && quiet >= 7) { return p.view.term.send(txt: text) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.sendWhenQuiet(p, text, last: shown, quiet: still ? quiet + 1 : 0, tries: tries - 1)
+        }
     }
 
     /// `jmux run <file>`: the reply for the CLI.
@@ -234,7 +260,7 @@ extension AppState {
         let dir = (file as NSString).deletingLastPathComponent
         guard let (p, fresh) = runPane("▶ " + (file as NSString).lastPathComponent, cwd: dir) else { return "error: no workspace" }
         let line = (fresh || p.cwd == dir ? "" : "cd \(Runner.quote(dir)) && ") + cmd
-        if fresh { p.view.term.send(txt: line + "\r") } else {
+        if fresh { sendWhenReady(p, line + "\r") } else {
             // Stop the last run, then go again.
             p.view.term.send(txt: "\u{3}")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { p.view.term.send(txt: "clear; " + line + "\r") }
@@ -254,11 +280,14 @@ extension AppState {
             return "error: a \(r.title) REPL needs " + tools.joined(separator: " or ") + (tools.compactMap { Runner.hints[$0] }.first.map { ": \($0)" } ?? "")
         }
         guard let cwd = selected?.focused.cwd, let (p, fresh) = runPane("\(r.title) REPL", cwd: cwd) else { return "error: no workspace" }
-        if fresh { p.view.term.send(txt: o.cmd + "\r"); emit("run", pane: p, detail: o.cmd) }
-        if !code.isEmpty {
-            let t = (code.hasSuffix("\n") ? String(code.dropLast()) : code).replacingOccurrences(of: "\n", with: "\r")
-            p.view.term.send(txt: t + "\r")
-        }
+        let typed = code.isEmpty ? "" : (code.hasSuffix("\n") ? String(code.dropLast()) : code).replacingOccurrences(of: "\n", with: "\r") + "\r"
+        if fresh {
+            sendWhenReady(p, o.cmd + "\r")
+            emit("run", pane: p, detail: o.cmd)
+            // Some REPLs (irb) drop what was typed before they started: wait until it has drawn its prompt
+            // and gone quiet.
+            if !typed.isEmpty { sendWhenQuiet(p, typed, last: "", quiet: 0, tries: 200) }
+        } else if !typed.isEmpty { p.view.term.send(txt: typed) }
         return "\(fresh ? "started" : code.isEmpty ? "found" : "sent to") \(r.title) REPL (\(o.cmd))\t\(p.id.uuidString)"
     }
 }
