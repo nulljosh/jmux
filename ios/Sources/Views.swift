@@ -11,15 +11,18 @@ struct PairView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 40)
+            Spacer(minLength: 16)
             AppGlyph().frame(width: 88, height: 88)
+            // fixedSize: when Paste Link's error appears, the spacers give way, never the title.
             Text("Your agents,\nin your pocket.")
                 .font(.system(size: 34, weight: .bold)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 24)
             Text("See which agent needs you, answer it, and read any pane, from anywhere on your network.")
                 .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12).padding(.horizontal, 32)
-            Spacer(minLength: 32)
+            Spacer(minLength: 16)
             VStack(alignment: .leading, spacing: 16) {
                 Step(n: 1, text: "On your Mac, open Settings in jmux.")
                 Step(n: 2, text: "Turn on **Allow the iPhone app**.")

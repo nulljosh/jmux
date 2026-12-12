@@ -17,6 +17,12 @@ let package = Package(
             name: "jmuxd",
             dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
             path: "Sources/jmuxd"
+        ),
+        // Touches and keys for the simulator pane, through Xcode's SimulatorKit (loaded at run time).
+        .executableTarget(
+            name: "jmux-simhid",
+            path: "Sources/jmux-simhid",
+            linkerSettings: [.linkedFramework("Foundation"), .linkedFramework("CoreGraphics")]
         )
     ]
 )

@@ -64,6 +64,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var simInfo: [String: SimDevice] = [:]
     var simBusy = Set<String>()
     var simBooting = Set<String>()
+    /// One touch helper (jmux-simhid) per device, started on first use.
+    var simHIDs: [String: SimHID] = [:]
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -713,7 +715,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     /// A message from one of jmux's own pages.
     func handleScript(_ body: [String: Any], from p: Pane) {
-        if body["type"] as? String == "sim", let a = body["action"] as? String, let u = simUDID(p) { return simAction(a, udid: u, from: p) }
+        if body["type"] as? String == "sim", let a = body["action"] as? String, let u = simUDID(p) { return simAction(a, udid: u, from: p, body: body) }
         guard body["type"] as? String == "review", let ws = p.workspace,
               let list = body["comments"] as? [[String: Any]] else { return }
         let comments = list.compactMap { c -> (ref: String, text: String)? in

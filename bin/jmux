@@ -196,7 +196,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | url <url> | appearance [light|dark] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | tap X Y | swipe X1 Y1 X2 Y2 | type <text> | key <name> | button home | size | url <url> | appearance [light|dark] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -251,6 +251,9 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
         req sim shot "" "${JMUX_PANE_ID:-}" ;;
       shot) f=${2:-}; [ -n "$f" ] && case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
             req sim shot "$f" "${JMUX_PANE_ID:-}" ;;
+      tap|swipe) sub=$1; shift; req sim "$sub" "$*" "${JMUX_PANE_ID:-}" ;;
+      # Tabs and newlines would split the request: send them as the unit and record separators.
+      type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
     esac ;;
   tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] | merge N | discard N | stop]
@@ -360,6 +363,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux tasks merge N | discard N | stop   merge a done task (ticks its line), throw one away, start no more
   jmux sim open [device]       an iOS Simulator in a pane, headless
   jmux sim run                 build this Xcode project, run it there, print a screenshot path; also shot, url, appearance
+  jmux sim tap X Y             touch the screen (points, or 50% 80%); also swipe, type <text>, key return, button home
   jmux vault [search <words>]  every Claude Code session on this Mac: id, last active, prompts, folder, title
   jmux vault show <id>         a session's prompts, numbered
   jmux vault open <id> [fork|N]  resume it in a new workspace, fork it, or fork it from prompt N

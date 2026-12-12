@@ -28,6 +28,7 @@ grep -E '^[[:space:]]*theme[[:space:]]*=' "$HOME/.config/ghostty/config" 2>/dev/
 printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$DIR/gh"; chmod +x "$DIR/gh"; export JMUX_GH="$DIR/gh"
 # The simulator pane talks to a stand-in xcrun (fake simctl and xcodebuild), so QA never boots a real one.
 export JMUX_XCRUN="$DIR/xcrun"
+export JMUX_SIMHID="$DIR/simhid"
 CLI=bin/jmux
 fails=0; PID=
 check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
@@ -1126,6 +1127,47 @@ check "sim close closes the pane" "$($CLI sim close)" "^error: no simulator pane
 SP=$($CLI sim open | cut -f4)
 i=0; until [ "$($CLI browser eval "String(frames)" --pane $SP)" = 1 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
 check "a device that's already up shows at once (the page may still be loading)" "$($CLI browser eval "String(frames)" --pane $SP)" "^1$"
+# 19.0: touch the simulator: taps, swipes, typing, keys and buttons, from the CLI and in the pane
+cat > "$DIR/simhid" <<'HID'
+#!/bin/sh
+# Stand-in jmux-simhid: a 1179x2556 3x screen; it logs each command.
+Q=$JMUX_QA_DIR
+[ -f "$Q/HIDFAIL" ] && { echo "error can't reach the simulator: no HID client"; exit 1; }
+echo "$1" >> "$Q/hid-starts.log"; echo "ready 1179 2556 3"
+while IFS= read -r l; do echo "$l" >> "$Q/hid.log"; echo ok; done
+HID
+chmod +x "$DIR/simhid"; : > "$DIR/hid.log"
+hid() { tail -n "${1:-1}" "$DIR/hid.log" | tr '\n' ','; }
+hidwait() { i=0; until [ "$(wc -l < "$DIR/hid.log" | tr -d ' ')" -ge "$1" ] || [ $i -gt 40 ]; do sleep 0.1; i=$((i+1)); done; }
+check "sim size: the screen in points" "$($CLI sim size)" "^393x852 points$"
+check "sim tap takes points" "$($CLI sim tap 196.5 426)|$(hid)" "^ok|tap 0.5000 0.5000,$"
+check "...or percentages, and a hold in ms" "$($CLI sim tap 25% 75% 500)|$(hid)" "^ok|tap 0.2500 0.7500 500,$"
+check "...and says so when it's off the screen" "$($CLI sim tap 500 100)" "^error: sim tap X Y \[ms\]: points inside 393x852 points, or percentages like 50% 80%$"
+check "sim swipe up scrolls" "$($CLI sim swipe up)|$(hid)" "^ok|swipe 0.5000 0.7000 0.5000 0.3000,$"
+check "sim swipe between two points" "$($CLI sim swipe 10 20 30 40 200)|$(hid)" "^ok|swipe 0.0254 0.0235 0.0763 0.0469 200,$"
+check "sim type types on a US keyboard, with shift" "$($CLI sim type 'Hi there!')|$(hid 9)" "^ok|key 11 1,key 12 0,key 44 0,key 23 0,key 11 0,key 8 0,key 21 0,key 8 0,key 30 1,$"
+check "...tabs and newlines too" "$($CLI sim type "$(printf 'a\tb\nc')")|$(hid 5)" "^ok|key 4 0,key 43 0,key 5 0,key 40 0,key 6 0,$"
+HL=$(wc -l < "$DIR/hid.log")
+check "...and types none of it when a character can't be typed" "$($CLI sim type 'café')|$(($(wc -l < "$DIR/hid.log") - HL))" "^error: can't type é: only what a US keyboard types (letters, digits, punctuation)|0$"
+check "sim key presses one key by name" "$($CLI sim key return)|$(hid)" "^ok|key 40 0,$"
+check "...and lists the names it knows" "$($CLI sim key hyper)" "^error: sim key <name>: backspace, delete, down,"
+check "sim button home" "$($CLI sim button home)|$(hid)" "^ok|button home,$"
+check "...only real buttons" "$($CLI sim button power)" "^error: sim button home|lock|side|siri$"
+check "one helper per device, started once" "$(cat "$DIR/hid-starts.log" | tr '\n' ',')" "^$SA,$"
+HL=$(wc -l < "$DIR/hid.log")
+$CLI browser eval "const r = s.getBoundingClientRect(), o = {clientX: r.left + r.width / 2, clientY: r.top + r.height / 4, button: 0, pointerId: 1, bubbles: true}; s.dispatchEvent(new PointerEvent('pointerdown', o)); s.dispatchEvent(new PointerEvent('pointerup', o)); 'ok'" --pane $SP >/dev/null
+hidwait $((HL + 2))
+check "a click on the pane's screen taps the device there" "$(hid 2)" "^down 0\.[45][09][0-9][0-9] 0\.2[45][0-9][0-9],up 0\.[45][09][0-9][0-9] 0\.2[45][0-9][0-9],$"
+HL=$(wc -l < "$DIR/hid.log")
+$CLI browser eval "for (const k of [{key: 'a', metaKey: true}, {key: 'Q', shiftKey: true}, {key: 'Enter'}, {key: 'Shift'}]) document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({bubbles: true}, k))); 'ok'" --pane $SP >/dev/null
+hidwait $((HL + 2)); sleep 0.3
+check "typing in the pane types on the device; ⌘ keys stay jmux's" "$(($(wc -l < "$DIR/hid.log") - HL))|$(hid 2)" "^2|key 20 1,key 40 0,$"
+$CLI browser click Home --pane $SP >/dev/null; hidwait $((HL + 3))
+check "the pane's Home button" "$(hid)" "^button home,$"
+pkill -f "$DIR/simhid" 2>/dev/null; sleep 0.5; touch "$DIR/HIDFAIL"
+check "a helper that can't reach the device says why" "$($CLI sim tap 1 1)" "^error: can't reach the simulator: no HID client$"
+rm -f "$DIR/HIDFAIL"
+check "...and the next command starts a fresh one" "$($CLI sim tap 1 1)|$(wc -l < "$DIR/hid-starts.log" | tr -d ' ')" "^ok|2$"
 $CLI sim close >/dev/null
 check "File → Open Simulator is in the palette" "$($CLI palette 'open simulator' | grep -c 'Open Simulator')" "^1$"
 

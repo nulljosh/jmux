@@ -9,7 +9,130 @@ struct SimDevice {
     var line: String { "\(udid)\t\(state)\t\(name)\t\(runtime)" }
 }
 
+struct SimError: Error {
+    let message: String
+    init(_ m: String) { message = m }
+}
+
+/// jmux-simhid for one device: a helper that touches, types and presses buttons through Xcode's
+/// SimulatorKit. It starts on first use and stays up; one that fails (the device rebooted) is replaced next time.
+final class SimHID {
+    static var path: String {
+        ProcessInfo.processInfo.environment["JMUX_SIMHID"]
+            ?? Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("jmux-simhid").path
+    }
+    let udid: String
+    private let q = DispatchQueue(label: "jmux.simhid")
+    private var proc: Process?
+    private var input: FileHandle?
+    private var output: FileHandle?
+    private var buffer = Data()
+    /// The screen in points, from the helper's first line.
+    private var points = CGSize(width: 1, height: 1)
+
+    init(udid: String) { self.udid = udid }
+
+    /// Build commands once the screen size is known, then send them in order. done runs on the main
+    /// thread with "ok" or "error: …".
+    func run(_ make: @escaping (CGSize) -> Result<[String], SimError>, done: @escaping (String) -> Void) {
+        q.async {
+            var reply = "ok"
+            // A helper that died since the last command (killed, or its device went away) is
+            // replaced once, as long as nothing reached it yet.
+            for attempt in 0..<2 {
+                if let e = self.start() { reply = e; break }
+                switch make(self.points) {
+                case .failure(let e): reply = "error: " + e.message
+                case .success(let cmds):
+                    reply = "ok"
+                    for (i, c) in cmds.enumerated() {
+                        let r = self.call(c)
+                        if r == "ok" { continue }
+                        reply = r
+                        if r == Self.stopped, i == 0, attempt == 0 { reply = "" }
+                        break
+                    }
+                }
+                if !reply.isEmpty { break }
+            }
+            DispatchQueue.main.async { done(reply) }
+        }
+    }
+
+    /// The screen size in points (starting the helper if needed).
+    func size(_ done: @escaping (Result<CGSize, SimError>) -> Void) {
+        q.async {
+            let r: Result<CGSize, SimError> = self.start().map { .failure(SimError(String($0.dropFirst(7)))) } ?? .success(self.points)
+            DispatchQueue.main.async { done(r) }
+        }
+    }
+
+    func stop() {
+        q.async { self.quit() }
+    }
+
+    private func quit() {
+        if let p = proc, p.isRunning { p.terminate() }
+        try? input?.close()
+        proc = nil; input = nil; output = nil; buffer = Data()
+    }
+
+    private func start() -> String? {
+        if let p = proc, p.isRunning { return nil }
+        quit()
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: Self.path)
+        p.arguments = [udid]
+        var env = Sim.env
+        env["DEVELOPER_DIR"] = Sim.developerDir
+        p.environment = env
+        let i = Pipe(), o = Pipe()
+        p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
+        // A helper that died must give an error on write, not SIGPIPE jmux.
+        _ = fcntl(i.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        do { try p.run() } catch { return "error: can't run \(Self.path)" }
+        proc = p; input = i.fileHandleForWriting; output = o.fileHandleForReading
+        let first = readLine(timeout: 30) ?? "error the simulator helper didn't start"
+        let f = first.split(separator: " ")
+        guard f.count == 4, f[0] == "ready", let w = Double(f[1]), let h = Double(f[2]), let sc = Double(f[3]), sc > 0, w > 0, h > 0 else {
+            quit()
+            return "error: " + (first.hasPrefix("error ") ? String(first.dropFirst(6)) : first)
+        }
+        points = CGSize(width: w / sc, height: h / sc)
+        return nil
+    }
+
+    static let stopped = "error: the simulator helper stopped"
+
+    private func call(_ cmd: String) -> String {
+        guard let input, (try? input.write(contentsOf: Data((cmd + "\n").utf8))) != nil,
+              let r = readLine(timeout: 30) else { quit(); return Self.stopped }
+        if r == "ok" { return r }
+        quit()
+        return "error: " + (r.hasPrefix("error ") ? String(r.dropFirst(6)) : r)
+    }
+
+    /// One line from the helper; a helper that hangs is stopped, which ends the read.
+    private func readLine(timeout: Double) -> String? {
+        let p = proc
+        let dog = DispatchWorkItem { if p?.isRunning == true { p?.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: dog)
+        defer { dog.cancel() }
+        while true {
+            if let nl = buffer.firstIndex(of: 10) {
+                let line = String(decoding: buffer[buffer.startIndex..<nl], as: UTF8.self)
+                buffer = Data(buffer[buffer.index(after: nl)...])
+                return line
+            }
+            guard let d = output?.availableData, !d.isEmpty else { return nil }
+            buffer.append(d)
+        }
+    }
+}
+
 enum Sim {
+    /// When input last asked for quick frames.
+    static var pokedAt = Date.distantPast
     /// xcrun, or a stand-in (QA).
     static var xcrun: String { ProcessInfo.processInfo.environment["JMUX_XCRUN"] ?? "/usr/bin/xcrun" }
 
@@ -82,6 +205,85 @@ enum Sim {
             ?? list.first { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
+    /// The Xcode that has SimulatorKit, for jmux-simhid.
+    static let developerDir: String = env["DEVELOPER_DIR"]
+        ?? (AppState.run("/usr/bin/xcode-select", ["-p"])?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+        ?? "/Applications/Xcode.app/Contents/Developer"
+
+    /// Keys by name, as USB HID keyboard usages.
+    static let namedKeys: [String: Int] = [
+        "return": 40, "enter": 40, "escape": 41, "esc": 41, "delete": 42, "backspace": 42, "tab": 43, "space": 44,
+        "forwarddelete": 76, "right": 79, "left": 80, "down": 81, "up": 82, "home": 74, "end": 77, "pageup": 75, "pagedown": 78,
+    ]
+
+    /// A character on a US keyboard: its usage, and whether it needs shift.
+    static func key(for c: Character) -> (usage: Int, shift: Bool)? {
+        if c == "\n" || c == "\r" || c == "\r\n" || c == "\u{1F}" { return (40, false) }
+        if c == "\t" || c == "\u{1E}" { return (43, false) }
+        guard let a = c.asciiValue else { return nil }
+        switch a {
+        case 97...122: return (Int(a) - 97 + 4, false)        // a-z
+        case 65...90: return (Int(a) - 65 + 4, true)          // A-Z
+        case 49...57: return (Int(a) - 49 + 30, false)        // 1-9
+        case 48: return (39, false)                           // 0
+        default: break
+        }
+        let plain: [Character: Int] = [" ": 44, "-": 45, "=": 46, "[": 47, "]": 48, "\\": 49, ";": 51, "'": 52, "`": 53, ",": 54, ".": 55, "/": 56]
+        let shifted: [Character: Int] = ["!": 30, "@": 31, "#": 32, "$": 33, "%": 34, "^": 35, "&": 36, "*": 37, "(": 38, ")": 39,
+                                         "_": 45, "+": 46, "{": 47, "}": 48, "|": 49, ":": 51, "\"": 52, "~": 53, "<": 54, ">": 55, "?": 56]
+        if let u = plain[c] { return (u, false) }
+        if let u = shifted[c] { return (u, true) }
+        return nil
+    }
+
+    /// Helper commands that type the text, or the first character a US keyboard can't type.
+    static func typing(_ text: String) -> Result<[String], SimError> {
+        var cmds: [String] = []
+        for c in text {
+            guard let k = key(for: c) else { return .failure(SimError("can't type \(c): only what a US keyboard types (letters, digits, punctuation)")) }
+            cmds.append("key \(k.usage) \(k.shift ? 1 : 0)")
+        }
+        return .success(cmds)
+    }
+
+    /// A coordinate as a fraction of the screen: points (393), or a percentage (50%).
+    static func fraction(_ s: Substring, of points: Double) -> Double? {
+        let v: Double?
+        if s.hasSuffix("%") { v = Double(s.dropLast()).map { $0 / 100 } } else { v = Double(s).map { $0 / points } }
+        guard let v, v >= 0, v <= 1 else { return nil }
+        return v
+    }
+
+    static func f4(_ v: Double) -> String { String(format: "%.4f", v) }
+
+    /// `sim tap X Y [ms]` and `sim swipe X1 Y1 X2 Y2 [ms]` (or `swipe up|down|left|right`) as helper commands.
+    static func gesture(_ sub: String, _ args: String, screen: CGSize) -> Result<[String], SimError> {
+        let a = args.split(whereSeparator: { $0 == " " || $0 == "," })
+        let w = Double(screen.width), h = Double(screen.height)
+        let size = "\(Int(w.rounded()))x\(Int(h.rounded())) points"
+        if sub == "tap" {
+            guard a.count >= 2, let x = fraction(a[0], of: w), let y = fraction(a[1], of: h) else {
+                return .failure(SimError("sim tap X Y [ms]: points inside \(size), or percentages like 50% 80%"))
+            }
+            let ms = a.count > 2 ? Int(a[2]).map { " \(max(1, $0))" } ?? "" : ""
+            return .success(["tap \(f4(x)) \(f4(y))" + ms])
+        }
+        // A named swipe scrolls the middle of the screen: "up" moves the finger up, so the page moves down.
+        let named: [String: (Double, Double, Double, Double)] = [
+            "up": (0.5, 0.7, 0.5, 0.3), "down": (0.5, 0.3, 0.5, 0.7), "left": (0.8, 0.5, 0.2, 0.5), "right": (0.2, 0.5, 0.8, 0.5),
+        ]
+        if let first = a.first, let n = named[String(first)] {
+            let ms = a.count > 1 ? Int(a[1]).map { " \(max(50, $0))" } ?? "" : ""
+            return .success(["swipe \(f4(n.0)) \(f4(n.1)) \(f4(n.2)) \(f4(n.3))" + ms])
+        }
+        guard a.count >= 4, let x1 = fraction(a[0], of: w), let y1 = fraction(a[1], of: h),
+              let x2 = fraction(a[2], of: w), let y2 = fraction(a[3], of: h) else {
+            return .failure(SimError("sim swipe X1 Y1 X2 Y2 [ms] (points inside \(size), or percentages), or swipe up|down|left|right"))
+        }
+        let ms = a.count > 4 ? Int(a[4]).map { " \(max(50, $0))" } ?? "" : ""
+        return .success(["swipe \(f4(x1)) \(f4(y1)) \(f4(x2)) \(f4(y2))" + ms])
+    }
+
     static func esc(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
@@ -99,13 +301,14 @@ enum Sim {
         button{font:inherit;border:0;border-radius:6px;padding:4px 10px;background:#34364a;color:#d7d9e0;cursor:pointer;white-space:nowrap}
         button:hover{background:#3f4259}
         main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
-        #s{max-width:100%;max-height:100%;border-radius:7%/3.2%;box-shadow:0 0 0 6px #0b0c10,0 0 0 7px #3a3c4d,0 12px 40px rgba(0,0,0,.45);visibility:hidden}
+        #s{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;max-width:100%;max-height:100%;border-radius:7%/3.2%;box-shadow:0 0 0 6px #0b0c10,0 0 0 7px #3a3c4d,0 12px 40px rgba(0,0,0,.45);visibility:hidden}
         #msg{color:#8b8fa3;text-align:center;max-width:300px;line-height:1.5}
         #msg:empty{display:none}
-        @media (max-width:560px){header h1{display:none}}
-        @media (max-width:420px){#st{display:none}}
+        @media (max-width:680px){header h1{display:none}}
+        @media (max-width:540px){#st{display:none}}
         </style></head><body>
         <header><h1>\(esc(d.name))</h1><span id=st>\(esc(d.runtime))</span>
+        <button onclick="act('home')" title="Go to the Home Screen">Home</button>
         <button onclick="act('shot')" title="Copy a screenshot; ⌘V in a pane pastes its path">Screenshot</button>
         <button onclick="act('appearance')" title="Switch between light and dark">Appearance</button>
         <button onclick="act('boot')" id=boot hidden>Boot</button>
@@ -114,7 +317,22 @@ enum Sim {
         <script>
         const udid = "\(d.udid)", s = document.getElementById('s'), msg = document.getElementById('msg'), st = document.getElementById('st');
         let frames = 0;
-        function act(a) { window.webkit.messageHandlers.jmux.postMessage({type: 'sim', udid, action: a}); }
+        function act(a, more) { window.webkit.messageHandlers.jmux.postMessage(Object.assign({type: 'sim', udid, action: a}, more || {})); }
+        // Click and drag on the screen to touch it; type while the pane has focus.
+        let down = false, last = 0;
+        function at(e) { const r = s.getBoundingClientRect(); return {x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))}; }
+        s.addEventListener('pointerdown', e => { if (e.button !== 0) return; down = true; try { s.setPointerCapture(e.pointerId); } catch (_) {} act('touch', Object.assign({phase: 'down'}, at(e))); e.preventDefault(); });
+        s.addEventListener('pointermove', e => { if (!down || e.timeStamp - last < 25) return; last = e.timeStamp; act('touch', Object.assign({phase: 'move'}, at(e))); });
+        const lift = e => { if (!down) return; down = false; act('touch', Object.assign({phase: 'up'}, at(e))); };
+        s.addEventListener('pointerup', lift); s.addEventListener('pointercancel', lift);
+        const keyNames = {Enter: 'return', Backspace: 'delete', Tab: 'tab', Escape: 'escape', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Delete: 'forwarddelete'};
+        document.addEventListener('keydown', e => {
+          if (e.metaKey || e.ctrlKey || !frames || e.isComposing) return;
+          if (keyNames[e.key]) act('key', {key: keyNames[e.key]});
+          else if (e.key.length === 1) act('text', {text: e.key});
+          else return;
+          e.preventDefault();
+        });
         function show(src) { const i = new Image(); i.onload = () => { s.src = i.src; s.style.visibility = 'visible'; s.hidden = false; msg.textContent = ''; frames++; }; i.src = src; }
         function state(text, note, canBoot) {
           st.textContent = text; document.getElementById('boot').hidden = !canBoot;
@@ -205,7 +423,7 @@ extension AppState {
     }
 
     /// One screenshot per visible device per tick; a frame that didn't change isn't sent to the page.
-    private func simTick() {
+    func simTick() {
         let panes = simPanes
         if panes.isEmpty { simTimer?.invalidate(); simTimer = nil; return }
         let qa = ProcessInfo.processInfo.environment["JMUX_QA"] != nil
@@ -254,9 +472,46 @@ extension AppState {
         }
     }
 
-    /// The page's buttons.
-    func simAction(_ action: String, udid: String, from p: Pane) {
+    func simHID(_ udid: String) -> SimHID {
+        if let h = simHIDs[udid] { return h }
+        let h = SimHID(udid: udid)
+        simHIDs[udid] = h
+        return h
+    }
+
+    /// Input to a device, then a few quick frames so the pane keeps up with it.
+    func simInput(_ udid: String, _ make: @escaping (CGSize) -> Result<[String], SimError>, done: @escaping (String) -> Void) {
+        simHID(udid).run(make) { [weak self] r in
+            self?.simPoke()
+            done(r)
+        }
+    }
+
+    /// Refresh sooner than the once-a-second timer for a moment after input.
+    func simPoke() {
+        guard Date().timeIntervalSince(Sim.pokedAt) > 0.3 else { return }
+        Sim.pokedAt = Date()
+        for t in [0.15, 0.4, 0.7, 1.1, 1.6, 2.2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in self?.simTick() }
+        }
+    }
+
+    /// The page's buttons, and touches and keys from the pane.
+    func simAction(_ action: String, udid: String, from p: Pane, body: [String: Any] = [:]) {
+        let failed: (String) -> Void = { r in if r.hasPrefix("error: ") { p.view.flash(String(r.dropFirst(7))) } }
         switch action {
+        case "touch":
+            guard let phase = body["phase"] as? String, ["down", "move", "up"].contains(phase),
+                  let x = body["x"] as? Double, let y = body["y"] as? Double else { return }
+            simInput(udid, { _ in .success(["\(phase) \(Sim.f4(x)) \(Sim.f4(y))"]) }, done: phase == "move" ? { _ in } : failed)
+        case "text":
+            guard let t = body["text"] as? String else { return }
+            simInput(udid, { _ in Sim.typing(t) }, done: failed)
+        case "key":
+            guard let k = (body["key"] as? String).flatMap({ Sim.namedKeys[$0] }) else { return }
+            simInput(udid, { _ in .success(["key \(k) 0"]) }, done: failed)
+        case "home":
+            simInput(udid, { _ in .success(["button home"]) }, done: failed)
         case "shot":
             simShot(udid, to: nil) { path in
                 guard !path.hasPrefix("error") else { p.view.flash("No screenshot: the simulator isn't running"); return }
@@ -293,7 +548,7 @@ extension AppDelegate {
         }
     }
 
-    /// `jmux sim …`: list | open [device] | device | shot [file] | url <url> | appearance [light|dark] | statusbar clean|reset | close
+    /// `jmux sim …`: list | open [device] | device | shot [file] | tap | swipe | type | key | button | size | url <url> | appearance [light|dark] | statusbar clean|reset | close
     func simCommand(_ f: [String], reply: @escaping (String) -> Void) {
         let sub = f.count > 1 ? f[1] : "list"
         let a = f.count > 2 ? f[2] : ""
@@ -352,6 +607,27 @@ extension AppDelegate {
                 guard a == "clean" || a == "reset" else { return reply("error: sim statusbar clean|reset") }
                 Sim.simctlAsync(args) { s, _, e in reply(s == 0 ? "ok" : "error: " + e.trimmingCharacters(in: .whitespacesAndNewlines)) }
             }
+        case "tap", "swipe":
+            target { u in st.simInput(u, { Sim.gesture(sub, a, screen: $0) }, done: reply) }
+        case "type":
+            guard !a.isEmpty else { return reply("error: sim type <text>") }
+            target { u in st.simInput(u, { _ in Sim.typing(a) }, done: reply) }
+        case "key":
+            let names = Sim.namedKeys.keys.sorted().joined(separator: ", ")
+            guard let k = Sim.namedKeys[a.lowercased()] else { return reply("error: sim key <name>: \(names)") }
+            target { u in st.simInput(u, { _ in .success(["key \(k) 0"]) }, done: reply) }
+        case "button":
+            guard ["home", "lock", "side", "siri"].contains(a) else { return reply("error: sim button home|lock|side|siri") }
+            target { u in st.simInput(u, { _ in .success(["button \(a)"]) }, done: reply) }
+        case "size":
+            target { u in
+                st.simHID(u).size { r in
+                    switch r {
+                    case .success(let p): reply("\(Int(p.width.rounded()))x\(Int(p.height.rounded())) points")
+                    case .failure(let e): reply("error: " + e.message)
+                    }
+                }
+            }
         case "close":
             let w = ws ?? st.selected
             guard let p = st.simPanes.first(where: { $0.pane.workspace === w })?.pane, let w else { return reply("error: no simulator pane") }
@@ -359,7 +635,7 @@ extension AppDelegate {
             st.closePane(p)
             reply("ok")
         default:
-            reply("error: sim list | open [device] | run [--scheme S] [dir] | shot [file] | url <url> | appearance [light|dark] | statusbar clean|reset | close")
+            reply("error: sim list | open [device] | run [--scheme S] [dir] | shot [file] | tap X Y | swipe X1 Y1 X2 Y2 | type <text> | key <name> | button home | size | url <url> | appearance [light|dark] | statusbar clean|reset | close")
         }
     }
 
