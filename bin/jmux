@@ -196,6 +196,63 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | url <url> | appearance [light|dark] | statusbar clean|reset | close]
+    case "${1:-list}" in
+      run)
+        shift; scheme=""; dir=$PWD
+        while [ $# -gt 0 ]; do case "$1" in --scheme) scheme=$2; shift 2 ;; *) dir=$1; shift ;; esac; done
+        X=${JMUX_XCRUN:-xcrun}
+        # The Command Line Tools have no simctl or iOS SDK: use Xcode when xcode-select points at them.
+        if [ -z "$DEVELOPER_DIR" ] && [ -d /Applications/Xcode.app/Contents/Developer ] && xcode-select -p 2>/dev/null | grep -q CommandLineTools; then
+          export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+        fi
+        cd "$dir" || exit 1
+        proj=$(ls -d *.xcworkspace 2>/dev/null | head -1); kind=-workspace
+        [ -n "$proj" ] || { proj=$(ls -d *.xcodeproj 2>/dev/null | head -1); kind=-project; }
+        if [ -z "$proj" ] && [ -f project.yml ] && command -v xcodegen >/dev/null 2>&1; then
+          xcodegen generate --quiet >/dev/null 2>&1; proj=$(ls -d *.xcodeproj 2>/dev/null | head -1); kind=-project
+        fi
+        [ -n "$proj" ] || { echo "error: no Xcode project in $PWD"; exit 1; }
+        base=${proj%.*}
+        if [ -z "$scheme" ]; then
+          scheme=$($X xcodebuild -list -json $kind "$proj" 2>/dev/null | python3 -c '
+import json, sys
+try: j = json.load(sys.stdin)
+except Exception: sys.exit()
+s = (j.get("project") or j.get("workspace") or {}).get("schemes") or []
+print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
+          [ -n "$scheme" ] || scheme=$base
+        fi
+        dev=$(req sim device "${JMUX_PANE_ID:-}")
+        case "$dev" in error*|"") echo "${dev:-error: no answer from jmux}"; exit 1 ;; esac
+        udid=$(printf '%s' "$dev" | cut -f1); name=$(printf '%s' "$dev" | cut -f2)
+        $X simctl bootstatus "$udid" -b >/dev/null 2>&1
+        dd="${JMUX_QA_DIR:-$HOME/Library/Developer/Xcode/DerivedData}/jmux-$base-$(printf '%s' "$PWD" | cksum | cut -d' ' -f1)"
+        mkdir -p "$dd"; log="$dd/build.log"
+        echo "Building $scheme for ${name}…"
+        if ! $X xcodebuild $kind "$proj" -scheme "$scheme" -configuration Debug -destination "id=$udid" -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1; then
+          grep -E "error:|BUILD FAILED" "$log" | awk '!seen[$0]++' | head -20
+          echo "Build failed. Full log: $log"; exit 1
+        fi
+        app=$(ls -td "$dd"/Build/Products/*-iphonesimulator/*.app 2>/dev/null | head -1)
+        [ -n "$app" ] || { echo "error: built, but no .app in $dd/Build/Products"; exit 1; }
+        bid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" 2>/dev/null)
+        $X simctl install "$udid" "$app" || exit 1
+        # Right after an install, iOS can refuse a launch ("Busy") or report one that doesn't stick:
+        # launch, check it's running, and try again shortly if not.
+        n=0
+        while :; do
+          out=$($X simctl launch --terminate-running-process "$udid" "$bid" 2>&1) && sleep 1 &&
+            $X simctl spawn "$udid" launchctl list 2>/dev/null | grep -qF "UIKitApplication:$bid[" && break
+          n=$((n+1)); [ $n -ge 5 ] && { echo "error: $bid didn't start"; printf '%s\n' "$out" | tail -3; exit 1; }; sleep 2
+        done
+        sleep "${JMUX_SIM_SETTLE:-2}"
+        echo "Launched $bid on $name. Screenshot:"
+        req sim shot "" "${JMUX_PANE_ID:-}" ;;
+      shot) f=${2:-}; [ -n "$f" ] && case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+            req sim shot "$f" "${JMUX_PANE_ID:-}" ;;
+      *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
+    esac ;;
   tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] | merge N | discard N | stop]
     case "${1:-}" in
       start)
@@ -301,6 +358,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux tasks plan "goal" [--go]  an agent writes the checklist for this repo; jmux tasks go starts it
   jmux tasks                   the run: number, state, pane, branch, diff, task
   jmux tasks merge N | discard N | stop   merge a done task (ticks its line), throw one away, start no more
+  jmux sim open [device]       an iOS Simulator in a pane, headless
+  jmux sim run                 build this Xcode project, run it there, print a screenshot path; also shot, url, appearance
   jmux vault [search <words>]  every Claude Code session on this Mac: id, last active, prompts, folder, title
   jmux vault show <id>         a session's prompts, numbered
   jmux vault open <id> [fork|N]  resume it in a new workspace, fork it, or fork it from prompt N

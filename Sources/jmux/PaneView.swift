@@ -374,7 +374,7 @@ final class PaneView: NSView {
         termTop.constant = multi ? PaneHeader.height + 4 : 6
         if pane.url != nil {
             header.update(title: pane.webLabel, detail: pane.webTitle.isEmpty ? nil : pane.url?.host.map { $0 + (pane.url?.port.map { ":\($0)" } ?? "") },
-                          focused: focused, unread: unread, web: true)
+                          focused: focused, unread: unread, web: true, symbol: pane.isSim ? "iphone" : nil)
             return
         }
         let t = pane.title.trimmingCharacters(in: .whitespaces)
@@ -450,11 +450,12 @@ final class PaneHeader: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private var isWeb = false
-    func update(title: String, detail d: String?, focused: Bool, unread: Bool, web: Bool = false, agent: AgentState? = nil) {
-        if web != isWeb {
-            isWeb = web
-            icon.image = NSImage(systemSymbolName: web ? "globe" : "terminal", accessibilityDescription: nil)?
+    private var iconName = "terminal"
+    func update(title: String, detail d: String?, focused: Bool, unread: Bool, web: Bool = false, symbol: String? = nil, agent: AgentState? = nil) {
+        let name = symbol ?? (web ? "globe" : "terminal")
+        if name != iconName {
+            iconName = name
+            icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
         }
         label.stringValue = title

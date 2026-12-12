@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         state.restore()
         state.applyQuickHotKey()
         state.planTick()
+        state.simResume()
         palette.parent = window.window
         // `theme = light:A,dark:B` follows the Mac when it switches between light and dark.
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
@@ -33,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             else if f.first == "vault" { self.vaultCommand(f, reply: reply) }
             else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
             else if f.first == "plugins" { self.pluginsCommand(f, reply: reply) }
+            else if f.first == "sim" { self.simCommand(f, reply: reply) }
             else if f.first == "events" {
                 // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
                 if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }
@@ -654,6 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("New Workspace", #selector(newWorkspace(_:)), "n"),
             item("New Tab", #selector(newTabAction(_:)), "t"),
             item("Plan Tasks…", #selector(planTasksAction(_:))),
+            item("Open Simulator", #selector(openSimAction(_:))),
             item("Start Tasks from Checklist…", #selector(startTasksAction(_:))),
             item("Split Right", #selector(splitRight(_:)), "d"),
             item("Split Down", #selector(splitDown(_:)), "d", [.command, .shift]),

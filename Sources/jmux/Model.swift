@@ -58,6 +58,9 @@ final class Pane: ObservableObject, Identifiable {
 
     init(cwd: String, url: URL? = nil) { self.cwd = cwd; self.url = url }
 
+    /// A sim pane shows jmux's page for a simulator (Simulator.swift): <support>/sim/<udid>.html.
+    var isSim: Bool { url.map { $0.isFileURL && $0.pathExtension == "html" && $0.deletingLastPathComponent().lastPathComponent == "sim" } ?? false }
+
     /// What a browser pane is called: the page title, else host:port.
     var webLabel: String {
         if !webTitle.isEmpty { return webTitle }

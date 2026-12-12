@@ -56,6 +56,14 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var taskRun: TaskRun?
     /// A planner writing the next run's checklist (Planning.swift).
     var taskPlan: TaskPlan?
+    /// Sim panes (Simulator.swift): the refresh timer, the last frame per device, and devices mid-screenshot or booting.
+    var simTimer: Timer?
+    var simFrames: [String: (n: Int, data: Data)] = [:]
+    /// The frame each sim pane's page has confirmed showing (a page still loading misses one).
+    var simShown: [UUID: Int] = [:]
+    var simInfo: [String: SimDevice] = [:]
+    var simBusy = Set<String>()
+    var simBooting = Set<String>()
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces
@@ -705,6 +713,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     /// A message from one of jmux's own pages.
     func handleScript(_ body: [String: Any], from p: Pane) {
+        if body["type"] as? String == "sim", let a = body["action"] as? String, let u = simUDID(p) { return simAction(a, udid: u, from: p) }
         guard body["type"] as? String == "review", let ws = p.workspace,
               let list = body["comments"] as? [[String: Any]] else { return }
         let comments = list.compactMap { c -> (ref: String, text: String)? in

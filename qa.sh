@@ -26,6 +26,8 @@ printf 'font-size = 13\n' > "$DIR/cfg/ghostty/config"
 # Same colour theme as the real app, so QA windows and screenshots match it.
 grep -E '^[[:space:]]*theme[[:space:]]*=' "$HOME/.config/ghostty/config" 2>/dev/null | tail -1 >> "$DIR/cfg/ghostty/config"
 printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n' > "$DIR/gh"; chmod +x "$DIR/gh"; export JMUX_GH="$DIR/gh"
+# The simulator pane talks to a stand-in xcrun (fake simctl and xcodebuild), so QA never boots a real one.
+export JMUX_XCRUN="$DIR/xcrun"
 CLI=bin/jmux
 fails=0; PID=
 check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
@@ -1057,6 +1059,75 @@ i=0; until [ "$($CLI tasks plan | cut -f1)" = empty ] || [ $i -gt 60 ]; do sleep
 check "a planner that writes nothing says so" "$($CLI tasks plan | cut -f1)|$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='Plan: nothing at all'][0])")" "^empty|No plan written"
 check "...and there's nothing to start" "$($CLI tasks go)" "^error: the plan is empty$"
 for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w.get('group') in ('add two files','two more','nothing at all')]"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+
+# 18.0: the simulator: an iOS device's screen in a pane, and `jmux sim run` builds, installs and launches there
+cat > "$DIR/xcrun" <<'XCRUN'
+#!/bin/sh
+# Stand-in xcrun: simctl with three devices (state in files), and xcodebuild that "builds" Demo.app.
+Q=$JMUX_QA_DIR; echo "$*" >> "$Q/xcrun.log"
+st() { cat "$Q/sim-$1" 2>/dev/null || echo Shutdown; }
+A=AAAAAAAA-0000-4000-8000-000000000001; B=BBBBBBBB-0000-4000-8000-000000000002; C=CCCCCCCC-0000-4000-8000-000000000003
+case "$1 $2" in
+  "simctl list") printf '{"devices":{"com.apple.CoreSimulator.SimRuntime.watchOS-10-2":[{"udid":"W","name":"Apple Watch","state":"Shutdown","isAvailable":true}],"com.apple.CoreSimulator.SimRuntime.iOS-17-2":[{"udid":"%s","name":"iPad Air (5th generation)","state":"%s","isAvailable":true},{"udid":"%s","name":"iPhone 15 Pro","state":"%s","isAvailable":true},{"udid":"%s","name":"iPhone 15","state":"%s","isAvailable":true}]}}\n' $C "$(st $C)" $B "$(st $B)" $A "$(st $A)" ;;
+  "simctl bootstatus") sleep 0.5; echo Booted > "$Q/sim-$3" ;;
+  "simctl io") [ "$(st $3)" = Booted ] || { echo "Unable to take screenshot: Invalid device state: Shutdown" >&2; exit 1; }; eval "f=\${$#}"; cp "$Q/frame.png" "$f" ;;
+  "simctl ui") if [ -n "$5" ]; then echo "$5" > "$Q/appearance"; else cat "$Q/appearance" 2>/dev/null || echo light; fi ;;
+  "simctl launch") echo "com.example.demo: 4242" ;;
+  "simctl spawn") printf '4242\t0\tUIKitApplication:com.example.demo[00b6][rb-legacy]\n' ;;
+  "simctl "*) ;;
+  "xcodebuild -list") echo '{"project":{"name":"Demo","schemes":["DemoTests","Demo"]}}' ;;
+  "xcodebuild "*)
+    [ -f BROKEN ] && { echo "/src/Demo/ContentView.swift:3:5: error: cannot find 'Foo' in scope"; echo "/src/Demo/ContentView.swift:3:5: error: cannot find 'Foo' in scope"; echo "** BUILD FAILED **"; exit 65; }
+    while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && dd=$2; shift; done
+    app="$dd/Build/Products/Debug-iphonesimulator/Demo.app"; mkdir -p "$app"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.demo</string></dict></plist>\n' > "$app/Info.plist"
+    echo "** BUILD SUCCEEDED **" ;;
+esac
+XCRUN
+chmod +x "$DIR/xcrun"; cp site/img/iphone-home.png "$DIR/frame.png"
+SA=AAAAAAAA-0000-4000-8000-000000000001; JC="$PWD/$CLI"; EH=$($CLI events head)
+check "sim list: iPhones and iPads, newest iOS first, no watches" "$($CLI sim list | cut -f3,4 | tr '\n' ',')" "^iPhone 15	iOS 17.2,iPhone 15 Pro	iOS 17.2,iPad Air (5th generation)	iOS 17.2,$"
+check "an unknown device says so" "$($CLI sim open Pixel)" "^error: no simulator matches Pixel (jmux sim list)$"
+SO=$($CLI sim open); SP=$(printf '%s' "$SO" | cut -f4)
+check "sim open picks the newest iPhone and opens it in a pane" "$(printf '%s' "$SO" | cut -f1-3)" "^$SA	iPhone 15	iOS 17.2$"
+i=0; until [ "$(cat "$DIR/sim-$SA" 2>/dev/null)" = Booted ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...booting it headless" "$(grep -c "^simctl bootstatus $SA -b$" "$DIR/xcrun.log")" "^1$"
+i=0; until [ "$($CLI browser eval "String(frames)" --pane $SP)" = 1 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "the pane shows the device's screen" "$($CLI browser eval "frames + '|' + s.naturalWidth + '|' + document.title" --pane $SP)" "^1|1179|iPhone 15 · iOS 17.2$"
+cp site/img/iphone-pane.png "$DIR/frame.png"
+i=0; until [ "$($CLI browser eval "String(frames)" --pane $SP)" = 2 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+sleep 2.2
+check "...follows it as it changes, and sends nothing when it doesn't" "$($CLI browser eval "String(frames)" --pane $SP)" "^2$"
+check "sim shot saves a screenshot and prints its path" "$($CLI sim shot "$DIR/shot.png")|$(cmp -s "$DIR/shot.png" site/img/iphone-pane.png && echo same)" "^$DIR/shot.png|same$"
+check "sim url opens a link in the app" "$($CLI sim url 'demo://hello')|$(grep -c "^simctl openurl $SA demo://hello$" "$DIR/xcrun.log")" "^ok|1$"
+$CLI sim appearance dark >/dev/null
+check "sim appearance switches light and dark" "$($CLI sim appearance)" "^dark$"
+check "sim statusbar clean sets 9:41 and full bars for store screenshots" "$($CLI sim statusbar clean)|$(grep -c "^simctl status_bar $SA override --time 9:41" "$DIR/xcrun.log")" "^ok|1$"
+$CLI browser click Screenshot --pane $SP >/dev/null; sleep 1
+$CLI events --once --since $EH | grep sim-shot > "$DIR/ev.txt"; cat "$DIR/ev.txt" >&2
+check "the pane's Screenshot button saves one and copies it" "$(grep -c '/sim/shots/iPhone-15-.*\.png' "$DIR/ev.txt")" "^1$"
+mkdir -p "$DIR/Demo/Demo.xcodeproj" "$DIR/empty"
+SR=$(cd "$DIR/Demo" && JMUX_SIM_SETTLE=0 $JC sim run)
+check "sim run builds the project's app scheme for that device" "$(grep -c -- "-project Demo.xcodeproj -scheme Demo -configuration Debug -destination id=$SA" "$DIR/xcrun.log")|$(printf '%s\n' "$SR" | head -1)" "^1|Building Demo for iPhone 15…$"
+check "...installs and launches it, and hands back a screenshot" "$(grep -c "^simctl install $SA .*/Demo.app$" "$DIR/xcrun.log")$(grep -c "^simctl launch --terminate-running-process $SA com.example.demo$" "$DIR/xcrun.log")|$(printf '%s\n' "$SR" | sed -n 2p)|$(test -f "$(printf '%s\n' "$SR" | sed -n 3p)" && echo png)" "^11|Launched com.example.demo on iPhone 15. Screenshot:|png$"
+touch "$DIR/Demo/BROKEN"; SR=$(cd "$DIR/Demo" && JMUX_SIM_SETTLE=0 $JC sim run); SX=$?
+check "a failed build prints just its errors" "$SX|$(printf '%s\n' "$SR" | sed -n 2,3p | tr '\n' '~')" "^1|/src/Demo/ContentView.swift:3:5: error: cannot find 'Foo' in scope~\*\* BUILD FAILED \*\*~$"
+check "...and where the full log is" "$(printf '%s\n' "$SR" | tail -1)" "^Build failed. Full log: .*/build.log$"
+check "no project, no build" "$(cd "$DIR/empty" && $JC sim run)" "^error: no Xcode project in .*/empty$"
+echo Shutdown > "$DIR/sim-$SA"
+i=0; until [ "$($CLI browser eval "st.textContent" --pane $SP)" = "Shut down" ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "a simulator shut down elsewhere says so, with a Boot button" "$($CLI browser eval "st.textContent + '|' + document.getElementById('boot').hidden + '|' + msg.textContent" --pane $SP)" "^Shut down|false|This simulator isn't running.$"
+$CLI browser click Boot --pane $SP >/dev/null
+i=0; until [ "$($CLI browser eval "st.textContent" --pane $SP)" = "iOS 17.2" ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...which boots it and brings the screen back" "$($CLI browser eval "st.textContent + '|' + s.hidden + '|' + msg.textContent" --pane $SP)" "^iOS 17.2|false|$"
+check "sim open by name" "$($CLI sim open pro | cut -f2)" "^iPhone 15 Pro$"
+$CLI sim close >/dev/null; $CLI sim close >/dev/null
+check "sim close closes the pane" "$($CLI sim close)" "^error: no simulator pane$"
+SP=$($CLI sim open | cut -f4)
+i=0; until [ "$($CLI browser eval "String(frames)" --pane $SP)" = 1 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "a device that's already up shows at once (the page may still be loading)" "$($CLI browser eval "String(frames)" --pane $SP)" "^1$"
+$CLI sim close >/dev/null
+check "File → Open Simulator is in the palette" "$($CLI palette 'open simulator' | grep -c 'Open Simulator')" "^1$"
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
