@@ -262,6 +262,23 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
     esac ;;
+  mac)     # jmux mac [apps | ui <app> [--menus] [--json] | click <app> <label> | fill <app> <label> <text> | type <app> <text> | key <app> <key> | menu <app> <path> | wait <app> <label> [--timeout N] [--gone] | shot <app> [file] | log | allow]
+    sep() { printf '%s' "$1" | tr '\t\n' '\036\037'; }   # tabs and newlines would split the request
+    sub=${1:-apps}; app=${2:-}; [ $# -gt 0 ] && shift; [ $# -gt 0 ] && shift
+    case "$sub" in
+      ui) o=""; for x in "$@"; do o="$o $x"; done; req mac ui "$app" "${JMUX_PANE_ID:-}" "$o" ;;
+      click) req mac click "$app" "${JMUX_PANE_ID:-}" "$*" ;;
+      fill) req mac fill "$app" "${JMUX_PANE_ID:-}" "${1:-}" "$(sep "${2:-}")" ;;
+      type) req mac type "$app" "${JMUX_PANE_ID:-}" "$(sep "$*")" ;;
+      key|menu) req mac "$sub" "$app" "${JMUX_PANE_ID:-}" "$*" ;;
+      wait)
+        l=""; t=10; g=""
+        while [ $# -gt 0 ]; do case "$1" in --timeout) t=$2; shift 2 ;; --gone) g=gone; shift ;; *) l="${l:+$l }$1"; shift ;; esac; done
+        req mac wait "$app" "${JMUX_PANE_ID:-}" "$l" "$t $g" ;;
+      shot) f=${1:-}; [ -n "$f" ] && case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+            req mac shot "$app" "${JMUX_PANE_ID:-}" "$f" ;;
+      *) req mac "$sub" "$app" "${JMUX_PANE_ID:-}" ;;
+    esac ;;
   tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] | merge N | discard N | stop]
     case "${1:-}" in
       start)
@@ -371,6 +388,10 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim run                 build this Xcode project, run it there, print a screenshot path; also shot, url, appearance
   jmux sim tap X Y             touch the screen (points, or 50% 80%); also swipe, type <text>, key return, button home
   jmux sim ui                  what's on screen: each element's role, label and frame; then tap "Sign In", fill, wait
+  jmux mac apps                the Mac apps that are running; jmux mac allow turns on Accessibility for jmux
+  jmux mac ui <app>            what's in its windows: each element's role, label and frame (--menus for the menu bar)
+  jmux mac click <app> "Save"  press a button, tick a box or pick a row by name; also fill, type, key cmd+s, wait
+  jmux mac menu <app> "File > Export…"   choose a menu item; jmux mac shot <app> takes a picture; jmux mac log
   jmux vault [search <words>]  every Claude Code session on this Mac: id, last active, prompts, folder, title
   jmux vault show <id>         a session's prompts, numbered
   jmux vault open <id> [fork|N]  resume it in a new workspace, fork it, or fork it from prompt N

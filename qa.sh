@@ -29,6 +29,8 @@ printf '#!/bin/sh\necho '"'"'{"number":42,"state":"OPEN","isDraft":false}'"'"'\n
 # The simulator pane talks to a stand-in xcrun (fake simctl and xcodebuild), so QA never boots a real one.
 export JMUX_XCRUN="$DIR/xcrun"
 export JMUX_SIMHID="$DIR/simhid"
+# Mac apps go through a stand-in jmux-ax, so QA never touches a real app.
+export JMUX_AX="$DIR/ax"
 CLI=bin/jmux
 fails=0; PID=
 check() { if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
@@ -1202,6 +1204,75 @@ $CLI browser click Inspect --pane $SP >/dev/null; sleep 0.3
 check "...until Inspect is off" "$($CLI browser eval "String(document.querySelectorAll('.el').length)" --pane $SP)" '^0$'
 $CLI sim close >/dev/null
 check "File → Open Simulator is in the palette" "$($CLI palette 'open simulator' | grep -c 'Open Simulator')" "^1$"
+
+# 21.0: Mac apps by name: an agent reads an app's windows, clicks, fills, types and picks menu items, never moving the mouse
+cat > "$DIR/ax" <<'AX'
+#!/bin/sh
+# Stand-in jmux-ax: Notes (no windows), TextEdit (a window from axui.json) and two apps that are off limits.
+Q=$JMUX_QA_DIR
+echo start >> "$Q/ax-starts.log"; echo ready
+while IFS= read -r l; do
+  echo "$l" >> "$Q/ax.log"
+  if [ "$l" = apps ]; then
+    echo 'ok [{"name":"Notes","bundle":"com.apple.Notes","pid":501,"front":false,"hidden":true},{"name":"TextEdit","bundle":"com.apple.TextEdit","pid":502,"front":true,"hidden":false},{"name":"System Settings","bundle":"com.apple.systempreferences","pid":503,"front":false,"hidden":false},{"name":"jmux","bundle":"com.jaybulb.jmux","pid":504,"front":false,"hidden":false},{"name":"Clock Bar","bundle":"com.example.clockbar","pid":505,"front":false,"hidden":false,"menubar":true}]'
+  elif [ "$l" = trusted ]; then
+    if [ -f "$Q/UNTRUSTED" ]; then echo "ok no"; else echo "ok yes"; fi
+  elif [ -f "$Q/UNTRUSTED" ]; then echo "error untrusted"
+  else case "$l" in
+    "ui 502 menus") echo 'ok [{"role":"MenuBar","label":"","value":"","id":"","frame":[0,0,1440,24],"depth":0},{"role":"MenuBarItem","label":"File","value":"","id":"","frame":[60,0,40,24],"depth":1}]' ;;
+    "ui 502") echo "ok $(cat "$Q/axui.json")" ;;
+    "ui 501"|"ui 505") echo "ok []" ;;
+    "press 502:7") echo "ok select" ;;
+    press*) if [ -f "$Q/STALE" ]; then rm -f "$Q/STALE"; echo "soft stale"; else echo "ok press"; fi ;;
+    "menu 502 File > Save") echo "ok File > Save…" ;;
+    menu*) echo 'soft no "Nope" in File: New, Open…, Save…' ;;
+    shot*) if [ -f "$Q/NOSCREEN" ]; then echo "error screen"; else printf png > "${l#shot 502 }"; echo ok; fi ;;
+    *) echo ok ;;
+  esac; fi
+done
+AX
+chmod +x "$DIR/ax"; : > "$DIR/ax.log"
+axj() { printf '[{"role":"Window","label":"Untitled","value":"","id":"","frame":[100,100,600,400],"depth":0},{"role":"Button","label":"close button","value":"","id":"_XCUI:CloseWindow","frame":[108,104,14,16],"depth":1},{"role":"TextField","label":"Name","value":"","id":"name","frame":[120,150,300,22],"depth":1},{"role":"CheckBox","label":"Bold","value":"0","id":"","frame":[120,180,60,18],"depth":1},{"role":"Button","label":"Save","value":"","id":"save","frame":[500,450,80,24],"depth":1},{"role":"Button","label":"Delete","value":"","id":"","frame":[400,450,80,24],"depth":1,"enabled":false},{"role":"Row","label":"","value":"","id":"","frame":[120,220,300,20],"depth":1},{"role":"StaticText","label":"Chapter One","value":"","id":"","frame":[124,222,100,16],"depth":2}%s]' "$1" > "$DIR/axui.json"; }
+axj ''
+ax() { tail -n "${1:-1}" "$DIR/ax.log" | tr '\n\037' ',|'; }
+MP=$(field 1)
+check "mac apps lists what's running, and what's off limits" "$($CLI mac apps | tr '\n\t' '~ ')" '^Notes com.apple.Notes 501 hidden~TextEdit com.apple.TextEdit 502 front~System Settings com.apple.systempreferences 503 off limits~jmux com.jaybulb.jmux 504 off limits~$'
+check "mac ui lists the window: role, label, value, id, frame" "$($CLI mac ui TextEdit | tr '\n' '~')" '^Window "Untitled" 100,100 600x400~  Button "close button" #_XCUI:CloseWindow 108,104 14x16~  TextField "Name" #name 120,150 300x22~  CheckBox "Bold" = "0" 120,180 60x18~  Button "Save" #save 500,450 80x24~  Button "Delete" 400,450 80x24 dimmed~  Row 120,220 300x20~    StaticText "Chapter One" 124,222 100x16~$'
+check "...or the JSON, or the menu bar, by part of the app's name" "$($CLI mac ui TextEdit --json | cut -c1-17)|$($CLI mac ui text --menus | tr '\n' '~')|$(ax)" '^\[{"role":"Window"|MenuBar 0,0 1440x24~  MenuBarItem "File" 60,0 40x24~|ui 502 menus,$'
+EH=$($CLI events head)
+check "mac click presses a button by name, without the mouse" "$(JMUX_PANE_ID=$MP $CLI mac click TextEdit Save)|$(ax 2)" '^clicked Button "Save" in TextEdit|ui 502,press 502:4,$'
+check "...and the agent's pane says so" "$($CLI flash)" '^TextEdit: clicked Button "Save"$'
+check "...as a mac event" "$($CLI events --once --since $EH | grep -m1 mac | cut -f5)" '^TextEdit: clicked Button "Save"$'
+check "...by accessibility id" "$($CLI mac click TextEdit _xcui:closewindow)" '^clicked Button "close button" in TextEdit$'
+check "...text inside a row selects the row" "$($CLI mac click TextEdit Chapter One)|$(ax)" '^selected StaticText "Chapter One" in TextEdit|press 502:7,$'
+check "...and says what's there when nothing matches" "$($CLI mac click TextEdit Nope)" '^error: nothing called "Nope" in TextEdit (there: close button, Name, Bold, Save, Delete)$'
+touch "$DIR/STALE"
+check "a window that changed is read again before giving up" "$($CLI mac click TextEdit Save)|$(ax 4)" '^clicked Button "Save" in TextEdit|ui 502,press 502:4,ui 502,press 502:4,$'
+check "mac fill puts text in a field" "$($CLI mac fill TextEdit Name 'Ada Lovelace')|$(ax)" '^filled TextField "Name" in TextEdit|set 502:2 Ada Lovelace,$'
+check "mac type types at the app's cursor, newlines too" "$($CLI mac type TextEdit "$(printf 'Dear Ada,\nhi')")|$(ax)" '^ok|type 502 Dear Ada,|hi,$'
+check "mac key sends a key with modifiers" "$($CLI mac key TextEdit cmd+shift+s)|$(ax)|$($CLI mac key TextEdit return)|$(ax)" '^ok|key 502 1 3,|ok|key 502 36 0,$'
+check "...and says which keys it knows" "$($CLI mac key TextEdit hyper+x)" '^error: mac key <app> <key>: a name (return, tab, escape'
+check "mac menu chooses a menu item by its path" "$($CLI mac menu TextEdit 'File > Save')" '^chose File > Save… in TextEdit$'
+check "...or lists what that menu has" "$($CLI mac menu TextEdit 'File > Nope')" '^error: no "Nope" in File: New, Open…, Save…$'
+(sleep 1; axj ',{"role":"StaticText","label":"Saved","value":"","id":"","frame":[124,400,60,16],"depth":1}') &
+check "mac wait waits for something to show up" "$($CLI mac wait TextEdit Saved --timeout 5)" '^found StaticText "Saved" at 154,408$'
+(sleep 1; axj '') &
+check "...or to go away" "$($CLI mac wait TextEdit saved --gone --timeout 5)" '^gone$'
+check "...and gives up after the timeout" "$($CLI mac wait TextEdit Nope --timeout 1)" '^error: after 1s, nothing called "Nope" in TextEdit'
+check "System Settings is off limits" "$($CLI mac click 'System Settings' Privacy)" '^error: System Settings is off limits to agents (System Settings)$'
+check "...and so is jmux" "$($CLI mac ui jmux)" '^error: jmux is off limits to agents (jmux itself)$'
+check "an app that isn't running" "$($CLI mac ui Photoshop)" '^error: no app called "Photoshop" is running (open: Notes, TextEdit)$'
+check "an app with no windows" "$($CLI mac ui Notes)" '^error: Notes has no windows open$'
+check "a menu bar app isn't listed, but answers to its name" "$($CLI mac apps | grep -c Clock)|$($CLI mac ui clock bar)|$(ax)" '^0|error: Clock Bar has no windows open|ui 505,$'
+check "mac shot takes a picture of the app's window" "$($CLI mac shot TextEdit "$DIR/te.png")|$(cat "$DIR/te.png")" "^$DIR/te.png|png$"
+touch "$DIR/NOSCREEN"
+check "...and says which permission it needs" "$($CLI mac shot TextEdit "$DIR/te2.png")" '^error: a picture needs Screen Recording access: turn on jmux in System Settings > Privacy & Security > Screen Recording$'
+rm -f "$DIR/NOSCREEN"; touch "$DIR/UNTRUSTED"; AS=$(wc -l < "$DIR/ax-starts.log")
+check "without Accessibility access it says how to get it" "$($CLI mac click TextEdit Save)" '^error: jmux needs Accessibility access to use your Mac apps: run jmux mac allow$'
+check "...mac allow says where" "$($CLI mac allow)" '^Turn on jmux in System Settings > Privacy & Security > Accessibility, then try again'
+rm -f "$DIR/UNTRUSTED"
+check "...and once it's on, the next command works" "$($CLI mac allow)|$($CLI mac click TextEdit Save)|$(($(wc -l < "$DIR/ax-starts.log") - AS))" '^jmux can use your Mac apps.|clicked Button "Save" in TextEdit|[12]$'
+check "mac log: what agents did, newest last" "$($CLI mac log | wc -l | tr -d ' ')|$($CLI mac log | tail -1 | cut -f2,3 | tr '\t' '~')" '^10|TextEdit~clicked Button "Save"$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

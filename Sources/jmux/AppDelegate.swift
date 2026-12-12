@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
             else if f.first == "plugins" { self.pluginsCommand(f, reply: reply) }
             else if f.first == "sim" { self.simCommand(f, reply: reply) }
+            else if f.first == "mac" { self.macCommand(f, reply: reply) }
             else if f.first == "events" {
                 // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
                 if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }

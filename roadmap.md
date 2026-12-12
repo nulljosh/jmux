@@ -76,6 +76,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 18.0.0 | Simulator pane: an iOS Simulator's screen beside the agent, booted headless; `jmux sim run` builds, launches and screenshots | done |
 | 19.0.0 | Touch the simulator: `jmux sim tap / swipe / type / key / button`, and click, drag and type in the pane (jmux-simhid, through SimulatorKit) | done |
 | 20.0.0 | The simulator by name: `jmux sim ui` reads the accessibility tree; tap, fill and wait by label; Inspect outlines elements in the pane | done |
+| 21.0.0 | Mac apps by name: `jmux mac ui / click / fill / type / key / menu / wait / shot / log / allow` through jmux-ax (Accessibility API, background apps, no mouse); off-limits apps; signed with jmux's own certificate so the permission survives updates | done |
 
 ## Toward v100 (big bets)
 
@@ -84,7 +85,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 - iPhone companion: push, inline replies and approvals.
 - ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.
 - ~~Scriptable sidebars, a right-side dock for TUIs, plugins.~~ Plugins shipped in 15.0.0, the dock as the side panel in 16.0.0.
-- Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), computer-use helper for Mac apps.
+- Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.
 - ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.
 
 ## Ingested 2026-12-07

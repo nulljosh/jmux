@@ -18,7 +18,20 @@ jobs:
         with: {ref: "${{ inputs.tag || github.ref }}", fetch-depth: 0}
       - name: Use current build scripts (older tags predate UNIVERSAL)
         run: git checkout ${{ github.sha }} -- build.sh scripts/package.sh
+      # jmux's own certificate keeps macOS's Accessibility and Screen Recording permissions across updates
+      # (`jmux mac`). Without the secret the build is signed ad hoc, as before.
+      - name: Signing certificate
+        env: {P12: "${{ secrets.JMUX_SIGN_P12 }}"}
+        run: |
+          [ -n "$P12" ] || { echo "no JMUX_SIGN_P12 secret: ad-hoc signature"; exit 0; }
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          echo "JMUX_SIGN_P12=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
       - run: UNIVERSAL=1 ./scripts/package.sh
+        env: {JMUX_SIGN_PASS: "${{ secrets.JMUX_SIGN_PASS }}"}
+      - name: Signed with the certificate when there is one
+        run: |
+          codesign -d -r- build/jmux.app 2>&1 | tail -1
+          [ -z "$JMUX_SIGN_P12" ] || codesign -d -r- build/jmux.app 2>&1 | grep -q 'certificate leaf'
       - name: Check both chips
         run: lipo -archs build/jmux.app/Contents/MacOS/jmux | tee /dev/stderr | grep -q 'x86_64 arm64\|arm64 x86_64'
       - name: Upload

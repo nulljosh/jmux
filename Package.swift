@@ -23,6 +23,12 @@ let package = Package(
             name: "jmux-simhid",
             path: "Sources/jmux-simhid",
             linkerSettings: [.linkedFramework("Foundation"), .linkedFramework("CoreGraphics")]
+        ),
+        // Reads and drives Mac apps through the Accessibility API, for `jmux mac`.
+        .executableTarget(
+            name: "jmux-ax",
+            path: "Sources/jmux-ax",
+            linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("ApplicationServices")]
         )
     ]
 )

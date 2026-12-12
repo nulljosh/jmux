@@ -68,6 +68,10 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var simHIDs: [String: SimHID] = [:]
     /// Devices whose Inspect outline is being fetched.
     var simInspecting = Set<String>()
+    /// jmux-ax, for `jmux mac`, started on first use.
+    var macAX: Helper?
+    /// What agents did in Mac apps, newest last, for `jmux mac log`.
+    var macLog: [String] = []
     var sessionURL: URL { supportDir.appendingPathComponent("session.json") }
 
     // MARK: workspaces

@@ -22,120 +22,44 @@ final class SimHID {
             ?? Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("jmux-simhid").path
     }
     let udid: String
-    private let q = DispatchQueue(label: "jmux.simhid")
-    private var proc: Process?
-    private var input: FileHandle?
-    private var output: FileHandle?
-    private var buffer = Data()
-    /// The screen in points, from the helper's first line.
-    private var points = CGSize(width: 1, height: 1)
+    private let helper: Helper
 
-    init(udid: String) { self.udid = udid }
+    init(udid: String) {
+        self.udid = udid
+        var env = Sim.env
+        env["DEVELOPER_DIR"] = Sim.developerDir
+        helper = Helper(path: Self.path, args: [udid], env: env, what: "the simulator helper") { Self.points($0) != nil }
+    }
+
+    /// The screen in points, from the helper's first line: "ready W H scale" (pixels).
+    static func points(_ ready: String) -> CGSize? {
+        let f = ready.split(separator: " ")
+        guard f.count == 4, f[0] == "ready", let w = Double(f[1]), let h = Double(f[2]), let sc = Double(f[3]), sc > 0, w > 0, h > 0 else { return nil }
+        return CGSize(width: w / sc, height: h / sc)
+    }
 
     /// Build commands once the screen size is known, then send them in order. done runs on the main
     /// thread with the last reply ("ok", or "ok " and data) or the first "error: …".
     func run(_ make: @escaping (CGSize) -> Result<[String], SimError>, done: @escaping (String) -> Void) {
-        q.async {
-            var reply = "ok"
-            // A helper that died since the last command (killed, or its device went away) is
-            // replaced once, as long as nothing reached it yet.
-            for attempt in 0..<2 {
-                if let e = self.start() { reply = e; break }
-                switch make(self.points) {
-                case .failure(let e): reply = "error: " + e.message
-                case .success(let cmds):
-                    reply = "ok"
-                    for (i, c) in cmds.enumerated() {
-                        let r = self.call(c)
-                        if r == "ok" || r.hasPrefix("ok ") { reply = r; continue }
-                        reply = r
-                        if r == Self.stopped, i == 0, attempt == 0 { reply = "" }
-                        break
-                    }
-                }
-                if !reply.isEmpty { break }
-            }
-            DispatchQueue.main.async { done(reply) }
-        }
+        helper.run({ make(Self.points(self.helper.first) ?? CGSize(width: 1, height: 1)) }, done: done)
     }
 
     /// The screen size in points (starting the helper if needed).
     func size(_ done: @escaping (Result<CGSize, SimError>) -> Void) {
-        q.async {
-            let r: Result<CGSize, SimError> = self.start().map { .failure(SimError(String($0.dropFirst(7)))) } ?? .success(self.points)
-            DispatchQueue.main.async { done(r) }
-        }
+        helper.ensure { r in done(r.map { Self.points($0) ?? CGSize(width: 1, height: 1) }) }
     }
 
-    func stop() {
-        q.async { self.quit() }
-    }
-
-    private func quit() {
-        if let p = proc, p.isRunning { p.terminate() }
-        try? input?.close()
-        proc = nil; input = nil; output = nil; buffer = Data()
-    }
-
-    private func start() -> String? {
-        if let p = proc, p.isRunning { return nil }
-        quit()
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: Self.path)
-        p.arguments = [udid]
-        var env = Sim.env
-        env["DEVELOPER_DIR"] = Sim.developerDir
-        p.environment = env
-        let i = Pipe(), o = Pipe()
-        p.standardInput = i; p.standardOutput = o; p.standardError = FileHandle.nullDevice
-        // A helper that died must give an error on write, not SIGPIPE jmux.
-        _ = fcntl(i.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
-        do { try p.run() } catch { return "error: can't run \(Self.path)" }
-        proc = p; input = i.fileHandleForWriting; output = o.fileHandleForReading
-        let first = readLine(timeout: 30) ?? "error the simulator helper didn't start"
-        let f = first.split(separator: " ")
-        guard f.count == 4, f[0] == "ready", let w = Double(f[1]), let h = Double(f[2]), let sc = Double(f[3]), sc > 0, w > 0, h > 0 else {
-            quit()
-            return "error: " + (first.hasPrefix("error ") ? String(first.dropFirst(6)) : first)
-        }
-        points = CGSize(width: w / sc, height: h / sc)
-        return nil
-    }
-
-    static let stopped = "error: the simulator helper stopped"
-
-    private func call(_ cmd: String) -> String {
-        guard let input, (try? input.write(contentsOf: Data((cmd + "\n").utf8))) != nil,
-              let r = readLine(timeout: 30) else { quit(); return Self.stopped }
-        if r == "ok" || r.hasPrefix("ok ") { return r }
-        if r.hasPrefix("soft ") { return "error: " + r.dropFirst(5) }
-        quit()
-        return "error: " + (r.hasPrefix("error ") ? String(r.dropFirst(6)) : r)
-    }
-
-    /// One line from the helper; a helper that hangs is stopped, which ends the read.
-    private func readLine(timeout: Double) -> String? {
-        let p = proc
-        let dog = DispatchWorkItem { if p?.isRunning == true { p?.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: dog)
-        defer { dog.cancel() }
-        while true {
-            if let nl = buffer.firstIndex(of: 10) {
-                let line = String(decoding: buffer[buffer.startIndex..<nl], as: UTF8.self)
-                buffer = Data(buffer[buffer.index(after: nl)...])
-                return line
-            }
-            guard let d = output?.availableData, !d.isEmpty else { return nil }
-            buffer.append(d)
-        }
-    }
+    func stop() { helper.stop() }
 }
 
-/// One element of the app's accessibility tree, from jmux-simhid's `ui`. Frames are in points.
+/// One element of an accessibility tree, from jmux-simhid's or jmux-ax's `ui`. Frames are in points.
 struct SimElement {
     let role, label, value, id: String
     let frame: CGRect
     let depth: Int
+    /// Its place in the helper's list (jmux-ax presses by it).
+    var index = 0
+    var enabled = true
     var center: CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
     var shown: Bool { depth == 0 || (frame.width > 0 && frame.height > 0) }
     /// What a person would call it: its label, else its id, else its value.
@@ -149,7 +73,7 @@ struct SimElement {
         if !label.isEmpty { l += " \"\(Sim.oneLine(label))\"" }
         if !value.isEmpty, value != label { l += " = \"\(Sim.oneLine(value))\"" }
         if !id.isEmpty { l += " #\(id)" }
-        return l + " \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))"
+        return l + " \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))" + (enabled ? "" : " dimmed")
     }
 }
 
@@ -286,17 +210,18 @@ enum Sim {
     /// jmux-simhid's `ui` reply ("ok [...]") as elements.
     static func elements(_ reply: String) -> [SimElement]? {
         guard reply.hasPrefix("ok "), let list = try? JSONSerialization.jsonObject(with: Data(reply.dropFirst(3).utf8)) as? [[String: Any]] else { return nil }
-        return list.map { e in
+        return list.enumerated().map { i, e in
             let f = (e["frame"] as? [Double]) ?? [0, 0, 0, 0]
             return SimElement(role: e["role"] as? String ?? "", label: e["label"] as? String ?? "", value: e["value"] as? String ?? "",
                               id: e["id"] as? String ?? "", frame: f.count == 4 ? CGRect(x: f[0], y: f[1], width: f[2], height: f[3]) : .zero,
-                              depth: e["depth"] as? Int ?? 0)
+                              depth: e["depth"] as? Int ?? 0, index: i, enabled: e["enabled"] as? Bool ?? true)
         }
     }
 
     /// Roles you act on, preferred when a label matches more than one element.
     static let actionable: Set<String> = ["Button", "TextField", "SecureTextField", "SearchField", "TextArea", "Link", "Cell", "Switch",
-                                          "CheckBox", "Slider", "RadioButton", "PopUpButton", "MenuButton", "MenuItem", "Tab", "ComboBox", "Incrementor"]
+                                          "CheckBox", "Slider", "RadioButton", "PopUpButton", "MenuButton", "MenuItem", "Tab", "ComboBox", "Incrementor",
+                                          "Row", "DisclosureTriangle", "ColorWell", "MenuBarItem"]
 
     /// The element a person means by q: label, then id, then value, exactly; then a label containing it.
     static func find(_ q: String, in els: [SimElement]) -> SimElement? {
@@ -304,7 +229,9 @@ enum Sim {
         let q = norm(q)
         guard !q.isEmpty else { return nil }
         let on = els.filter { $0.depth > 0 && $0.shown }
-        func best(_ m: [SimElement]) -> SimElement? { m.first { actionable.contains($0.role) } ?? m.first }
+        func best(_ m: [SimElement]) -> SimElement? {
+            m.first { actionable.contains($0.role) && $0.enabled } ?? m.first { actionable.contains($0.role) } ?? m.first
+        }
         return best(on.filter { norm($0.label) == q }) ?? best(on.filter { norm($0.id) == q })
             ?? best(on.filter { norm($0.value) == q }) ?? best(on.filter { norm($0.label).contains(q) })
     }
