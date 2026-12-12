@@ -41,6 +41,7 @@ a:hover{text-decoration:underline}
 .note{font-size:12px;line-height:1.33;letter-spacing:-.01em;color:var(--text-3);margin-top:var(--s16)}
 .shot{width:min(1180px,94vw);margin:var(--s64) auto 0;position:relative}
 .shot img{width:100%;height:auto;filter:drop-shadow(0 30px 60px rgba(0,0,0,.28))}
+.film video{width:100%;height:auto;display:block;border-radius:16px;background:#0a0b0f;box-shadow:0 30px 60px rgba(0,0,0,.28)}
 @media (prefers-color-scheme:dark){.shot img{filter:drop-shadow(0 30px 80px rgba(41,151,255,.14))}}
 
 /* chapters */
