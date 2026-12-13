@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#repair">New in jmux 28: flows fix themselves when a label changes <span aria-hidden="true">›</span></a>
+      <a class="news" href="#matrix">New in jmux 29: every flow on every device, light and dark, at large text <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -148,7 +148,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>596</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>602</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -458,7 +458,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="install">
+  <section class="chapter center" id="matrix">
+    <div class="wrap">
+      <p class="label reveal">Device matrix</p>
+      <h2 class="reveal">Every flow, light and dark, at every text size.</h2>
+      <p class="intro reveal"><code>jmux test --devices</code> runs your flows on each device you name, in light and dark mode and at large text, switching the simulator as it goes. It ends with a contact sheet of the screen every run ended on, failures outlined in pink, so a clipped label at large text is one look away.</p>
+      <div class="shot mid reveal">
+        <img src="img/matrix.png" width="2800" height="1200" alt="jmux with a terminal where jmux test ran the pairing flow in light and dark mode at default and large text, every run passing, next to the contact sheet of the four iPhone screens" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter alt center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -477,7 +488,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="compare">
+  <section class="chapter center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -496,7 +507,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter" id="faq">
+  <section class="chapter alt" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
