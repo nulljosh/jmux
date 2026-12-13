@@ -133,6 +133,7 @@ $CLI pin on 1 >/dev/null
 $CLI group acme-web web >/dev/null; $CLI group acme-web storybook >/dev/null
 sleep 1
 $CLI snapshot "$OUT/hero.png" >/dev/null
+sips -c 744 978 --cropOffset 56 442 "$OUT/hero.png" --out "$OUT/hero-phone.png" >/dev/null   # phones: just the agent pane, so the banner reads
 
 # Palette over the same scene
 $CLI palette "spl" >/dev/null; sleep 0.4
