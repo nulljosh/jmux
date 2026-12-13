@@ -826,6 +826,24 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// Uses the branch if it exists, else creates it. The workspace joins a group named after the repo.
     struct Failure: Error { let message: String }
 
+    /// Installed packages come along as APFS clones: no reinstall, and they share disk blocks until one side changes a file.
+    /// `worktree-copy = node_modules, .env` names them (paths in the repo), `worktree-copy = off` copies nothing.
+    /// Only what git ignores, so a copy never shows up as a change.
+    // ponytail: runs on the main thread; a clone is fast, move it off if a huge node_modules ever stalls the window
+    static func cloneIgnored(from top: String, to path: String) {
+        let v = ConfigFile.value("worktree-copy") ?? "node_modules"
+        guard v != "off", v != "false" else { return }
+        for name in v.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            guard !name.isEmpty, !name.hasPrefix("/"), !name.split(separator: "/").contains("..") else { continue }
+            let src = (top as NSString).appendingPathComponent(name), dst = (path as NSString).appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: src), !FileManager.default.fileExists(atPath: dst),
+                  status("/usr/bin/git", ["-C", top, "check-ignore", "-q", name]) == 0 else { continue }
+            try? FileManager.default.createDirectory(atPath: (dst as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            // Fails on another volume or file system, where a real copy could take minutes: the worktree just starts without it.
+            clonefile(src, dst, UInt32(CLONE_NOFOLLOW))
+        }
+    }
+
     func newWorktree(branch: String, from dir: String, command: String? = nil) -> Result<Workspace, Failure> {
         let b = branch.trimmingCharacters(in: .whitespaces)
         guard !b.isEmpty else { return .failure(Failure(message: "give a branch name")) }
@@ -841,6 +859,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             let args = exists ? ["-C", top, "worktree", "add", path, b] : ["-C", top, "worktree", "add", "-b", b, path]
             let (code, err) = Self.runWithError("/usr/bin/git", args)
             guard code == 0 else { return .failure(Failure(message: err.trimmingCharacters(in: .whitespacesAndNewlines))) }
+            Self.cloneIgnored(from: top, to: path)
         }
         let ws = newWorkspace(cwd: path, name: b, command: command)
         ws.group = repo

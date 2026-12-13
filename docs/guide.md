@@ -64,6 +64,7 @@ notify-after = 30            # a command that runs this many seconds rings when 
 - **More agents in the sidebar.** `jmux hooks setup` now covers Gemini CLI, which reports working, idle and needs you. Agents without hooks, such as OpenCode, Aider and Amp, show working while they print and idle once they go quiet; jmux cannot tell when one of those is asking you something. `detect-agents = opencode, my-agent` in the config sets the list, `detect-agents = false` turns it off.
 - **Browse files.** `jmux files`, or ⌥⌘O, opens the folder in a pane: folders first, git state beside each name, and a filter at the top. Click a folder to go in, or a file to preview it.
 - **How long, and on what.** The sidebar shows how long an agent has been working, idle or waiting on you. `jmux agents` lists every agent with its last event, the ones that need you first and the longest wait on top. `jmux list --json` has the same as `agentSeconds` and `event`.
+- **Worktrees that start ready.** A new worktree gets a copy of the repo's `node_modules`. The copies share disk space until a file changes, and each agent can change its own without touching the rest. `worktree-copy = node_modules, .env` adds other files git ignores; `worktree-copy = off` turns it off.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -211,6 +212,7 @@ remote = true                # let the jmux iPhone app connect (remote-port = 73
 editor = code -g {file}:{line}   # what ⌘-clicking file:line opens
 preview = off                # ⌘-clicked markdown and images go to the editor instead of a preview pane
 allow-keys = 1               # what Allow types at a blocked agent (deny-keys = \e)
+worktree-copy = node_modules, .env   # ignored files a new worktree starts with (default: node_modules; off for none)
 worktree-dir = ~/worktrees   # where jmux worktree puts checkouts (default: <repo>-worktrees beside the repo)
 resume-agents = false        # don't resume agents after a relaunch
 restore-scrollback = false   # don't bring back each pane's recent text

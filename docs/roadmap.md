@@ -98,6 +98,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 39.0.0 | Gemini CLI reports through hooks, and agents without hooks (OpenCode, Aider, Amp and more) show working and idle from their output: `detect-agents` | done |
 | 40.0.0 | Files pane: `jmux files [folder]` (⌥⌘O) browses a folder with git state and a filter; a click previews the file | done |
 | 41.0.0 | Every agent shows how long it has been in its state, in the sidebar and in `jmux agents`, with its last event; the longest wait comes first | done |
+| 42.0.0 | New worktrees start with the repo's `node_modules` as APFS clones, so nothing reinstalls and the copies share disk space; `worktree-copy` names other ignored files | done |
 
 ## Toward v100 (big bets)
 

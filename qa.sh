@@ -549,7 +549,12 @@ sleep 0.5; $CLI key w cmd >/dev/null; sleep 0.3
 
 # A workspace per git worktree (6.3)
 WN=$($CLI list | wc -l | tr -d ' ')
+mkdir -p "$DIR/repo/node_modules/pkg"; echo one > "$DIR/repo/node_modules/pkg/i.js"; echo node_modules/ >> "$DIR/repo/.git/info/exclude"
 WT=$($CLI worktree feat-wt "$DIR/repo"); sleep 2
+WM="$DIR/repo-worktrees/feat-wt/node_modules/pkg/i.js"
+check "a new worktree starts with the repo's node_modules (42.0)" "$(cat "$WM")" "^one$"
+echo two > "$WM"
+check "...its own copy: changing it leaves the repo's alone" "$(cat "$DIR/repo/node_modules/pkg/i.js")|$(git -C "$DIR/repo-worktrees/feat-wt" status --porcelain | wc -l | tr -d ' ')" "^one|0$"
 check "worktree makes a workspace" "$($CLI list | grep -c feat-wt)" 1
 check "...in its own folder" "$(test -d "$DIR/repo-worktrees/feat-wt" && echo yes)" yes
 check "...on that branch" "$(field 5)" "feat-wt"
@@ -562,6 +567,12 @@ $CLI select "$($CLI list | grep -n feat-wt | cut -d: -f1)" >/dev/null
 check "worktree remove closes it" "$($CLI worktree-remove)" ok
 check "...and removes the folder" "$(test -d "$DIR/repo-worktrees/feat-wt" && echo still || echo gone)" gone
 check "...keeping the branch" "$(git -C "$DIR/repo" branch --list feat-wt | tr -d ' *')" feat-wt
+mkdir -p "$DIR/cfg/jmux"; [ -f "$DIR/cfg/jmux/config" ] && cp "$DIR/cfg/jmux/config" "$DIR/cfg.keep"; printf 'worktree-copy = loose.txt, ../repo/node_modules, .env\n' >> "$DIR/cfg/jmux/config"
+echo k=v > "$DIR/repo/.env"; echo .env >> "$DIR/repo/.git/info/exclude"; echo l > "$DIR/repo/loose.txt"; sleep 0.5
+$CLI worktree feat-cp "$DIR/repo" >/dev/null; sleep 1.5
+check "worktree-copy picks the files, and only ignored ones" "$(command ls -A "$DIR/repo-worktrees/feat-cp" | grep -E 'env|loose|node' | tr '\n' ' ')" "^.env $"
+$CLI select "$($CLI list | grep -n feat-cp | cut -d: -f1)" >/dev/null; $CLI worktree-remove >/dev/null
+rm -rf "$DIR/repo/node_modules" "$DIR/repo/.env" "$DIR/repo/loose.txt" "$DIR/cfg/jmux/config"; [ -f "$DIR/cfg.keep" ] && mv "$DIR/cfg.keep" "$DIR/cfg/jmux/config"
 check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$WN"
 
 # Pins, colours, groups (6.2)
