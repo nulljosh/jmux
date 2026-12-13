@@ -32,7 +32,7 @@ extension AppDelegate {
             b.run(Self.snapshotJS, timeout: 10, reply: reply)
         case "click":
             b.run(Self.findJS + """
-                const el = find(target); if (!el) return 'error: nothing matches ' + target;
+                const el = find(target); if (!el) return 'error: nothing matches ' + target + closest(target);
                 el.scrollIntoView({block: 'center'}); el.focus && el.focus();
                 const r = el.getBoundingClientRect(), o = {bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2};
                 el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
@@ -41,7 +41,7 @@ extension AppDelegate {
                 """, args: ["target": arg(0)], timeout: 10, reply: reply)
         case "fill":
             b.run(Self.findJS + """
-                const el = find(target); if (!el) return 'error: nothing matches ' + target;
+                const el = find(target); if (!el) return 'error: nothing matches ' + target + closest(target);
                 el.scrollIntoView({block: 'center'}); el.focus();
                 if (el.isContentEditable) { el.textContent = text; }
                 else if (el.tagName === 'SELECT') { el.value = [...el.options].find(o => o.text === text || o.value === text)?.value ?? text; }
@@ -87,7 +87,7 @@ extension AppDelegate {
                   let c; try { c = document.querySelectorAll(a).length; } catch (e) { return 'error: ' + a + " isn't a CSS selector"; }
                   return String(c) === b ? 'ok' : 'error: expected ' + b + ' matching ' + a + ', there ' + (c === 1 ? 'is ' : 'are ') + c;
                 }
-                const el = find(a); if (!el) return 'error: nothing matches ' + a;
+                const el = find(a); if (!el) return 'error: nothing matches ' + a + closest(a);
                 const v = 'value' in el ? String(el.value) : (el.innerText || '').trim();
                 return v === b ? 'ok' : 'error: expected ' + a + ' to be ' + JSON.stringify(b) + ", it's " + JSON.stringify(v);
                 """, args: ["kind": arg(0), "a": arg(1), "b": arg(2)], timeout: 10, reply: reply)
@@ -137,6 +137,22 @@ extension AppDelegate {
               || all.find(e => norm(e.innerText || e.getAttribute('aria-label') || e.placeholder).includes(want)) || null;
           // A label means the field it names.
           return hit && hit.tagName === 'LABEL' ? (hit.control || hit.querySelector('input,textarea,select') || hit) : hit;
+        }
+        // '; did you mean "Log in"?' when a control's name is close to what was asked for (a label that changed).
+        function closest(t) {
+          const lev = (a, b) => { let p = [...Array(b.length + 1).keys()];
+            for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+            return p[b.length]; };
+          const norm = s => (s || '').replace(/\\s+/g, ' ').trim(), q = norm(t).toLowerCase();
+          const names = [...new Set([...document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[role=menuitem],label,summary')]
+            .map(e => norm(e.innerText || e.getAttribute('aria-label') || e.placeholder || (e.type === 'submit' ? e.value : ''))).filter(s => s && s.length < 60))].sort();
+          let best = null, score = 0;
+          for (const n of names) {
+            const l = n.toLowerCase(); if (l === q) continue;
+            const s = Math.max(1 - lev(q, l) / Math.max(q.length, l.length), (l.includes(q) || q.includes(l)) && Math.min(q.length, l.length) >= 3 ? 0.75 : 0);
+            if (s > score) { best = n; score = s; }
+          }
+          return score > 0.5 ? '; did you mean "' + best + '"?' : '';
         }
 
         """

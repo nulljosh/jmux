@@ -148,7 +148,7 @@ extension AppState {
             case .failure(let e): done(.failure(e))
             case .success(let ui):
                 guard let el = Sim.find(label, in: ui.els) else {
-                    return done(.failure(SimError("nothing called \"\(label)\" in \(a.name) (\(Mac.clickable(ui.els)))")))
+                    return done(.failure(SimError("nothing called \"\(label)\" in \(a.name) (\(Mac.clickable(ui.els)))\(Sim.closest(label, in: ui.els))")))
                 }
                 self?.macCall([cmd("\(a.pid):\(el.index)")]) { r in
                     if case .failure(let e) = r, e.message == "stale", retry { return self?.macOn(a, label, retry: false, cmd, done: done) ?? () }
@@ -291,7 +291,7 @@ extension AppDelegate {
                             let el = Sim.find(a, in: ui.els)
                             if gone, el == nil { return reply("gone") }
                             if !gone, let el { return reply("found \(el.title) at \(el.at)") }
-                            why = gone ? "\"\(a)\" still there" : "nothing called \"\(a)\" in \(app.name) (\(Mac.clickable(ui.els)))"
+                            why = gone ? "\"\(a)\" still there" : "nothing called \"\(a)\" in \(app.name) (\(Mac.clickable(ui.els)))\(Sim.closest(a, in: ui.els))"
                         case .failure(let e):
                             if e.message == Mac.untrusted { return reply("error: " + e.message) }
                             if gone, e.message.hasSuffix("has no windows open") { return reply("gone") }

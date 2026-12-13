@@ -111,6 +111,31 @@ enum Flow {
         return .success(script)
     }
 
+    /// The candidate closest to `q`, when it's close enough to be the same thing renamed ("Sign In" and
+    /// "Log In", "Continue" and "Continue to Payment"): edit distance, or one inside the other.
+    static func closest(_ q: String, _ candidates: [String]) -> String? {
+        func lev(_ a: [Character], _ b: [Character]) -> Int {
+            var p = Array(0...b.count)
+            for i in 1...max(a.count, 1) where !a.isEmpty {
+                var c = [i] + Array(repeating: 0, count: b.count)
+                for j in stride(from: 1, through: b.count, by: 1) { c[j] = min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)) }
+                p = c
+            }
+            return a.isEmpty ? b.count : p[b.count]
+        }
+        let want = q.lowercased().trimmingCharacters(in: .whitespaces)
+        guard !want.isEmpty else { return nil }
+        var best: String?, score = 0.0
+        for c in candidates {
+            let l = c.lowercased()
+            if l == want || l.count > 60 { continue }
+            var s = 1 - Double(lev(Array(want), Array(l))) / Double(max(want.count, l.count))
+            if (l.contains(want) || want.contains(l)) && min(l.count, want.count) >= 3 { s = max(s, 0.75) }
+            if s > score { best = c; score = s }
+        }
+        return score > 0.5 ? best : nil
+    }
+
     /// The CLI's environment, as NAME=value lines joined by \u{1F}.
     static func env(_ s: String) -> [String: String] {
         var e: [String: String] = [:]
@@ -444,6 +469,8 @@ extension AppDelegate {
             }
         }
         switch sub {
+        case "fix": // fix <file> <pane> <env>: run it; where a step missed a renamed label, rewrite the line and run again
+            flowFix(file, pane: pane, env: Flow.env(f.count > 4 ? f[4] : ""), changes: [], reply: reply)
         case "run": // run <file> <pane> <env: NAME=value lines, \u{1F}-separated>
             flowRun(file, pane: pane, env: Flow.env(f.count > 4 ? f[4] : ""), reply: reply)
         case "steps":
@@ -479,7 +506,7 @@ extension AppDelegate {
             flowTest(paths, pane: pane, junit: f.count > 4 ? f[4] : "", out: f.count > 5 ? f[5] : "",
                      base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", env: Flow.env(f.count > 8 ? f[8] : ""), reply: reply)
         default:
-            reply("error: flow run <file> | save <file> | steps | record | stop [file] | test <files>")
+            reply("error: flow run <file> | fix <file> | save <file> | steps | record | stop [file] | test <files>")
         }
     }
 
@@ -567,6 +594,42 @@ extension AppDelegate {
     }
 
     /// Run a flow's steps in order; stop at the first that fails, with a screenshot.
+    /// `jmux flow fix`: run the flow; when a step missed a label and something close is there ("did you
+    /// mean"), put that in the line and run again, up to 10 times. Lines that use ${NAME} or live in an
+    /// included flow are left for a person.
+    func flowFix(_ path: String, pane: String, env: [String: String], changes: [String], reply: @escaping (String) -> Void) {
+        flowRun(path, pane: pane, env: env) { [weak self] r in
+            let lines = r.components(separatedBy: "\n")
+            func finish(_ note: String? = nil) {
+                let head = changes.isEmpty ? ["nothing to fix"] : changes
+                reply((head + (note.map { [$0] } ?? []) + lines).joined(separator: "\n"))
+            }
+            guard let fail = lines.last, fail.hasPrefix("FAIL at step"),
+                  let why = lines.first(where: { $0.contains("; did you mean \"") }),
+                  let ln = fail.range(of: #"\(line (\d+)\)"#, options: .regularExpression).flatMap({ Int(fail[$0].dropFirst(6).dropLast()) }),
+                  changes.count < 10 else { return finish() }
+            // What it looked for, and what's there now.
+            let new = String(why[why.range(of: "; did you mean \"")!.upperBound...].dropLast(2))
+            var old = ""
+            if let r = why.range(of: #"nothing called "[^"]*""#, options: .regularExpression) { old = String(why[r].dropFirst(16).dropLast()) }
+            else if let a = why.range(of: "nothing matches "), let b = why.range(of: "; did you mean") { old = String(why[a.upperBound..<b.lowerBound]) }
+            guard !old.isEmpty, var text = try? String(contentsOfFile: path, encoding: .utf8) else { return finish() }
+            var rows = text.components(separatedBy: "\n")
+            guard rows.indices.contains(ln - 1) else { return finish() }
+            let row = rows[ln - 1]
+            guard case .success(var w) = Flow.words(row.trimmingCharacters(in: .whitespaces)), let i = w.lastIndex(of: old) else {
+                return finish("can't fix line \(ln) by itself (it uses ${…} or an included flow): \"\(old)\" is now \"\(new)\"")
+            }
+            w[i] = new
+            let indent = String(row.prefix { $0 == " " || $0 == "\t" })
+            let fixed = indent + w.map(Flow.quote).joined(separator: " ")
+            rows[ln - 1] = fixed
+            text = rows.joined(separator: "\n")
+            guard (try? text.write(toFile: path, atomically: true, encoding: .utf8)) != nil else { return finish("can't write \(path)") }
+            self?.flowFix(path, pane: pane, env: env, changes: changes + ["line \(ln): \(row.trimmingCharacters(in: .whitespaces)) → \(fixed.trimmingCharacters(in: .whitespaces))"], reply: reply)
+        }
+    }
+
     func flowRun(_ path: String, pane: String, env: [String: String] = [:], reply: @escaping (String) -> Void) {
         guard !path.isEmpty, FileManager.default.isReadableFile(atPath: path) else { return reply("error: can't read \(path.isEmpty ? "the flow" : path)") }
         // Reading the Keychain can wait on a prompt: off the main thread.
@@ -613,6 +676,7 @@ extension AppDelegate {
                 }
                 out.append("✗ \(i + 1) \(s.text)")
                 out.append("    " + hide(r.hasPrefix("error: ") ? String(r.dropFirst(7)) : r))
+                if r.contains("; did you mean \"") { out.append("    jmux flow fix \(Flow.quote((path as NSString).lastPathComponent)) puts that in the flow") }
                 // A picture of where it stopped.
                 let df = DateFormatter(); df.dateFormat = "yyyyMMdd-HHmmss"
                 let dir = st.supportDir.appendingPathComponent("flows")

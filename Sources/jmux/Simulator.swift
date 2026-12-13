@@ -237,6 +237,12 @@ enum Sim {
     }
 
     /// For an error: what can be tapped on screen.
+    /// "; did you mean "Log In"?" when a name on screen is close to the one asked for (a label that changed).
+    static func closest(_ q: String, in els: [SimElement]) -> String {
+        let names = Set(els.filter { $0.depth > 0 && $0.shown && !$0.name.isEmpty }.map(\.name)).sorted()
+        return Flow.closest(q, names).map { "; did you mean \"\($0)\"?" } ?? ""
+    }
+
     static func tappable(_ els: [SimElement]) -> String {
         let names = els.filter { $0.depth > 0 && $0.shown && actionable.contains($0.role) && !$0.name.isEmpty }.map(\.name)
         return names.isEmpty ? "nothing to tap on screen" : "on screen: " + names.prefix(12).joined(separator: ", ")
@@ -538,7 +544,7 @@ extension AppState {
                 case .failure(let e): done(.failure(e))
                 case .success(let ui):
                     guard let el = Sim.find(label, in: ui.els) else {
-                        return done(.failure(SimError("nothing called \"\(label)\" on screen (\(Sim.tappable(ui.els)))")))
+                        return done(.failure(SimError("nothing called \"\(label)\" on screen (\(Sim.tappable(ui.els)))\(Sim.closest(label, in: ui.els))")))
                     }
                     let still = last.map { abs($0.minX - el.frame.minX) < 1 && abs($0.minY - el.frame.minY) < 1 && abs($0.width - el.frame.width) < 1 } ?? false
                     if still || Date() >= deadline { return self.simTapAt(udid, el, size: ui.size, done: done) }
@@ -777,7 +783,7 @@ extension AppDelegate {
                             let el = Sim.find(a, in: ui.els)
                             if gone, el == nil { return reply("gone") }
                             if !gone, let el { return reply("found \(el.title) at \(el.at)") }
-                            why = gone ? "\"\(a)\" still on screen" : "nothing called \"\(a)\" (\(Sim.tappable(ui.els)))"
+                            why = gone ? "\"\(a)\" still on screen" : "nothing called \"\(a)\" (\(Sim.tappable(ui.els)))\(Sim.closest(a, in: ui.els))"
                         case .failure(let e): why = e.message
                         }
                         guard Date() < deadline else { return reply("error: after \(Int(secs))s, \(why)") }

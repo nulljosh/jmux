@@ -83,6 +83,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 25.0.0 | Any language: `jmux run <file>` picks its tool by extension (about 50 languages), jmux.json runners or shebang, in a reused pane; pages, Markdown and flows open the right way; `jmux repl <lang>` keeps a REPL pane per language | done |
 | 26.0.0 | Web steps in flows: `browser open`, `click`, `fill`, `press`, `wait`, `back`, `reload` and `screenshot` replay and check like sim and mac steps; labels find their fields; an agent's browser steps save as a flow; `jmux test` runs web flows with no simulator | done |
 | 27.0.0 | The flow language: `set` and `${NAME}` (else the environment), `secret` from the Keychain (hidden in output), `include`, `repeat N … end`, and `expect text|value|count` for the browser and the simulator, from flows and the CLI | done |
+| 28.0.0 | Flow repair: a missed label names the closest match on the simulator, a Mac app or a page; `jmux flow fix` rewrites the line and runs again until it passes | done |
 
 ## Toward v100 (big bets)
 
@@ -106,7 +107,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 |---|---|
 | ~~26~~ | ~~Web steps in flows: `browser open`, `click`, `fill`, `wait`, so one flow covers a web page, the iPhone app and a Mac app~~ (shipped) |
 | ~~27~~ | ~~Flow language: `expect` (text, value, count), variables and `${ENV}`, secrets from the Keychain, `include other.flow`, `repeat`~~ (shipped) |
-| 28 | Flow repair: when a step misses because a label changed, name the closest match; `jmux flow fix` rewrites the line |
+| ~~28~~ | ~~Flow repair: when a step misses because a label changed, name the closest match; `jmux flow fix` rewrites the line~~ (shipped) |
 | 29 | Device matrix: `jmux test --devices "SE, Pro Max, iPad"` plus dark mode and large text, in parallel, with a contact sheet of every screen |
 | 30 | Accessibility audit: `jmux sim audit` finds unlabeled buttons, tap targets under 44 points and low-contrast text, as flow steps too |
 | 31 | App Store screenshots: flows run per required size with a clean status bar, captions and frames, uploaded with `asc` |

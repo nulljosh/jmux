@@ -1324,6 +1324,7 @@ RF=$($CLI events --once --since $EH | grep flow-saved | cut -f5)
 check "the pane's Record and Stop save to the workspace's flows folder" "$RF|$(grep -v '^#' "$RF" 2>/dev/null)" '/flows/recording-[0-9-]*\.flow|sim tap Email$'
 rm -f "${RF:?}"; rmdir "$(dirname "$RF")" 2>/dev/null
 check "sim expect checks the simulator's screen: text, how many" "$({ $CLI sim expect text Email; $CLI sim expect count Nope 1; echo "rc=$?"; } | tr '\n' '~')" '^ok~error: expected 1 called "Nope", there are 0~rc=1~$'
+check "a missed label on the simulator names the closest one" "$($CLI sim tap "Scan Codes" 2>&1)" 'nothing called "Scan Codes" on screen (on screen: [^)]*); did you mean "Scan Code"?$'
 $CLI sim close >/dev/null
 
 # 23.0: visual checks: sim match compares the screen with a saved picture, leaving out the status bar; a diff when it changed
@@ -1434,6 +1435,15 @@ check "browser expect works from the command line too, and exits 1 when it doesn
 AQ=$(rpane '▶ hello.c')
 JMUX_PANE_ID=$AQ $CLI browser expect text clicked >/dev/null; JMUX_PANE_ID=$AQ $CLI browser expect value Email 'not it' >/dev/null
 check "an agent's checks save into its flow too" "$(JMUX_PANE_ID=$AQ $CLI flow steps | tr '\n' '~')" '^browser expect text clicked~$'
+
+# 28.0: flow repair: a missed label names the closest one there; jmux flow fix rewrites the line and runs it again
+mkdir -p "$DIR/ff"; cp "$DIR/page.html" "$DIR/ff/"
+printf 'browser open page.html\nbrowser click "Press it"\n' > "$DIR/ff/miss.flow"
+check "a missed label names the closest one on the page, and how to fix the flow" "$($CLI flow run "$DIR/ff/miss.flow" | tr '\n' '~' | sed 's/ · screenshot.*//')" '^✓ 1 browser open page.html~✗ 2 browser click "Press it"~    nothing matches Press it; did you mean "Press me"?~    jmux flow fix miss.flow puts that in the flow~FAIL at step 2 of 2 (line 2)$'
+printf '# Press it\nbrowser open page.html\n  browser click "Press it"\nbrowser expect text clicked\n' > "$DIR/ff/fix.flow"
+check "jmux flow fix rewrites the line and runs the flow again" "$($CLI flow fix "$DIR/ff/fix.flow" | tr '\n' '~')|$(sed -n 3p "$DIR/ff/fix.flow")|$($CLI flow fix "$DIR/ff/fix.flow" >/dev/null; echo $?)" '^line 3: browser click "Press it" → browser click "Press me"~✓ 1 browser open page.html~✓ 2 browser click "Press me"~✓ 3 browser expect text clicked~PASS 3/3 steps in [0-9.]*s~|  browser click "Press me"|0$'
+printf 'browser click Zebra\n' > "$DIR/ff/far.flow"; printf 'set B "Press it"\nbrowser click ${B}\n' > "$DIR/ff/var.flow"
+check "...and leaves alone what it can't be sure of" "$($CLI flow fix "$DIR/ff/far.flow" | head -3 | tr '\n' '~')$($CLI flow fix "$DIR/ff/far.flow" >/dev/null; echo $?)|$($CLI flow fix "$DIR/ff/var.flow" | sed -n 2p)" '^nothing to fix~✗ 1 browser click Zebra~    nothing matches Zebra~1|can.t fix line 2 by itself (it uses ${…} or an included flow): "Press it" is now "Press me"$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
