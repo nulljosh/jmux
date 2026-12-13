@@ -486,6 +486,8 @@ extension AppDelegate {
             }
         }
         switch sub {
+        case "gen": // gen <goal> <out file> <pane>: explore the app by name and save a flow that gets there
+            flowGen(file, out: pane, pane: f.count > 4 ? f[4] : "", reply: reply)
         case "fix": // fix <file> <pane> <env>: run it; where a step missed a renamed label, rewrite the line and run again
             flowFix(file, pane: pane, env: Flow.env(f.count > 4 ? f[4] : ""), changes: [], reply: reply)
         case "run": // run <file> <pane> <env: NAME=value lines, \u{1F}-separated>

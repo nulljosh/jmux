@@ -90,6 +90,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 32.0.0 | Logs and crashes: `jmux sim log` streams the apps' log in a pane, `jmux sim crashes` reads crash reports with function, file and line, and a failing flow step names the crash | done |
 | 33.0.0 | Network: `jmux sim net` logs the app's requests in a pane and passes them to an upstream; `jmux sim mock` and a flow's `mock` step answer routes from files; apps get the address as JMUX_API | done |
 | 34.0.0 | Performance: `jmux sim perf` times the first screen and reads memory; `perf launch < 2s` and `perf memory < 300MB` flow steps fail the build over budget (frame drops need Instruments, not done) | done |
+| 35.0.0 | Flows from a sentence: `jmux flow gen "sign up and open settings"` searches the app by name (three taps deep, fields filled, no destructive taps), saves the flow and replays it | done |
 
 ## Toward v100 (big bets)
 
@@ -120,7 +121,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 | ~~32~~ | ~~Logs and crashes: a pane with the app's log stream and symbolicated crashes, linked to the flow step that caused them~~ (shipped) |
 | ~~33~~ | ~~Network: watch the simulator's HTTP traffic in a pane; `mock GET /api/user user.json` in a flow~~ (shipped) |
 | ~~34~~ | ~~Performance: launch time, memory and frame drops from a flow run, with budgets that fail the build~~ (shipped, without frame drops) |
-| 35 | Agents write flows: `jmux flow gen "sign up and open settings"` explores the app by name and saves a flow that passes |
+| ~~35~~ | ~~Agents write flows: `jmux flow gen "sign up and open settings"` explores the app by name and saves a flow that passes~~ (shipped) |
 | 36 | Localization: run flows in other languages and pseudo-locales; flag clipped and overlapping text from the screenshots |
 | 37 | Android emulator pane with the same verbs (`jmux emu tap "Sign in"`), through adb and the UI dump; runs in CI and on the M4 |
 | 38 | Real iPhones over USB and Wi-Fi with devicectl: install, launch, screenshots, logs; taps through a test runner |

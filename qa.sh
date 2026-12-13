@@ -1083,7 +1083,7 @@ case "$1 $2" in
       content_size) if [ -n "$5" ]; then echo "$5" > "$Q/textsize"; else cat "$Q/textsize" 2>/dev/null || echo large; fi ;;
       *) if [ -n "$5" ]; then echo "$5" > "$Q/appearance"; else cat "$Q/appearance" 2>/dev/null || echo light; fi ;;
     esac ;;
-  "simctl launch") [ -n "$SIMCTL_CHILD_JMUX_API" ] && echo "launch env JMUX_API=$SIMCTL_CHILD_JMUX_API" >> "$Q/xcrun.log"; echo "com.example.demo: 4242" ;;
+  "simctl launch") [ -f "$Q/nav/HOME.json" ] && cp "$Q/nav/HOME.json" "$Q/ui.json"; [ -n "$SIMCTL_CHILD_JMUX_API" ] && echo "launch env JMUX_API=$SIMCTL_CHILD_JMUX_API" >> "$Q/xcrun.log"; echo "com.example.demo: 4242" ;;
   "simctl spawn") printf '4242\t0\tUIKitApplication:com.example.demo[00b6][rb-legacy]\n' ;;
   "simctl "*) ;;
   "xcodebuild -list") echo '{"project":{"name":"Demo","schemes":["DemoTests","Demo"]}}' ;;
@@ -1147,7 +1147,21 @@ echo "$1" >> "$Q/hid-starts.log"; echo "ready 1179 2556 3"
 while IFS= read -r l; do
   if [ "$l" = ui ]; then
     if [ -f "$Q/UIFAIL" ]; then echo "soft no app on screen answered (is the simulator still starting?)"; else echo "ok $(cat "$Q/ui.json" 2>/dev/null || echo '[]')"; fi
-  else echo "$l" >> "$Q/hid.log"; echo ok; fi
+  else
+    echo "$l" >> "$Q/hid.log"
+    # A fake app with screens (35.0): a tap on a named element whose screen is in nav/ goes there.
+    case "$l" in "tap "*) [ -d "$Q/nav" ] && python3 - "$Q" "$l" <<'PY'
+import json, os, sys
+q, w = sys.argv[1], sys.argv[2].split()
+x, y = float(w[1]) * 393, float(w[2]) * 852
+els = json.load(open(q + "/ui.json"))
+hit = [e for e in els if e.get("depth", 0) > 0 and e["frame"][0] <= x <= e["frame"][0] + e["frame"][2] and e["frame"][1] <= y <= e["frame"][1] + e["frame"][3]]
+f = os.path.join(q, "nav", hit[-1]["label"] + ".json") if hit else ""
+if f and os.path.exists(f): open(q + "/ui.json", "w").write(open(f).read())
+PY
+      ;; esac
+    echo ok
+  fi
 done
 HID
 chmod +x "$DIR/simhid"; : > "$DIR/hid.log"
@@ -1540,6 +1554,25 @@ printf '# budgets\nperf launch < 5s\nperf memory < 200MB\n' > "$DIR/qaflows/perf
 check "a flow's perf steps pass under budget" "$($CLI flow run "$DIR/qaflows/perf.flow" | tail -1 | sed 's/ in [0-9.]*s$//')" '^PASS 2/2 steps$'
 printf 'perf memory < 100MB\n' > "$DIR/qaflows/perf2.flow"
 check "...and fail the flow over it, saying by how much" "$($CLI flow run "$DIR/qaflows/perf2.flow" | sed -n 1,2p | tr '\n' '~')" '^✗ 1 perf memory < 100MB~    memory 150 MB, over the 100 MB budget (com.example.demo)~$'
+
+# 35.0: flow gen: explore the app by the names on screen and save a flow that gets there, and passes
+mkdir -p "$DIR/nav"
+scr() { printf '[{"role":"Application","label":"Demo","value":"","id":"","frame":[0,0,393,852],"depth":0},%s]' "$2" > "$DIR/nav/$1.json"; }
+el() { printf '{"role":"%s","label":"%s","value":"","id":"","frame":[24,%s,345,44],"depth":1}' "$1" "$2" "$3"; }
+scr HOME "$(el StaticText Welcome 100),$(el Button 'Log in' 600),$(el Button 'Get started' 680)"
+scr 'Get started' "$(el StaticText 'Create your account' 100),$(el TextField Email 200),$(el SecureTextField Password 260),$(el Button 'Create account' 680)"
+scr 'Create account' "$(el StaticText Home 100),$(el Button 'Delete account' 600),$(el Button Settings 680)"
+scr Settings "$(el StaticText Settings 100),$(el StaticText Notifications 200)"
+scr 'Log in' "$(el StaticText 'Log in' 100),$(el Button Back 680)"
+cp "$DIR/nav/HOME.json" "$DIR/ui.json"
+GO=$(cd "$DIR" && "$JC" flow gen "sign up and open settings"); GS=$?
+check "flow gen finds the way by name, filling fields on the way, and saves it" "$(printf '%s' "$GO" | tr '\n' '~')|$GS" "^# sign up and open settings~sim tap \"Get started\"~sim fill Email test@example.com~sim fill Password \"Passw0rd!\"~sim tap \"Create account\"~sim tap Settings~sim wait Notifications~saved $DIR/flows/sign-up-and-open-settings.flow, and it passes|0\$"
+cp "$DIR/nav/HOME.json" "$DIR/ui.json"
+check "...the file is that flow, and it replays" "$(head -1 "$DIR/flows/sign-up-and-open-settings.flow")|$($CLI flow run "$DIR/flows/sign-up-and-open-settings.flow" | tail -1 | sed 's/ in [0-9.]*s$//')" '^# sign up and open settings|PASS 6/6 steps$'
+check "...and won't write over a flow that's there" "$(cd "$DIR" && "$JC" flow gen "sign up"  --out flows/sign-up-and-open-settings.flow; echo "rc=$?")" 'flows/sign-up-and-open-settings.flow is already there'
+check "...and never taps what loses work" "$(grep -c 'Delete' "$DIR/flows/sign-up-and-open-settings.flow")" '^0$'
+check "a goal it can't reach says so, with what it found" "$(cd "$DIR" && "$JC" flow gen "open billing" --out nope.flow; echo "rc=$?")" '^error: couldn.t find "billing" within three taps (tried [0-9]* paths). Steps so far:'
+rm -rf "$DIR/nav"
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

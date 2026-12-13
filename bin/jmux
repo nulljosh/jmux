@@ -515,12 +515,19 @@ EOF_T
     [ -n "$o" ] || o="$PWD/jmux-shots"; case "$o" in /*) ;; *) o="$PWD/$o" ;; esac
     JMUX_STORE=1 JMUX_STORE_UPLOAD="$upl" JMUX_STORE_APP="$app" JMUX_STORE_VERSION="$ver" \
       exec "$0" test "$@" --devices "${dv:-${JMUX_SHOTS_DEVICES:-iPhone 16 Pro Max, iPad Pro 13-inch (M4)}}" --appearance "$look" --out "$o" ;;
-  flow)    # jmux flow run <file.flow> | fix <file.flow> | save <file> | steps | record | stop [file]  (steps: sim, mac, browser, sleep)
+  flow)    # jmux flow run <file.flow> | gen "<goal>" [--out f] | fix <file.flow> | save <file> | steps | record | stop [file]  (steps: sim, mac, browser, sleep)
     case "${1:-steps}" in
       run)
         f=${2:?usage: jmux flow run <file.flow>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
         out=$(req flow run "$f" "${JMUX_PANE_ID:-}" "$(flowenv)"); printf '%s\n' "$out"
         case "$(printf '%s\n' "$out" | tail -1)" in PASS*) ;; *) exit 1 ;; esac ;;
+      gen) # jmux flow gen "sign up and open settings" [--out flows/signup.flow]
+        g=${2:?usage: jmux flow gen \"sign up and open settings\" [--out file.flow]}; o=""
+        [ "${3:-}" = --out ] && o=${4:?usage: --out <file.flow>}
+        [ -n "$o" ] || o="flows/$(printf '%s' "$g" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//').flow"
+        case "$o" in /*) ;; *) o="$PWD/$o" ;; esac
+        out=$(req flow gen "$g" "$o" "${JMUX_PANE_ID:-}"); printf '%s\n' "$out"
+        case "$(printf '%s\n' "$out" | tail -1)" in *"and it passes") ;; *) exit 1 ;; esac ;;
       fix) # run it; where a step missed a renamed label, rewrite the line and run again
         f=${2:?usage: jmux flow fix <file.flow>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
         out=$(req flow fix "$f" "${JMUX_PANE_ID:-}" "$(flowenv)"); printf '%s\n' "$out"
@@ -668,6 +675,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim crashes; jmux sim log   the simulator app's crash reports, with function and line; a pane streaming its log
   jmux sim net --upstream https://api.example.com; jmux sim mock GET /api/user user.json   the app's requests in a pane; answer some from files
   jmux sim perf launch --budget 2s; jmux sim perf memory --budget 300MB   time to first screen and memory, failing over budget
+  jmux flow gen "sign up and open settings"   explores the app by name, saves a flow that gets there and passes
   jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens

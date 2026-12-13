@@ -74,7 +74,8 @@ final class SocketServer {
                 once = true; box.reply = r; done.signal()
             }
         }
-        _ = done.wait(timeout: .now() + 65)
+        // flow gen restarts the app for each path it tries: give it ten minutes, everything else 65 s.
+        _ = done.wait(timeout: .now() + (fields.count > 1 && fields[0] == "flow" && fields[1] == "gen" ? 600 : 65))
         let reply = box.reply
         let out = Array((reply + "\n").utf8)
         _ = out.withUnsafeBytes { write(c, $0.baseAddress, out.count) }

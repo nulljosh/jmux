@@ -749,6 +749,17 @@ extension AppDelegate {
                     }
                 }
             }
+        case "relaunch": // relaunch [bundle id] [pane]: restart your app on the simulator (flow gen tries each path from the start)
+            target { u in
+                Sim.simctlAsync(["spawn", u, "launchctl", "list"]) { _, out, _ in
+                    guard let bid = a.isEmpty ? Perf.apps(out).first(where: { !$0.bid.hasPrefix("com.apple.") })?.bid : a else {
+                        return reply("error: no app of yours is running on this simulator (jmux sim run first)")
+                    }
+                    Sim.simctlAsync(["launch", "--terminate-running-process", u, bid]) { code, _, err in
+                        reply(code == 0 ? "ok \(bid)" : "error: couldn't launch \(bid): \(err.trimmingCharacters(in: .whitespacesAndNewlines))")
+                    }
+                }
+            }
         case "perf": // perf <launch|memory|""> [pane] <budget \u{1F} runs \u{1F} bundle id>
             let o = extra.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
             guard ["", "launch", "memory"].contains(a) else { return reply("error: sim perf measures launch or memory") }
