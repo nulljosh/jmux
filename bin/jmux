@@ -200,7 +200,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | crashes [minutes] | log [process] | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -635,6 +635,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux flow run login.flow     replay a flow: sim, mac and browser steps, one per line; stops at the first that fails, with a screenshot
   jmux flow fix login.flow     when a step missed a renamed label, put the new one in the flow and run it again
   jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)
+  jmux sim crashes; jmux sim log   the simulator app's crash reports, with function and line; a pane streaming its log
   jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens

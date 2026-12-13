@@ -15,6 +15,7 @@ export JMUX_APPEARANCE=dark   # light:/dark: themes pick the dark half, whatever
 export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
 # Flows read Keychain secrets through a stand-in security: items are files in $DIR/keychain.
 export JMUX_SECURITY="$DIR/security"
+export JMUX_CRASH_DIR="$DIR/crashes"; mkdir -p "$DIR/crashes"   # simulator crash reports land here, not in ~/Library
 printf '#!/bin/sh\necho "fake-claude $*"\n' > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
 printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
 cat > "$DIR/fake-ssh" <<FAKE
@@ -1487,6 +1488,20 @@ check "jmux shots saves each flow's last screen per device, raw and framed with 
 check "...with a clean status bar, and the framed copy isn't the raw one" "$(tail -n +$((XL + 1)) "$DIR/xcrun.log" | grep -c 'status_bar .* override --time 9:41')|$(cmp -s "$DIR/st/iphone-15-light/01-store.png" "$DIR/st/iphone-15-light/framed/01-store.png" || echo differs)" '^[1-9][0-9]*|differs$'
 check "...and --upload sends each device's framed shots with asc, by App Store size" "$(cat "$DIR/asc.log")" "^screenshots upload --app 123 --version 2.0 --path $DIR/st/iphone-15-light/framed --device-type IPHONE_61\$"
 check "...--upload needs the app and version" "$( { cd "$DIR" && "$OLDPWD/$CLI" shots t/store.flow --upload 2>&1; echo "rc=$?"; } | tr '\n' '~')" '^error: --upload needs --app and --version~rc=2~$'
+
+# 32.0: logs and crashes: a pane with the apps' log, crash reports read with where they happened, and a failing flow step that names its crash
+SA=AAAAAAAA-0000-4000-8000-000000000001
+check "sim crashes with none says so" "$($CLI sim crashes)" '^no app crashes on this simulator in the last 60 minutes$'
+ips() { printf '{"app_name":"Demo","bundleID":"com.example.demo"}\n{"procPath":"/Users/x/Library/Developer/CoreSimulator/Devices/%s/data/Containers/Bundle/Application/1/Demo.app/Demo","exception":{"type":"EXC_BREAKPOINT","signal":"SIGTRAP"},"asi":{"libswiftCore.dylib":["Demo/ViewController.swift:42: Fatal error: Unexpectedly found nil"]},"faultingThread":0,"usedImages":[{"path":"/usr/lib/libswiftCore.dylib"},{"path":"/Users/x/Library/Developer/CoreSimulator/Devices/%s/data/Containers/Bundle/Application/1/Demo.app/Demo"}],"threads":[{"triggered":true,"frames":[{"imageIndex":0,"symbol":"_assertionFailure"},{"imageIndex":1,"symbol":"ViewController.tap(_:)","sourceFile":"ViewController.swift","sourceLine":42}]}]}\n' "$2" "$2" > "$DIR/crashes/$1.ips"; }
+ips demo-1 "$SA"; ips other-1 BBBBBBBB-0000-4000-8000-000000000002
+check "...and lists this simulator's crashes with the function, file and line, and Swift's message" "$($CLI sim crashes | head -1 | cut -c11-)" '^Demo crashed: EXC_BREAKPOINT (SIGTRAP) in ViewController.tap(_:) at ViewController.swift:42 · Demo/ViewController.swift:42: Fatal error: Unexpectedly found nil$'
+check "...only this simulator's" "$($CLI sim crashes | grep -c crashed)" '^1$'
+printf 'sim wait Nope --timeout 1\n' > "$DIR/qaflows/crash.flow"; ips demo-2 "$SA"
+check "a flow step that fails after the app crashed says where it crashed" "$($CLI flow run "$DIR/qaflows/crash.flow" | sed -n 3,4p | tr '\n' '~')" "^    the app crashed during the flow: Demo crashed: EXC_BREAKPOINT (SIGTRAP) in ViewController.tap(_:) at ViewController.swift:42 · .*~    report: $DIR/crashes/demo-[12].ips~\$"
+rm -f "$DIR/crashes/"*.ips
+LO=$($CLI sim log Demo); LP=$(printf '%s' "$LO" | awk '{print $NF}'); sleep 4
+LT=$($CLI read "$LP" | tr -cd '\11\40-\176')   # the pane's text, wrapped lines joined
+check "sim log streams the apps' log in a pane of its own" "$LO|$(printf '%s' "$LT" | grep -c "simctl spawn $SA log stream --style compact --level debug --predicate 'processImagePath CONTAINS \"/Containers/Bundle/Application/\" AND process == \"Demo\"'.*UIKitApplication:com.example.demo")" '^streaming the log in pane [0-9A-F-]*|1$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

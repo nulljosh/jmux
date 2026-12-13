@@ -749,6 +749,23 @@ extension AppDelegate {
                     }
                 }
             }
+        case "crashes": // [minutes]: simulator app crashes in that long (default 60), with where they happened
+            let mins = Double(a) ?? 60
+            target { u in
+                let cs = Crashes.recent(since: Date().addingTimeInterval(-mins * 60), udid: u)
+                let df = DateFormatter(); df.dateFormat = "HH:mm:ss"
+                reply(cs.isEmpty ? "no app crashes on this simulator in the last \(Int(mins)) minutes"
+                      : cs.map { "\(df.string(from: $0.when))  \($0.summary)\n          \($0.file)" }.joined(separator: "\n"))
+            }
+        case "log": // [process]: a pane streaming the log of the apps you installed (not the system's)
+            target { u in
+                guard let run = st.runPane("log", cwd: NSHomeDirectory()) else { return reply("error: no window for a log pane") }
+                var pred = "processImagePath CONTAINS \"/Containers/Bundle/Application/\""
+                if !a.isEmpty { pred += " AND process == \"\(a.replacingOccurrences(of: "\"", with: ""))\"" }
+                let cmd = "'\(Sim.xcrun)' simctl spawn \(u) log stream --style compact --level debug --predicate '\(pred)'\n"
+                if run.fresh { st.sendWhenReady(run.pane, cmd) } else { run.pane.view.term.send(txt: "\u{3}"); st.sendWhenReady(run.pane, cmd) }
+                reply("streaming the log in pane \(run.pane.id)")
+            }
         case "textsize": // default | large | huge | a simctl content size; nothing: what it is now
             target { u in
                 guard !a.isEmpty else { return Sim.simctlAsync(["ui", u, "content_size"]) { _, o, _ in reply(o.trimmingCharacters(in: .whitespacesAndNewlines)) } }

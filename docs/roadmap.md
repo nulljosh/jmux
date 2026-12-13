@@ -87,6 +87,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 29.0.0 | Device matrix: `jmux test --devices --appearance --text` runs every flow on every setup (one at a time; parallel waits for a Mac with the memory for it), `jmux sim textsize`, a contact sheet of every screen, one JUnit report with a suite per setup | done |
 | 30.0.0 | Accessibility audit: `jmux sim audit` finds unlabeled controls, tap targets under 44 points and low-contrast text (WCAG AA from the screenshot), exits 1, and is a flow step | done |
 | 31.0.0 | App Store screenshots: `jmux shots` runs flows per device with a clean status bar, saves each last screen at its App Store size plus a framed, captioned copy, and uploads with `asc` | done |
+| 32.0.0 | Logs and crashes: `jmux sim log` streams the apps' log in a pane, `jmux sim crashes` reads crash reports with function, file and line, and a failing flow step names the crash | done |
 
 ## Toward v100 (big bets)
 
@@ -114,7 +115,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 | ~~29~~ | ~~Device matrix: `jmux test --devices "SE, Pro Max, iPad"` plus dark mode and large text, in parallel, with a contact sheet of every screen~~ (shipped, one setup at a time) |
 | ~~30~~ | ~~Accessibility audit: `jmux sim audit` finds unlabeled buttons, tap targets under 44 points and low-contrast text, as flow steps too~~ (shipped) |
 | ~~31~~ | ~~App Store screenshots: flows run per required size with a clean status bar, captions and frames, uploaded with `asc`~~ (shipped) |
-| 32 | Logs and crashes: a pane with the app's log stream and symbolicated crashes, linked to the flow step that caused them |
+| ~~32~~ | ~~Logs and crashes: a pane with the app's log stream and symbolicated crashes, linked to the flow step that caused them~~ (shipped) |
 | 33 | Network: watch the simulator's HTTP traffic in a pane; `mock GET /api/user user.json` in a flow |
 | 34 | Performance: launch time, memory and frame drops from a flow run, with budgets that fail the build |
 | 35 | Agents write flows: `jmux flow gen "sign up and open settings"` explores the app by name and saves a flow that passes |

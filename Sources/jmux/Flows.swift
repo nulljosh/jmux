@@ -683,6 +683,11 @@ extension AppDelegate {
                 }
                 out.append("✗ \(i + 1) \(s.text)")
                 out.append("    " + hide(r.hasPrefix("error: ") ? String(r.dropFirst(7)) : r))
+                // A step that failed because the app crashed says where.
+                if s.req[0] == "sim", let c = Crashes.recent(since: start.addingTimeInterval(-2)).first {
+                    out.append("    the app crashed during the flow: \(c.summary)")
+                    out.append("    report: \(c.file)")
+                }
                 if r.contains("; did you mean \"") { out.append("    jmux flow fix \(Flow.quote((path as NSString).lastPathComponent)) puts that in the flow") }
                 // A picture of where it stopped.
                 let df = DateFormatter(); df.dateFormat = "yyyyMMdd-HHmmss"
