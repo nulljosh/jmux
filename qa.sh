@@ -1539,6 +1539,8 @@ check "...as it happens" "$($CLI read "$NP" | tr -cd '\11\12\40-\176' | grep -c 
 rm -f "$DIR/Demo/BROKEN"   # 18.0 left it failing to build
 SR=$(cd "$DIR/Demo" && JMUX_SIM_SETTLE=0 "$JC" sim run)
 check "sim run hands the app the server's address as JMUX_API" "$(grep -c "^launch env JMUX_API=$U\$" "$DIR/xcrun.log")" '^[1-9]'
+NB=$(grep -c "^launch env JMUX_API=" "$DIR/xcrun.log"); RL=$($CLI sim relaunch)
+check "...and keeps it when jmux restarts the app (relaunch, flow gen, perf)" "$RL|$(( $(grep -c "^launch env JMUX_API=$U\$" "$DIR/xcrun.log") - NB ))" '^ok [a-z.]*|1$'
 check "sim net stop closes it and forgets the mocks" "$($CLI sim net stop)|$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$U/api/user")|$($CLI sim mock list)" '^ok|000|no mocks$'
 
 # 34.0: performance: time to the first screen and memory, with budgets that fail a flow

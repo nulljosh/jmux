@@ -91,6 +91,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 33.0.0 | Network: `jmux sim net` logs the app's requests in a pane and passes them to an upstream; `jmux sim mock` and a flow's `mock` step answer routes from files; apps get the address as JMUX_API | done |
 | 34.0.0 | Performance: `jmux sim perf` times the first screen and reads memory; `perf launch < 2s` and `perf memory < 300MB` flow steps fail the build over budget (frame drops need Instruments, not done) | done |
 | 35.0.0 | Flows from a sentence: `jmux flow gen "sign up and open settings"` searches the app by name (three taps deep, fields filled, no destructive taps), saves the flow and replays it | done |
+| 35.1.0 | Restarts keep the mock server: every launch jmux makes passes `JMUX_API`; `jmux sim relaunch` on the CLI | done |
 
 ## Toward v100 (big bets)
 

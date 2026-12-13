@@ -100,7 +100,10 @@ enum Sim {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: xcrun)
         p.arguments = ["simctl"] + args
-        p.environment = env
+        var pe = env
+        // With `jmux sim net` up, every launch (sim run, relaunch, flow gen, perf) hands the app its address.
+        if args.first == "launch", let url = MockServer.shared.url { pe["SIMCTL_CHILD_JMUX_API"] = url }
+        p.environment = pe
         let out = Pipe(), err = Pipe()
         p.standardOutput = out; p.standardError = err
         guard (try? p.run()) != nil else { return (-1, "", "can't run \(xcrun)") }

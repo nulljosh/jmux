@@ -287,6 +287,9 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
         out=$(req sim perf "$what" "${JMUX_PANE_ID:-}" "$budget$(printf '\037')$runs$(printf '\037')$app"); printf '%s\n' "$out"
         case "$out" in error*|*"
 error"*) exit 1 ;; esac ;;
+      relaunch)  # jmux sim relaunch [bundle id]: restart your app (keeps jmux sim net's address)
+        out=$(req sim relaunch "${2:-}" "${JMUX_PANE_ID:-}"); printf '%s\n' "$out"
+        case "$out" in error*) exit 1 ;; esac ;;
       net)   # jmux sim net [--upstream https://api.example.com] [--port 8765] | stop
         shift; up=""; port=""
         while [ $# -gt 0 ]; do case "$1" in
@@ -674,6 +677,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)
   jmux sim crashes; jmux sim log   the simulator app's crash reports, with function and line; a pane streaming its log
   jmux sim net --upstream https://api.example.com; jmux sim mock GET /api/user user.json   the app's requests in a pane; answer some from files
+  jmux sim relaunch [bundle id]   restart your app on the simulator, still talking to jmux sim net
   jmux sim perf launch --budget 2s; jmux sim perf memory --budget 300MB   time to first screen and memory, failing over budget
   jmux flow gen "sign up and open settings"   explores the app by name, saves a flow that gets there and passes
   jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
