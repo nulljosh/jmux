@@ -1,15 +1,8 @@
 <p align="center"><img src="docs/icon.png" width="80" alt="jmux icon"></p>
 
-<p align="center">
-<a href="https://github.com/nulljosh/jmux/actions/workflows/ci.yml"><img src="https://github.com/nulljosh/jmux/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS 13+">
-<img src="https://img.shields.io/badge/iOS-16%2B-black?logo=apple" alt="iOS 16+">
-<img src="https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift 5.9">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
-<a href="https://github.com/nulljosh/jmux/releases/latest"><img src="https://img.shields.io/github/v/release/nulljosh/jmux" alt="Release"></a>
-</p>
+<p align="center"><a href="https://github.com/nulljosh/jmux/actions/workflows/ci.yml"><img src="https://github.com/nulljosh/jmux/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="https://github.com/nulljosh/jmux/releases/latest"><img src="https://img.shields.io/github/v/release/nulljosh/jmux" alt="Release"></a></p>
 
-<p align="center"><b>Every agent. One window.</b> A vertical-tab terminal that tells you which coding agent needs you.<br>Native AppKit + SwiftUI on <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. No Electron.</p>
+<p align="center"><b>Every agent. One window.</b><br>A Mac terminal that tells you which coding agent needs you.</p>
 
 <p align="center"><img src="site/img/hero.png" alt="jmux with four workspaces in the sidebar: a pinned one where an agent is working beside a review of its diff and a test watcher, two grouped under acme-web, and one in orange that needs you"></p>
 
