@@ -649,6 +649,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         taskAgentChanged(p, s)
         planAgentChanged(p, s)
         emit(s?.rawValue ?? "off", pane: p, detail: s == .blocked ? (p.workspace?.lastNote?.body ?? "") : (p.status ?? ""))
+        if s == nil || s == .working { p.event = nil }  // a new turn: what it asked before is answered
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
@@ -666,10 +667,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     }
 
     /// The last thing a pane's agent reported, for telling a permission prompt from a long build.
-    func lastEvent(_ p: Pane) -> String {
-        if let n = notes.first(where: { $0.pane === p }) { return (n.body.isEmpty ? n.title : n.body).replacingOccurrences(of: "\n", with: " ") }
-        return p.status ?? ""
-    }
+    /// Not the pane's newest note: a command finishing in the shell makes those too.
+    func lastEvent(_ p: Pane) -> String { (p.event ?? p.status ?? "").replacingOccurrences(of: "\n", with: " ") }
 
     /// Every agent, the ones that need you first and the longest wait on top.
     var agentsByUrgency: [Pane] {

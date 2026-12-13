@@ -49,6 +49,8 @@ final class Pane: ObservableObject, Identifiable {
     var lastOutput: Date?
     var lastTyped: Date?
     var outputBytes = 0
+    /// The last thing the agent itself reported, through a hook or `jmux notify`.
+    var event: String?
     /// When the agent entered the state it's in.
     var agentSince: Date?
     /// When the agent last went idle; nil while it works.

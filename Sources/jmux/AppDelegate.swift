@@ -114,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "notify": // notify <title> <body> [pane]
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
             state.notify(pane: p, title: arg(1) ?? "", body: arg(2) ?? "")
+            p.event = arg(2).flatMap { $0.isEmpty ? nil : $0 } ?? arg(1)
             return "ok"
         case "agent": // agent [working|blocked|idle|off] [pane]: set it, or with no state print it
             guard let p = targetPane(arg(2)) else { return "error: no pane" }
