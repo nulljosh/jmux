@@ -1,15 +1,11 @@
 #!/bin/sh
-# scripts/release.sh <version> <roadmap row #> <message>: bump Info.plist, mark the roadmap row done, commit, tag.
+# scripts/release.sh: build the version in Info.plist for both chips, notarize it and publish the GitHub release.
+# Run it from a clean main that CI or ./qa.sh has passed.
 set -e
 cd "$(dirname "$0")/.."
-v=$1; row=$2; msg=$3
-build=$(( $(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Resources/Info.plist) + 1 ))
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $v" -c "Set :CFBundleVersion $build" Resources/Info.plist
-[ -n "$row" ] && sed -i '' -E "s/^(\| $row \|.*)\| todo \|$/\1| done |/" docs/roadmap.md
-git add -A
-git commit -q -m "$v: $msg
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01DJE7E3oXcmhh6QwmdDj1RK"
-git tag "v$v"
-git log --oneline -1
+[ -z "$(git status --porcelain)" ] || { echo "error: commit first" >&2; exit 1; }
+V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+UNIVERSAL=1 ./build.sh
+./scripts/notarize.sh
+lipo -archs build/jmux.app/Contents/MacOS/jmux | grep -q x86_64
+gh release create "v$V" build/jmux.zip build/jmux.dmg --title "v$V" --generate-notes --target "$(git rev-parse HEAD)" --latest

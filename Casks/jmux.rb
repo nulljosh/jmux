@@ -16,11 +16,6 @@ cask "jmux" do
   app "jmux.app"
   binary "#{appdir}/jmux.app/Contents/Resources/bin/jmux"
 
-  # Ad-hoc signed, not notarized: without this, macOS refuses to open a downloaded copy.
-  postflight do
-    system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/jmux.app"]
-  end
-
   zap trash: [
     "~/Library/Application Support/jmux",
     "~/Library/Caches/jmux",

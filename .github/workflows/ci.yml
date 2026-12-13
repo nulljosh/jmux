@@ -1,6 +1,6 @@
 name: CI
 on:
-  push: {branches: [main]}
+  push: {branches: [main, "v*"]}  # v36, v37…: a release is tested on a branch of its own before it is tagged
   pull_request:
 concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
 jobs:

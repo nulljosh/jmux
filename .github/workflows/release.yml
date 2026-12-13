@@ -40,5 +40,7 @@ jobs:
           top=$(git tag -l 'v*' --sort=-v:refname | head -1)
           latest=false; [ "$TAG" = "$top" ] && latest=true
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes --latest=$latest
-          gh release upload "$TAG" build/jmux.zip build/jmux.dmg --clobber
+          # scripts/release.sh attaches the notarized copies; this runner has no Developer ID certificate, so it only
+          # fills in for a release that has none.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx jmux.zip || gh release upload "$TAG" build/jmux.zip build/jmux.dmg
           [ "$latest" = true ] && gh release edit "$TAG" --latest || true
