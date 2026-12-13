@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#flowlang">New in jmux 27: a flow language, with Keychain secrets, includes and checks <span aria-hidden="true">›</span></a>
+      <a class="news" href="#repair">New in jmux 28: flows fix themselves when a label changes <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -148,7 +148,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>592</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>596</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -447,7 +447,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="install">
+  <section class="chapter alt center" id="repair">
+    <div class="wrap">
+      <p class="label reveal">Flow repair</p>
+      <h2 class="reveal">A renamed button doesn't break the flow for long.</h2>
+      <p class="intro reveal">When a step misses because a label changed, jmux names the closest one on the screen or the page. <code>jmux flow fix</code> puts it in the flow and runs it again until it passes, so a copy change costs one command, not an afternoon.</p>
+      <div class="shot mid reveal">
+        <img src="img/repair.png" width="2800" height="1200" alt="jmux with a terminal where a sign-up flow failed because Create an account is now Create account, then jmux flow fix rewrote the line and the flow passed, next to the sign-up page" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -466,7 +477,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="compare">
+  <section class="chapter alt center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -485,7 +496,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="faq">
+  <section class="chapter" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
