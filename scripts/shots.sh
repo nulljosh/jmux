@@ -145,7 +145,7 @@ done
 fps=$(python3 -c "import time;print(round($n/(time.time()-$t0),2))")
 ffmpeg -loglevel error -y -framerate "$fps" -i "$H/f/%04d.png" -vf "tpad=stop_mode=clone:stop_duration=3,scale=1600:-2,format=yuv420p" \
   -c:v libx264 -crf 26 -preset slow -movflags +faststart -an "$OUT/hero.mp4"
-ffmpeg -loglevel error -y -framerate "$fps" -i "$H/f/%04d.png" -vf "tpad=stop_mode=clone:stop_duration=3,crop=978:1456:56:442,scale=652:-2,format=yuv420p" \
+ffmpeg -loglevel error -y -framerate "$fps" -i "$H/f/%04d.png" -vf "tpad=stop_mode=clone:stop_duration=3,crop=978:1456:442:56,scale=652:-2,format=yuv420p" \
   -c:v libx264 -crf 26 -preset slow -movflags +faststart -an "$OUT/hero-phone.mp4"
 echo "hero loop: $n frames at $fps fps"
 $CLI snapshot "$OUT/hero.png" >/dev/null

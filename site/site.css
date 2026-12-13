@@ -300,3 +300,12 @@ body{overflow-x:clip}
 
 /* the hero is a looping clip now: same rules as the still */
 .hero-shot{position:relative}.hero-shot .hero-vid{position:absolute;left:0;top:0;width:100%;height:auto;opacity:0;transition:opacity .2s;pointer-events:none}.hero-shot .hero-vid.on{opacity:1}
+
+/* phones: screenshots sit still, so they never cover the text around them */
+@media (max-width:734px){.shot:not(.hero-shot) img{transform:none;will-change:auto}}
+/* phones: every link is at least 44 points tall to tap */
+@media (max-width:734px){
+  .nav nav a.pill-sm{display:inline-flex;align-items:center;min-height:44px}
+  .foot-dir a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+  .term-cta .news{display:inline-flex;align-items:center;min-height:44px;padding-top:0;padding-bottom:0}
+}

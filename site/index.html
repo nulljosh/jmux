@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="tokens.css?v=2">
-<link rel="stylesheet" href="site.css?v=11">
+<link rel="stylesheet" href="site.css?v=13">
 </head>
 <body>
 
@@ -328,10 +328,12 @@ on-blocked = say "an agent needs you"</pre>
       const p = Math.min(1, Math.max(0, scrollY / (vh * .9)));
       hero.style.setProperty('--hp', p.toFixed(3));
     }
+    const still = matchMedia('(max-width:734px)').matches;   // phones: no drift, so shots never slide over their text
     for (const img of shots) {
+      if (still) { img.style.removeProperty('--py'); continue; }
       const r = img.getBoundingClientRect();
       if (r.bottom < -200 || r.top > vh + 200) continue;
-      const off = (r.top + r.height / 2 - vh / 2) / vh;      // -1 above centre … 1 below
+      const off = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));   // -1 above centre … 1 below
       img.style.setProperty('--py', (off * -36).toFixed(1) + 'px');
     }
   };
