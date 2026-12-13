@@ -48,6 +48,7 @@ Everything jmux does, how to set it up, and how to build it. The short version i
 - **Session vault.** Window → Session Vault (⇧⌘J) lists every Claude Code session on this Mac, newest first, and searches what you asked and what Claude answered. Resume one in a new workspace in its own folder, fork it, or fork it from any earlier prompt: jmux writes a new session holding everything before that prompt, and Claude picks up from there. The original is only read. `jmux vault` does the same from the shell.
 - **Claude plan meter.** The foot of the sidebar shows how much of your Claude plan's 5-hour and weekly limits is used, and which workspaces used it: jmux splits each rise in the 5-hour meter by what each workspace's agents spent. `jmux hooks setup` routes Claude Code's status line through `jmux statusline`, which feeds the meter and then runs your own status line, so what you see doesn't change.
 - **Held near the limit.** Past 95% (`usage-hold = 90`, or Settings), a new prompt to any agent is held: Claude Code shows why, the workspace says "Held until the reset", and jmux types it in by itself when the plan resets. Send it again to go now. Messages between agents wait too, and `on-limit` and `on-reset` automations run as it crosses.
+notify-after = 30            # a command that runs this many seconds rings when it ends (default 15)
 - **GPU rendering.** `renderer = metal` (or the switch in Settings) draws panes on the GPU with SwiftTerm's Metal renderer. It's off by default for now; CoreText stays the default.
 - **Nothing drawn that you can't see.** A window covered by others or minimized stops drawing until it shows again, and panes in other workspaces, hidden tabs or behind a zoomed pane are never drawn at all. Their shells keep running.
 - **Kitty keyboard and graphics.** Apps can turn on the kitty keyboard protocol, so Shift+Return, Ctrl+I and Escape reach them as distinct keys, and show images inline with the kitty graphics protocol.
@@ -98,6 +99,15 @@ jmux review                                   # the uncommitted diff beside the 
 jmux preview README.md                        # markdown, images or any text file, refreshed on save
 jmux worktree feature-x --cmd claude          # a workspace on its own git worktree (jmux worktree remove)
 jmux pin; jmux color teal; jmux group api     # keep it on top, colour its badge, group it
+jmux unpin; jmux colour none                   # and undo it (color and colour both work)
+jmux select 2; jmux rename "auth refactor"    # switch to workspace 2; rename the current one
+jmux jump                                     # go to the newest unread ring
+jmux clear                                    # mark every ring and note read
+jmux log "migrated 3 tables"                  # a quiet note on this pane, no ring
+jmux inbox                                    # messages waiting for this pane's agent (from jmux msg)
+jmux ls; jmux open 3000                       # short for jmux list and jmux browse
+jmux renderer                                 # which renderer this pane draws with: metal or coretext
+jmux ping                                     # pong when jmux is running
 jmux browser open localhost:3000              # then: snapshot, click e3, fill e4 "hi", eval, console, screenshot
 jmux sim run                                  # build this Xcode project, launch it in the simulator pane, print a screenshot path
 jmux sim tap 50% 80%; jmux sim type "hi"       # touch and type in the simulator; also swipe up, key return, button home
@@ -222,6 +232,8 @@ The iPhone app is in `ios/` (SwiftUI, iOS 16+, `xcodegen` spec):
 cd ios && xcodegen generate && xcodebuild -scheme jmux -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/ios-dd CODE_SIGNING_ALLOWED=NO build
 ios/qa.sh out         # pairs it on a booted simulator with an off-screen jmux; PASS/FAIL plus screenshots of every screen
 ```
+
+`jmux hooks setup` also wires Codex: its `notify` runs `jmux codex-hook`, which reports each finished turn.
 
 zsh (a `ZDOTDIR` shim), bash (an `--init-file` that loads your profile first) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
 
