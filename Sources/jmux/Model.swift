@@ -43,6 +43,12 @@ final class Pane: ObservableObject, Identifiable {
     var resumeCommand: String?
     /// Set while the pane's agent is hibernating: the command that wakes it (Hibernate.swift).
     @Published var asleep: String?
+    /// An agent without hooks that jmux watches by its output (Detect.swift).
+    var detected: String?
+    var detectTimer: Timer?
+    var lastOutput: Date?
+    var lastTyped: Date?
+    var outputBytes = 0
     /// When the agent last went idle; nil while it works.
     var idleSince: Date?
     /// Text saved at quit, shown above the new shell so the pane doesn't come back empty.

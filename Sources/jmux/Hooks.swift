@@ -74,6 +74,53 @@ enum Hooks {
         return added
     }
 
+    // MARK: Gemini CLI
+
+    static let geminiEvents = ["BeforeAgent", "AfterTool", "AfterAgent", "Notification", "SessionEnd"]
+    static let geminiMarker = "jmux gemini-hook"
+    static var geminiPath: String { (ProcessInfo.processInfo.environment["GEMINI_CLI_HOME"] ?? Home.path) + "/.gemini/settings.json" }
+
+    static func geminiInstalled(path: String = geminiPath) -> Bool {
+        let hooks = (try? load(path))?["hooks"] as? [String: Any] ?? [:]
+        return geminiEvents.allSatisfy { "\(hooks[$0] ?? "")".contains(geminiMarker) }
+    }
+
+    /// Only when Gemini CLI has been used here: jmux doesn't make settings for tools you don't have.
+    @discardableResult
+    static func setupGemini(path: String = geminiPath, cli: String = cli) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: (path as NSString).deletingLastPathComponent) else { return false }
+        if geminiInstalled(path: path) { return true }
+        var o = try load(path)
+        var hooks = o["hooks"] as? [String: Any] ?? [:]
+        for e in geminiEvents {
+            var groups = hooks[e] as? [[String: Any]] ?? []
+            guard !"\(groups)".contains(geminiMarker) else { continue }
+            groups.append(["hooks": [["type": "command", "name": "jmux", "command": "\(cli) gemini-hook || true"]]])
+            hooks[e] = groups
+        }
+        o["hooks"] = hooks
+        try save(o, to: path)
+        return true
+    }
+
+    static func removeGemini(path: String = geminiPath) throws {
+        var o = try load(path)
+        guard var hooks = o["hooks"] as? [String: Any], "\(hooks)".contains(geminiMarker) else { return }
+        for (e, v) in hooks {
+            guard let groups = v as? [[String: Any]] else { continue }
+            let kept = groups.compactMap { g -> [String: Any]? in
+                let all = g["hooks"] as? [[String: Any]] ?? []
+                let hs = all.filter { !($0["command"] as? String ?? "").contains(geminiMarker) }
+                if hs.count == all.count { return g }
+                if hs.isEmpty { return nil }
+                var g = g; g["hooks"] = hs; return g
+            }
+            if kept.isEmpty { hooks.removeValue(forKey: e) } else { hooks[e] = kept }
+        }
+        if hooks.isEmpty { o.removeValue(forKey: "hooks") } else { o["hooks"] = hooks }
+        try save(o, to: path)
+    }
+
     // MARK: Status line (the plan meter, 11.0)
 
     static let statusMarker = "jmux statusline"
@@ -159,6 +206,7 @@ enum Hooks {
         let c = claudeInstalled(path: claude)
         let cs = c.count == events.count ? "installed" : c.isEmpty ? "not installed" : "partly installed (\(c.joined(separator: ", ")))"
         return "claude\t\(cs)\t\(claude)\ncodex\t\(codexInstalled(path: codex) ? "installed" : "not installed")\t\(codex)"
+            + "\ngemini\t\(geminiInstalled() ? "installed" : "not installed")\t\(geminiPath)"
             + "\nstatusline\t\(statusLineInstalled(path: claude) ? "installed" : "not installed")\t\(claude)"
     }
 }
@@ -167,6 +215,7 @@ enum Hooks {
 struct HooksSection: View {
     @State private var claude = Hooks.claudeInstalled().count == Hooks.events.count && Hooks.statusLineInstalled()
     @State private var codex = Hooks.codexInstalled()
+    @State private var gemini = Hooks.geminiInstalled()
     @State private var error: String?
 
     var body: some View {
@@ -191,6 +240,16 @@ struct HooksSection: View {
                 Spacer()
                 if !codex { Button("Set Up") { run { if try !Hooks.setupCodex() { error = "config.toml already has its own notify." } } } }
             }
+            if gemini || FileManager.default.fileExists(atPath: (Hooks.geminiPath as NSString).deletingLastPathComponent) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gemini CLI")
+                        Text(gemini ? "Hooks installed" : "Not set up").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if gemini { Button("Remove") { run { try Hooks.removeGemini() } } } else { Button("Set Up") { run { try Hooks.setupGemini() } } }
+                }
+            }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
         } header: { Text("Agents") } footer: {
             Text("Lets panes show working, needs you and idle, and the sidebar show the plan meter. Your other hooks and your own status line stay; the old file is kept as .jmux-backup.").font(.caption)
@@ -201,5 +260,6 @@ struct HooksSection: View {
         do { error = nil; try f() } catch { self.error = error.localizedDescription }
         claude = Hooks.claudeInstalled().count == Hooks.events.count && Hooks.statusLineInstalled()
         codex = Hooks.codexInstalled()
+        gemini = Hooks.geminiInstalled()
     }
 }

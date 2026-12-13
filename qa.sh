@@ -14,6 +14,7 @@ export JMUX_APPEARANCE=dark   # light:/dark: themes pick the dark half, whatever
 # The session vault reads Claude Code's sessions from here, never the real ~/.claude, and runs a stand-in claude.
 export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
 # Flows read Keychain secrets through a stand-in security: items are files in $DIR/keychain.
+export GEMINI_CLI_HOME="$DIR/gemini" JMUX_DETECT_QUIET=1.5
 export JMUX_SECURITY="$DIR/security"
 export JMUX_CRASH_DIR="$DIR/crashes"; mkdir -p "$DIR/crashes"   # simulator crash reports land here, not in ~/Library
 printf '#!/bin/sh\necho "  153600"\n' > "$DIR/ps"; chmod +x "$DIR/ps"; export JMUX_PS="$DIR/ps"   # sim perf's memory reads: 150 MB
@@ -486,6 +487,31 @@ $CLI send "sleep 300\n" "$RVW" >/dev/null; $CLI select 1 >/dev/null
 printf 'hibernate-after = 0.02\n' >> "$DIR/cfg/jmux/config"; sleep 6.5
 check "hibernate-after puts an agent out of sight to sleep" "$(pjson)" "True Asleep"
 sed -i '' '/^hibernate-after/d' "$DIR/cfg/jmux/config"; $CLI wake "$RVW" >/dev/null; $CLI select rvb >/dev/null
+# Gemini CLI hooks, and agents without hooks (39.0)
+gem() { printf '%s' "$1" | JMUX_PANE_ID=$RVW $CLI gemini-hook; }
+gem '{"session_id":"g1","hook_event_name":"BeforeAgent","prompt":"tidy the imports"}' > "$DIR/gem.out"
+check "a Gemini prompt marks its pane working" "$($CLI agent "" "$RVW")|$($CLI turns "$RVW" | tail -1)" "^working|.*tidy the imports$"
+check "...and prints nothing, which Gemini would read as JSON" "[$(cat "$DIR/gem.out")]" "^\[\]$"
+gem '{"session_id":"g1","hook_event_name":"Notification","notification_type":"ToolPermission","message":"Allow shell?"}'
+check "a Gemini permission prompt needs you" "$($CLI agent "" "$RVW")" "^blocked$"
+gem '{"session_id":"g1","hook_event_name":"AfterAgent","prompt":"x"}'
+check "a finished Gemini turn is idle" "$($CLI agent "" "$RVW")" "^idle$"
+gem '{"session_id":"g1","hook_event_name":"SessionEnd","reason":"exit"}'
+check "leaving Gemini clears it" "$($CLI agent "" "$RVW")" "^off$"
+mkdir -p "$GEMINI_CLI_HOME/.gemini"; printf '{"theme":"GitHub","hooks":{"AfterTool":[{"hooks":[{"type":"command","command":"mine.sh"}]}]}}' > "$GEMINI_CLI_HOME/.gemini/settings.json"
+$CLI hooks setup --claude "$DIR/h/settings.json" --codex "$DIR/h/config.toml" >/dev/null
+check "hooks setup wires Gemini and keeps your settings" "$(grep -c 'jmux gemini-hook' "$GEMINI_CLI_HOME/.gemini/settings.json")|$(tr -d ' \n' < "$GEMINI_CLI_HOME/.gemini/settings.json")" "^5|.*mine.sh.*GitHub"
+$CLI hooks remove --claude "$DIR/h/settings.json" --codex "$DIR/h/config.toml" >/dev/null
+check "hooks remove takes only jmux out" "$(tr -d ' \n' < "$GEMINI_CLI_HOME/.gemini/settings.json")" '^{"hooks":{"AfterTool":\[{"hooks":\[{"command":"mine.sh","type":"command"}\]}\]},"theme":"GitHub"}$'
+printf '#!/bin/sh\nprintf "> "; while read -r l; do i=0; while [ $i -lt 12 ]; do printf "%%0200d\\n" $i; sleep 0.2; i=$((i+1)); done; printf "> "; done\n' > "$DIR/opencode"; chmod +x "$DIR/opencode"
+$CLI send "clear; PATH=$DIR:\$PATH\n" "$RVW" >/dev/null; sleep 0.5; $CLI send "opencode\n" "$RVW" >/dev/null; sleep 1.5
+check "OpenCode shows as an agent, idle at its prompt" "$($CLI agent "" "$RVW")" "^idle$"
+$CLI send "go\n" "$RVW" >/dev/null; sleep 1.6
+check "...working while it prints" "$($CLI agent "" "$RVW")" "^working$"
+sleep 4
+check "...and idle again once it goes quiet" "$($CLI agent "" "$RVW")" "^idle$"
+$CLI send '\003' "$RVW" >/dev/null; sleep 1
+check "...and gone when it exits" "$($CLI agent "" "$RVW")" "^off$"
 # jmux top, jmux close, jmux <folder> (36.0)
 check "top lists each workspace with memory" "$($CLI top | grep rvb)" "rvb .*% .* MB .*[1-9]"
 $CLI agent working "$RVW" >/dev/null

@@ -103,7 +103,10 @@ final class TermView: LocalProcessTerminalView {
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
         onOutput?(slice)
+        onActivity?(slice.count)
     }
+    /// How much was just printed, for agents jmux watches by their output.
+    var onActivity: ((Int) -> Void)?
     /// True while a key event is being handled (set by FocusWindow, and by QA's synthetic typing).
     static var typing = false
 

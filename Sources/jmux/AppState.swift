@@ -398,7 +398,12 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             guard let self, let p else { return }
             self.setStatus(nil, progress: .some(v), pane: p)
         }
+        t.onActivity = { [weak p] n in
+            guard let p, p.detected != nil else { return }
+            p.lastOutput = Date(); p.outputBytes += n
+        }
         t.onInput = { [weak p] data in
+            p?.lastTyped = Date()
             guard let p, let ws = p.workspace, ws.broadcast else { return }
             for o in ws.panes where o !== p && o.url == nil { o.view.term.sendQuiet(data) }
         }
@@ -1090,11 +1095,13 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             p.runStart = nil
             if secs >= Self.longRun && !isLooking(at: p) {
                 p.title = title
+                detectAgent(p, command: now)
                 notify(pane: p, title: was, body: "Finished in \(Self.duration(secs))")
                 return
             }
         }
         p.title = title
+        detectAgent(p, command: now)
         if let ws = p.workspace { refreshRings(ws) }
         NotificationCenter.default.post(name: .tabsChanged, object: nil)
         objectWillChange.send()

@@ -121,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if a.isEmpty { return p.agent?.rawValue ?? "off" }
             if a == "off" || a == "none" { state.setAgent(nil, pane: p); return "ok" }
             guard let s = AgentState(rawValue: a) else { return "error: agent working|blocked|idle|off" }
+            p.detected = nil; p.detectTimer?.invalidate(); p.detectTimer = nil
             state.setAgent(s, pane: p)
             return "ok"
         case "read": // read [pane|workspace] [lines]: the last lines of a pane, scrollback included
@@ -216,8 +217,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 case "setup":
                     let n = try Hooks.setupClaude(path: c)
                     let codexOK = try Hooks.setupCodex(path: x)
-                    return "claude: \(n == 0 ? "already set up" : "added \(n) hooks")\ncodex: \(codexOK ? "set up" : "skipped, config.toml has its own notify")"
+                    let gemini = try Hooks.setupGemini()
+                    return "claude: \(n == 0 ? "already set up" : "added \(n) hooks")\ncodex: \(codexOK ? "set up" : "skipped, config.toml has its own notify")" + (gemini ? "\ngemini: set up" : "")
                 case "remove":
+                    try Hooks.removeGemini()
                     return "claude: removed \(try Hooks.removeClaude(path: c))"
                 default: return Hooks.report(claude: c, codex: x)
                 }
