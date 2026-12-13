@@ -289,12 +289,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
             guard let p = state.openPreview(path, in: ws) else { return "error: no workspace" }
             return p.id.uuidString
-        case "review": // review [ws]: open (or refresh) the diff review pane
+        case "review": // review [ws] [staged|branch] [base]: open (or refresh) the diff review pane
             let id = arg(1) ?? ""
             let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }
                 ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
-            guard let ws, let p = state.openReview(ws) else { return "error: no workspace" }
+            guard let ws else { return "error: no workspace" }
+            var scope = Review.Scope.uncommitted
+            switch arg(2) ?? "" {
+            case "staged": scope = .staged
+            case "branch":
+                let dir = ws.panes.first(where: { $0.url == nil })?.cwd ?? ws.focused.cwd
+                guard let b = arg(3).flatMap({ $0.isEmpty ? nil : $0 }) ?? Review.base(in: dir) else { return "error: no main or master branch here; name one: jmux review --branch <base>" }
+                scope = .branch(b)
+            default: break
+            }
+            guard let p = state.openReview(ws, scope: scope) else { return "error: can't compare with that branch" }
             return p.id.uuidString
+        case "close": // close pane|workspace <id|n|name> [force]: refuses while an agent is busy
+            let id = arg(2) ?? ""
+            guard !id.isEmpty else { return "error: close what? a pane id or a workspace" }
+            let whole = arg(1) == "workspace"
+            guard let p = whole ? targetPane(id) : state.workspaces.flatMap(\.panes).first(where: { $0.id.uuidString == id }), let ws = p.workspace
+            else { return "error: no such \(whole ? "workspace" : "pane")" }
+            let closing = whole ? ws.panes : [p]
+            if arg(3) != "force", let b = closing.first(where: { $0.agent == .working || $0.agent == .blocked }) {
+                return "error: an agent there is \(b.agent!.rawValue); add --force to close it anyway"
+            }
+            // The last workspace closing quits jmux, which a script should ask for by name.
+            if state.workspaces.count == 1, closing.count == ws.panes.count { return "error: that's the last workspace; jmux quit quits" }
+            if whole { state.closeWorkspace(ws) } else { state.closePane(p) }
+            return "ok"
+        case "load": // load: processor and memory per workspace, and the biggest process in each
+            return state.load().map { "\($0.index)\t\($0.name)\t\(String(format: "%.1f", $0.cpu))\t\($0.kb / 1024)\t\($0.count)\t\($0.top)" }.joined(separator: "\n")
         case "review-js": // QA: run script in the focused browser pane
             guard let b = state.selected?.focused.view.browser else { return "error: not a browser pane" }
             b.evaluateJavaScript(arg(1) ?? "") { r, e in if let e { NSLog("review-js: \(e)") } }
@@ -576,6 +602,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
     @objc func searchAll(_ s: Any?) { openSearch() }
     @objc func reviewChanges(_ s: Any?) { state.openReview() }
+    @objc func reviewBranch(_ s: Any?) {
+        guard let ws = state.selected, let b = Review.base(in: ws.panes.first(where: { $0.url == nil })?.cwd ?? ws.focused.cwd),
+              state.openReview(ws, scope: .branch(b)) != nil else { NSSound.beep(); return }
+    }
     @objc func previousMark(_ s: Any?) { state.jumpMark(-1) }
     @objc func nextMark(_ s: Any?) { state.jumpMark(1) }
     @objc func clearScrollback(_ s: Any?) { state.clearScrollback() }
@@ -696,6 +726,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             find("Use Selection for Find", "e", .command, 7),
             item("Search All Panes…", #selector(searchAll(_:)), "f", [.command, .option]),
             item("Review Changes", #selector(reviewChanges(_:)), "d", [.command, .option]),
+            item("Review Branch", #selector(reviewBranch(_:)), "d", [.command, .option, .shift]),
         ])
         sub("View", [
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),

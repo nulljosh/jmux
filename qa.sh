@@ -302,9 +302,9 @@ $CLI new /tmp marks >/dev/null; sleep 1
 $CLI send "PS1='$ '; clear\\n" >/dev/null; sleep 0.6   # a runner's long hostname would wrap the prompt
 $CLI send "true\\n" >/dev/null; sleep 0.6; $CLI send "echo before-marks\\n" >/dev/null; sleep 0.6
 $CLI send "seq 1 300\\n" >/dev/null; sleep 1.2
-check "⌘↑ jumps to the last prompt" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
-check "⌘↑ again goes one further back" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top)" "echo before-marks"
-check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI top)" "seq 1 300"
+check "⌘↑ jumps to the last prompt" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top-row)" "seq 1 300"
+check "⌘↑ again goes one further back" "$($CLI key up cmd >/dev/null; sleep 0.3; $CLI top-row)" "echo before-marks"
+check "⌘↓ comes back down" "$($CLI key down cmd >/dev/null; sleep 0.3; $CLI top-row)" "seq 1 300"
 check "⌘K clears the scrollback" "$($CLI key k cmd >/dev/null; sleep 0.8; t=$($CLI read --lines 400); n=$(printf '%s\n' "$t" | wc -l); printf '%s' "$t" | grep -q -e '^300$' -e error || [ "$n" -ge 4 ] && echo "left: $n lines" || echo yes)" yes
 $CLI key w cmd,shift >/dev/null
 
@@ -442,6 +442,27 @@ check "a line comment goes to the agent" "$($CLI inbox "$RVP")" "queued	review	R
 check "...naming the file and line" "$($CLI inbox "$RVP")" "a.txt:2: use lowercase"
 $CLI snapshot "$SHOTS/review.png" >/dev/null
 $CLI select "$($CLI list | grep -n ' rv ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+# The whole branch and the index (36.0)
+G="git -C $RV -c user.name=qa -c user.email=qa@example.invalid"
+$G checkout -q -b topic; $G add a.txt; $G commit -q -m topic; printf 'stage me\n' > "$RV/s.txt"; $G add s.txt; printf 'loose\n' > "$RV/loose.txt"
+$CLI new "$RV" rvb >/dev/null; sleep 1; RVW=$($CLI state | cut -f1)
+rvpage() { cat "$(ls -t "$DIR"/review/*.html | head -1)"; }
+$CLI review rvb --branch >/dev/null; sleep 0.5
+check "review --branch shows committed work since main" "$(rvpage)" "TWO &lt;b&gt;"
+check "...and untracked files, and names the base" "$(rvpage | grep -c 'loose.txt')|$(rvpage)" "since main"
+$CLI review rvb --staged >/dev/null; sleep 0.5
+check "review --staged shows only the index" "$(rvpage | grep -c 'TWO &lt;b&gt;\|loose.txt')|$(rvpage | grep -o 'class=path>[^<]*')" "^0|class=path>s.txt$"
+check "review --branch with no such base says so" "$($CLI review rvb --branch nope)" "^error: can't compare"
+# jmux top, jmux close, jmux <folder> (36.0)
+check "top lists each workspace with memory" "$($CLI top | grep rvb)" "rvb .*% .* MB .*[1-9]"
+$CLI agent working "$RVW" >/dev/null
+check "close refuses a busy agent" "$($CLI close --workspace rvb 2>&1)" "agent there is working"
+N0=$($CLI list | wc -l | tr -d ' ')
+check "close --force closes the workspace" "$($CLI close --workspace rvb --force)|$($CLI list | wc -l | tr -d ' ')" "^ok|$((N0 - 1))$"
+check "close of something that isn't there fails" "$($CLI close nope 2>&1; echo $?)" "1$"
+check "jmux <folder> opens it as a workspace" "$(cd "$DIR" && "$OLDPWD/$CLI" ./rv >/dev/null); $(sleep 1; $CLI list | cut -c1-34)" " rv "
+check "...and a folder that isn't there is an error" "$($CLI ./nope-dir 2>&1)" "no such folder"
+$CLI close --workspace rv --force >/dev/null
 check "a review outside git is empty, not an error" "$($CLI review 1 | grep -c error)" 0
 sleep 0.5; $CLI key w cmd >/dev/null; sleep 0.3
 

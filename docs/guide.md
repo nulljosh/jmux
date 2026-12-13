@@ -57,6 +57,8 @@ notify-after = 30            # a command that runs this many seconds rings when 
 - **GPU rendering.** `renderer = metal` (or the switch in Settings) draws panes on the GPU with SwiftTerm's Metal renderer. It's off by default for now; CoreText stays the default.
 - **Nothing drawn that you can't see.** A window covered by others or minimized stops drawing until it shows again, and panes in other workspaces, hidden tabs or behind a zoomed pane are never drawn at all. Their shells keep running.
 - **Kitty keyboard and graphics.** Apps can turn on the kitty keyboard protocol, so Shift+Return, Ctrl+I and Escape reach them as distinct keys, and show images inline with the kitty graphics protocol.
+- **Review a whole branch.** `jmux review --branch` (⇧⌥⌘D) shows everything since the branch left main, uncommitted work included, with the same line comments for the agent; name another base with `--branch develop`. `jmux review --staged` shows only what is staged.
+- **Open, weigh and close from the shell.** `jmux .` or `jmux ~/code/api` opens a folder as a workspace and starts jmux when it is not running. `jmux top` lists the processor and memory each workspace uses and its biggest process. `jmux close` closes a pane and `jmux close --workspace api` a workspace; both refuse while an agent there is busy unless you add `--force`.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>

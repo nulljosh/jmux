@@ -554,6 +554,35 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         return String(decoding: data, as: UTF8.self)
     }
 
+    // MARK: processor and memory
+
+    struct Load { let index: Int; let name: String; var cpu = 0.0; var kb = 0; var count = 0; var top = "" }
+
+    /// What each workspace's shells and everything they started use right now, heaviest memory first.
+    func load() -> [Load] {
+        var kids: [Int32: [Int32]] = [:]
+        var info: [Int32: (cpu: Double, kb: Int, name: String)] = [:]
+        for line in (Self.run("/bin/ps", ["-axo", "pid=,ppid=,pcpu=,rss=,comm="]) ?? "").split(separator: "\n") {
+            let f = line.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: true)
+            guard f.count == 5, let pid = Int32(f[0]), let parent = Int32(f[1]) else { continue }
+            kids[parent, default: []].append(pid)
+            // ps prints decimals with the Mac's own separator.
+            info[pid] = (Double(f[2].replacingOccurrences(of: ",", with: ".")) ?? 0, Int(f[3]) ?? 0, (String(f[4]) as NSString).lastPathComponent)
+        }
+        return workspaces.enumerated().map { i, ws in
+            var l = Load(index: i + 1, name: ws.displayName), seen = Set<Int32>(), big = 0
+            var stack = ws.panes.map(\.shellPid).filter { $0 > 0 }
+            while let p = stack.popLast() {
+                guard seen.insert(p).inserted else { continue }
+                stack += kids[p] ?? []
+                guard let x = info[p] else { continue }
+                l.cpu += x.cpu; l.kb += x.kb; l.count += 1
+                if x.kb > big { big = x.kb; l.top = x.name }
+            }
+            return l
+        }.sorted { $0.kb > $1.kb }
+    }
+
     // MARK: listening ports
 
     func startPortScan() {
@@ -710,10 +739,16 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     /// ⌥⌘D: the workspace's uncommitted changes as a page beside it. Running it again refreshes the page.
     @discardableResult
-    func openReview(_ ws: Workspace? = nil) -> Pane? {
+    func openReview(_ ws: Workspace? = nil, scope: Review.Scope = .uncommitted) -> Pane? {
         guard let ws = ws ?? selected else { return nil }
         let dir = ws.panes.first(where: { $0.url == nil })?.cwd ?? ws.focused.cwd
-        let html = Review.html(Review.files(in: dir), title: ws.displayName)
+        guard let files = Review.files(in: dir, scope: scope) else { return nil }
+        let html: String
+        switch scope {
+        case .uncommitted: html = Review.html(files, title: ws.displayName)
+        case .staged: html = Review.html(files, title: ws.displayName + " · staged", empty: "Nothing staged.")
+        case .branch(let b): html = Review.html(files, title: ws.displayName + " · since " + b, empty: "No changes since \(b).")
+        }
         let folder = supportDir.appendingPathComponent("review")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("\(ws.id.uuidString).html")

@@ -6,11 +6,40 @@ enum Review {
     struct Line { let kind: Character; let old: Int?; let new: Int?; let text: String }
     struct File { let path: String; var lines: [Line] = []; var added = 0; var removed = 0 }
 
+    /// What a review covers: everything uncommitted, only what's staged, or the whole branch since it left its base.
+    enum Scope: Equatable { case uncommitted, staged, branch(String) }
+
+    /// The branch a pull request would merge into: the remote's default, else main or master, whichever exists.
+    static func base(in dir: String) -> String? {
+        let git = { (a: [String]) in (AppState.run("/usr/bin/git", ["-C", dir] + a) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        let head = git(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"])
+        return ([head] + ["main", "master"]).first { !$0.isEmpty && !git(["rev-parse", "--verify", "--quiet", $0 + "^{commit}"]).isEmpty }
+    }
+
+    /// The scope's changes, parsed per file. nil when the base branch isn't there.
+    static func files(in dir: String, scope: Scope) -> [File]? {
+        let diff = ["-C", dir, "diff", "--no-color", "--no-ext-diff", "-U3"]
+        switch scope {
+        case .uncommitted: return files(in: dir)
+        case .staged: return parse(AppState.run("/usr/bin/git", diff + ["--cached"]) ?? "")
+        case .branch(let base):
+            // From where the branch left its base to the working tree, so uncommitted work counts too.
+            guard !base.hasPrefix("-") else { return nil }
+            let from = (AppState.run("/usr/bin/git", ["-C", dir, "merge-base", base, "HEAD"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !from.isEmpty else { return nil }
+            return parse(AppState.run("/usr/bin/git", diff + [from]) ?? "") + untracked(in: dir)
+        }
+    }
+
     /// `git diff HEAD` plus untracked files, parsed per file.
     static func files(in dir: String) -> [File] {
         var out = AppState.run("/usr/bin/git", ["-C", dir, "diff", "HEAD", "--no-color", "--no-ext-diff", "-U3"]) ?? ""
         if out.isEmpty { out = AppState.run("/usr/bin/git", ["-C", dir, "diff", "--no-color", "--no-ext-diff", "-U3"]) ?? "" }  // no commits yet
-        var files = parse(out)
+        return parse(out) + untracked(in: dir)
+    }
+
+    private static func untracked(in dir: String) -> [File] {
+        var files: [File] = []
         let untracked = (AppState.run("/usr/bin/git", ["-C", dir, "ls-files", "--others", "--exclude-standard"]) ?? "")
             .split(separator: "\n").map(String.init)
         for path in untracked.prefix(50) {
@@ -66,7 +95,7 @@ enum Review {
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 
-    static func html(_ files: [File], title: String) -> String {
+    static func html(_ files: [File], title: String, empty: String = "No uncommitted changes.") -> String {
         var body = ""
         for (fi, f) in files.enumerated() {
             body += "<section><h2><span class=path>\(esc(f.path))</span><span class=stat><b class=a>+\(f.added)</b> <b class=r>−\(f.removed)</b></span></h2><table>"
@@ -78,7 +107,7 @@ enum Review {
             }
             body += "</table></section>"
         }
-        if files.isEmpty { body = "<p class=empty>No uncommitted changes.</p>" }
+        if files.isEmpty { body = "<p class=empty>\(esc(empty))</p>" }
         let added = files.reduce(0) { $0 + $1.added }, removed = files.reduce(0) { $0 + $1.removed }
         return """
         <!DOCTYPE html><html><head><meta charset=utf-8><title>Review · \(esc(title))</title><style>

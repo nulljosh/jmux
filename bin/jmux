@@ -2,6 +2,21 @@
 # jmux CLI: talks to the running jmux app over its Unix socket.
 # Outside jmux (no $JMUX_SOCKET) every command is a silent no-op, so hooks are safe anywhere.
 SOCK="${JMUX_SOCKET:-$HOME/Library/Application Support/jmux/jmux.sock}"
+# A folder opens as a workspace: jmux . or jmux ~/code/api. It starts jmux when it isn't running.
+# Only something that looks like a path counts, so a folder called "test" never hides a command.
+case "${1:-}" in
+  .|..|*/*)
+    if [ -d "$1" ]; then
+      d=$(cd "$1" && pwd) || exit 1; shift
+      if [ ! -S "$SOCK" ] || ! printf 'ping\n' | nc -U "$SOCK" 2>/dev/null | grep -q pong; then
+        [ "$(uname)" = Darwin ] && [ -z "$JMUX_QA" ] && open -b com.jaybulb.jmux 2>/dev/null || { echo "jmux: app not running" >&2; exit 1; }
+        i=0; until printf 'ping\n' | nc -U "$SOCK" 2>/dev/null | grep -q pong; do
+          i=$((i + 1)); [ $i -gt 50 ] && { echo "jmux: the app didn't start" >&2; exit 1; }; sleep 0.2
+        done
+      fi
+      set -- new "$d" "$@"
+    else echo "jmux: no such folder: $1" >&2; exit 1; fi ;;
+esac
 # The status line is the exception: it has to print something with or without the app.
 [ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
@@ -105,7 +120,27 @@ case "$cmd" in
     if [ "$sub" = expect ]; then out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")" "$(b64 "$a3")" "${JMUX_PANE_ID:-}")
     else out=$(req browser "$sub" "$bp" "$to" "$(b64 "$a1")" "$(b64 "$a2")" "${JMUX_PANE_ID:-}"); fi
     printf '%s\n' "$out"; case "$out" in error:*) exit 1 ;; esac ;;
-  review)  req review "${1:-$JMUX_WORKSPACE_ID}" ;;
+  review)  # jmux review [ws] [--staged | --branch [base]]
+    ws=""; sc=""; base=""
+    while [ $# -gt 0 ]; do case "$1" in
+      --staged) sc=staged; shift ;;
+      --branch) sc=branch; shift; case "${1:-}" in ""|--*) ;; *) base=$1; shift ;; esac ;;
+      *) ws=$1; shift ;;
+    esac; done
+    req review "${ws:-$JMUX_WORKSPACE_ID}" "$sc" "$base" ;;
+  close)   # jmux close [pane-id] | jmux close --workspace <n|name|id> [--force]
+    kind=pane; t=""; force=""
+    while [ $# -gt 0 ]; do case "$1" in
+      --workspace|-w) kind=workspace; shift ;;
+      --force|-f) force=force; shift ;;
+      *) t=$1; shift ;;
+    esac; done
+    if [ -z "$t" ]; then [ $kind = pane ] && t=$JMUX_PANE_ID || t=$JMUX_WORKSPACE_ID; fi
+    out=$(req close "$kind" "$t" "$force"); case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" ;; esac ;;
+  top-row) req top ;;   # QA: the focused pane's top visible row
+  top)     # processor and memory per workspace, biggest first
+    { printf '#\tWORKSPACE\tCPU\tMEMORY\tPROCESSES\tBIGGEST\n'; req load; } |
+      awk -F'\t' '{ printf "%-3s %-28s %8s %10s %10s  %s\n", $1, substr($2,1,28), (NR>1 ? $3 "%" : $3), (NR>1 ? $4 " MB" : $4), $5, $6 }' ;;
   pin)     req pin "${1:-on}" "${2:-$JMUX_WORKSPACE_ID}" ;;
   unpin)   req pin off "${1:-$JMUX_WORKSPACE_ID}" ;;
   color|colour) req color "${1:?usage: jmux color <red|orange|yellow|green|teal|blue|purple|pink|gray|none> [ws]}" "${2:-$JMUX_WORKSPACE_ID}" ;;
@@ -602,6 +637,7 @@ EOF_T
     cat <<'H'
 jmux — vertical-tab terminal for agents (macOS 13+)
   jmux notify [title] <body>   ring this pane + sidebar badge
+  jmux <folder>                open a folder as a workspace (jmux . too); starts jmux if it isn't running
   jmux new [dir] [name] [--cmd "..."]   new workspace, optionally running a command
   jmux ssh <host> [--cmd "..."]         new workspace on a remote machine; its agents' hooks reach jmux
   jmux record start [file]     record this pane as an asciicast (stop prints the file; asciinema play it)
@@ -628,6 +664,9 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux browser console [--clear]          jmux browser wait text|selector <what> [--timeout s]
   jmux browser url|back|forward|reload    jmux browser screenshot <file.png>
   jmux review [ws]             open the diff review pane (comment on lines, send to the agent)
+  jmux review --branch [base]  everything since the branch left main (or base); --staged for what's staged
+  jmux close [pane]            close a pane; --workspace <ws> closes a workspace (--force when an agent is busy)
+  jmux top                     processor and memory each workspace uses, biggest first
   jmux pin | unpin [ws]        keep a workspace at the top of the sidebar
   jmux color <name|none> [ws]  colour its badge
   jmux group <name> [ws]       put it in a group ("" takes it out)

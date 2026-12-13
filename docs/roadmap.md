@@ -92,6 +92,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 34.0.0 | Performance: `jmux sim perf` times the first screen and reads memory; `perf launch < 2s` and `perf memory < 300MB` flow steps fail the build over budget (frame drops need Instruments, not done) | done |
 | 35.0.0 | Flows from a sentence: `jmux flow gen "sign up and open settings"` searches the app by name (three taps deep, fields filled, no destructive taps), saves the flow and replays it | done |
 | 35.1.0 | Restarts keep the mock server: every launch jmux makes passes `JMUX_API`; `jmux sim relaunch` on the CLI | done |
+| 36.0.0 | What cmux had and jmux lacked: `jmux <folder>` opens one (and starts jmux), `jmux review --branch` and `--staged`, `jmux top` for processor and memory per workspace, `jmux close` with a guard for busy agents | done |
 
 ## Toward v100 (big bets)
 
