@@ -257,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return c.count == 4 ? Sheet.Item(caption: c[0], detail: c[1], path: c[2], failed: c[3] == "1") : nil
             }
             return Sheet.draw(items, title: arg(2) ?? "jmux test", to: arg(1) ?? "")
+        case "frame": // frame <in.png> <out.png> <caption>: an App Store screenshot, framed and captioned, same size
+            return StoreFrame.draw(arg(1) ?? "", caption: arg(3) ?? "", to: arg(2) ?? "")
         case "run-file": // run-file <path> <PATH> <pane> <args, \u{1F}-separated>: run a file with its language's tool
             let args = (arg(4) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init).filter { !$0.isEmpty }
             return state.runFile(arg(1) ?? "", args: args, path: arg(2) ?? "")

@@ -15,4 +15,4 @@ Claude works the roadmap toward v5 one step at a time: each feature is a minor v
 
 ```
 /loop work the jmux roadmap toward v10, stop at 90% usage then /save
-```
+``` 31.0.0 shipped App Store screenshots (`jmux shots`: the matrix in store mode, StoreFrame in Match.swift, asc upload by pixel size). Next: v32, logs and crashes.

@@ -163,3 +163,44 @@ enum Sheet {
         return path
     }
 }
+
+/// `jmux shots`: an App Store screenshot with its caption above the screen, at the screen's own pixel size
+/// (a simulator's screenshot is already an App Store size), on a dark field with the screen in a rounded frame.
+enum StoreFrame {
+    static func draw(_ input: String, caption: String, to path: String) -> String {
+        guard let img = NSImage(contentsOfFile: input), let src = img.representations.first,
+              src.pixelsWide > 0, src.pixelsHigh > 0 else { return "error: can't read \(input)" }
+        let W = src.pixelsWide, H = src.pixelsHigh, w = CGFloat(W), h = CGFloat(H)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: W, pixelsHigh: H, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return "error: can't draw the frame" }
+        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = ctx
+        NSGradient(starting: NSColor(red: 0.06, green: 0.07, blue: 0.10, alpha: 1), ending: NSColor(red: 0.09, green: 0.16, blue: 0.32, alpha: 1))?
+            .draw(in: NSRect(x: 0, y: 0, width: w, height: h), angle: 90)
+        // The caption: up to three lines, centred, in the top fifth.
+        let short = min(w, h), top = h * 0.2
+        let para = NSMutableParagraphStyle(); para.alignment = .center; para.lineBreakMode = .byWordWrapping
+        let attr = NSAttributedString(string: caption, attributes: [.font: NSFont.systemFont(ofSize: short * 0.075, weight: .bold),
+                                                                    .foregroundColor: NSColor.white, .paragraphStyle: para])
+        let box = NSRect(x: w * 0.08, y: h - top, width: w * 0.84, height: top * 0.86)
+        let need = attr.boundingRect(with: box.size, options: [.usesLineFragmentOrigin]).height
+        attr.draw(with: NSRect(x: box.minX, y: box.minY + max(0, (box.height - need) / 2), width: box.width, height: need),
+                  options: [.usesLineFragmentOrigin])
+        // The screen, scaled to fit below the caption, with a thin bezel.
+        let room = NSRect(x: w * 0.08, y: h * 0.03, width: w * 0.84, height: h - top - h * 0.05)
+        let s = min(room.width / w, room.height / h), sw = w * s, sh = h * s
+        let screen = NSRect(x: (w - sw) / 2, y: room.minY + (room.height - sh) / 2, width: sw, height: sh)
+        let r = sw * 0.09
+        NSColor(white: 0.02, alpha: 1).setFill()
+        NSBezierPath(roundedRect: screen.insetBy(dx: -sw * 0.025, dy: -sw * 0.025), xRadius: r * 1.2, yRadius: r * 1.2).fill()
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(roundedRect: screen, xRadius: r, yRadius: r).addClip()
+        img.draw(in: screen)
+        NSGraphicsContext.restoreGraphicsState()
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = rep.representation(using: .png, properties: [:]) else { return "error: can't write the frame" }
+        try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        do { try data.write(to: URL(fileURLWithPath: path)) } catch { return "error: can't write \(path)" }
+        return path
+    }
+}

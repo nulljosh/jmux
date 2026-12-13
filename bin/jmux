@@ -376,12 +376,14 @@ EOF_T
     [ -n "$out" ] || out="$PWD/jmux-results"
     [ -n "$devs" ] || devs=$dev
     list() { l=$(printf '%s' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$'); printf '%s' "${l:--}"; }
-    W=$(mktemp -d "${TMPDIR:-/tmp}/jmux-matrix.XXXXXX"); rm -rf "${out:?}/screens"
+    W=$(mktemp -d "${TMPDIR:-/tmp}/jmux-matrix.XXXXXX"); rm -rf "${out:?}/screens"; stored=0
     nl='
 '; oifs=$IFS; runs=0; bad=0; k=0; items=""; t0=$(date +%s)
     IFS=$nl
     for d in $(list "$devs"); do
-      IFS=$oifs; [ "$d" = - ] && d=""; simup "$d"; IFS=$nl
+      IFS=$oifs; [ "$d" = - ] && d=""; simup "$d"
+      [ -n "${JMUX_STORE:-}" ] && req sim statusbar clean "$pane" >/dev/null   # 9:41, full bars, for the store
+      IFS=$nl
       for a in $(list "$looks"); do for x in $(list "$texts"); do
         IFS=$oifs; k=$((k + 1))
         # Switch what differs, then give the app a moment to redraw before the flows look at it.
@@ -415,6 +417,15 @@ EOF_T
           fl=$(basename "$png" .png | sed 's/^[0-9]*-//').flow; failed=0
           printf '%s\n' "$res" | grep -q "^FAIL \(.*/\)\{0,1\}$fl\$" && failed=1
           items="${items:+$items$us}$fl$(printf '\036')$label$(printf '\036')$png$(printf '\036')$failed"
+          if [ -n "${JMUX_STORE:-}" ] && [ $failed = 0 ]; then
+            # The store copy: the screen as it is (already an App Store size), and framed with the flow's first comment.
+            slug=$(printf '%s' "$label" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')
+            src=$(printf '%s' "$files" | tr "$us" '\n' | grep "/$fl\$" | head -1)
+            cap=$(sed -n 's/^[[:space:]]*#[[:space:]]*//p' "$src" 2>/dev/null | head -1)
+            mkdir -p "$out/$slug/framed"; cp "$png" "$out/$slug/$(basename "$png")"
+            r=$(req frame "$png" "$out/$slug/framed/$(basename "$png")" "${cap:-$(basename "$fl" .flow)}")
+            case "$r" in error*) echo "$r" >&2 ;; *) stored=$((stored + 1)) ;; esac
+          fi
         done
         IFS=$nl
       done; done
@@ -428,9 +439,52 @@ EOF_T
     rm -rf "${W:?}"
     sheet=$(req sheet "$out/sheet.png" "jmux test · $n flow$([ "$n" = 1 ] || echo s) on $k setup$([ "$k" = 1 ] || echo s)" "$items")
     case "$sheet" in error*) echo "$sheet" >&2 ;; *) echo "contact sheet: $sheet" ;; esac
+    if [ -n "${JMUX_STORE:-}" ]; then
+      echo "store screenshots: $stored in $out (framed copies in each framed/)"
+      if [ -n "${JMUX_STORE_UPLOAD:-}" ]; then
+        for dir in "$out"/*/; do
+          dir=${dir%/}; case "$(basename "$dir")" in screens) continue ;; esac
+          first=$(ls "$dir"/*.png 2>/dev/null | head -1); [ -n "$first" ] || continue
+          wh=$(sips -g pixelWidth -g pixelHeight "$first" | awk '/pixel/ {print $2}' | tr '\n' 'x' | sed 's/x$//')
+          case "$wh" in
+            1320x2868|1290x2796|1260x2736|2868x1320|2796x1290|2736x1260) type=IPHONE_69 ;;
+            1242x2688|1284x2778|2688x1242|2778x1284) type=IPHONE_65 ;;
+            1179x2556|1206x2622|2556x1179|2622x1206) type=IPHONE_61 ;;
+            1080x2340|1125x2436|1170x2532|2340x1080|2436x1125|2532x1170) type=IPHONE_58 ;;
+            1242x2208|2208x1242) type=IPHONE_55 ;;
+            2064x2752|2048x2732|2752x2064|2732x2048) type=IPAD_PRO_3GEN_129 ;;
+            1668x2388|1640x2360|1668x2420|1488x2266|2388x1668|2360x1640|2420x1668|2266x1488) type=IPAD_PRO_3GEN_11 ;;
+            *) echo "skipped $(basename "$dir"): $wh isn't an App Store screenshot size" >&2; continue ;;
+          esac
+          up="$dir/framed"; [ "${JMUX_STORE_UPLOAD}" = raw ] && up=$dir
+          "${JMUX_ASC:-asc}" screenshots upload --app "$JMUX_STORE_APP" --version "$JMUX_STORE_VERSION" --path "$up" --device-type "$type" \
+            || { echo "error: asc couldn't upload $(basename "$dir")" >&2; bad=$((bad + 1)); }
+        done
+      fi
+    fi
     secs=$(( $(date +%s) - t0 ))
     if [ $bad -eq 0 ]; then echo "PASS $runs/$runs runs: $n flow$([ "$n" = 1 ] || echo s) on $k setup$([ "$k" = 1 ] || echo s) in ${secs}s"; exit 0
     else echo "FAIL $((runs - bad))/$runs runs passed: $n flow$([ "$n" = 1 ] || echo s) on $k setup$([ "$k" = 1 ] || echo s) in ${secs}s"; exit 1; fi ;;
+  shots)   # jmux shots [flows] [--devices "A, B"] [--appearance light] [--out DIR] [--upload --app ID --version V [--raw]]
+    # App Store screenshots: each flow's last screen on each device, with a clean status bar, saved at the
+    # device's own size and framed with the flow's first comment as its caption; --upload sends them with asc.
+    app=""; ver=""; upl=""; raw=""; o=""; dv=""; look=light; left=$#
+    while [ $left -gt 0 ]; do
+      x=$1; shift; left=$((left - 1))
+      case "$x" in
+        --upload) upl=1 ;; --raw) raw=1 ;;
+        --app|--version|--out|--devices|--device|--appearance)
+          [ $left -gt 0 ] || { echo "error: $x needs a value" >&2; exit 2; }
+          v=$1; shift; left=$((left - 1))
+          case "$x" in --app) app=$v ;; --version) ver=$v ;; --out) o=$v ;; --appearance) look=$v ;; *) dv=$v ;; esac ;;
+        *) set -- "$@" "$x" ;;   # flows and folders, kept as they are
+      esac
+    done
+    if [ -n "$upl" ] && { [ -z "$app" ] || [ -z "$ver" ]; }; then echo "error: --upload needs --app and --version" >&2; exit 2; fi
+    [ -n "$upl" ] && upl=framed; [ -n "$upl" ] && [ -n "$raw" ] && upl=raw
+    [ -n "$o" ] || o="$PWD/jmux-shots"; case "$o" in /*) ;; *) o="$PWD/$o" ;; esac
+    JMUX_STORE=1 JMUX_STORE_UPLOAD="$upl" JMUX_STORE_APP="$app" JMUX_STORE_VERSION="$ver" \
+      exec "$0" test "$@" --devices "${dv:-${JMUX_SHOTS_DEVICES:-iPhone 16 Pro Max, iPad Pro 13-inch (M4)}}" --appearance "$look" --out "$o" ;;
   flow)    # jmux flow run <file.flow> | fix <file.flow> | save <file> | steps | record | stop [file]  (steps: sim, mac, browser, sleep)
     case "${1:-steps}" in
       run)
@@ -581,6 +635,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux flow run login.flow     replay a flow: sim, mac and browser steps, one per line; stops at the first that fails, with a screenshot
   jmux flow fix login.flow     when a step missed a renamed label, put the new one in the flow and run it again
   jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)
+  jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps

@@ -1477,6 +1477,17 @@ uij '' ''; printf 'not a png' > "$DIR/frame.png"
 check "...and with no screenshot it says contrast wasn't checked, rather than passing" "$($CLI sim audit 2>&1 | cut -c1-55; echo "rc=$?")" "^couldn.t take a screenshot, so contrast wasn.t checked"
 cp site/img/iphone-home.png "$DIR/frame.png"
 
+# 31.0: App Store screenshots: each flow's last screen per device, clean status bar, raw at the device's size and framed with a caption, uploaded with asc
+uij '' ''; cp site/img/iphone-home.png "$DIR/frame.png"
+printf '# Pair your Mac in a minute\nsim wait Email\n' > "$DIR/t/store.flow"
+printf '#!/bin/sh\necho "$*" >> "%s/asc.log"\n' "$DIR" > "$DIR/asc"; chmod +x "$DIR/asc"
+XL=$(wc -l < "$DIR/xcrun.log")
+SO=$(cd "$DIR" && GITHUB_ACTIONS= JMUX_ASC="$DIR/asc" "$OLDPWD/$CLI" shots t/store.flow --devices "iPhone 15" --out st --upload --app 123 --version 2.0); SS=$?
+check "jmux shots saves each flow's last screen per device, raw and framed with its first comment as the caption" "$(printf '%s' "$SO" | grep -c '^store screenshots: 1 in ')|$SS|$(ls "$DIR/st/iphone-15-light" "$DIR/st/iphone-15-light/framed" 2>/dev/null | grep -c png)|$(sips -g pixelWidth -g pixelHeight "$DIR/st/iphone-15-light/framed/01-store.png" | awk '/pixel/ {print $2}' | tr '\n' 'x')" '^1|0|2|1179x2556x$'
+check "...with a clean status bar, and the framed copy isn't the raw one" "$(tail -n +$((XL + 1)) "$DIR/xcrun.log" | grep -c 'status_bar .* override --time 9:41')|$(cmp -s "$DIR/st/iphone-15-light/01-store.png" "$DIR/st/iphone-15-light/framed/01-store.png" || echo differs)" '^[1-9][0-9]*|differs$'
+check "...and --upload sends each device's framed shots with asc, by App Store size" "$(cat "$DIR/asc.log")" "^screenshots upload --app 123 --version 2.0 --path $DIR/st/iphone-15-light/framed --device-type IPHONE_61\$"
+check "...--upload needs the app and version" "$( { cd "$DIR" && "$OLDPWD/$CLI" shots t/store.flow --upload 2>&1; echo "rc=$?"; } | tr '\n' '~')" '^error: --upload needs --app and --version~rc=2~$'
+
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"Can you please fix the failing login tests in the auth module?"}' | JMUX_PANE_ID=$AN $CLI claude-hook
