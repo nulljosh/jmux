@@ -1,7 +1,7 @@
 # jmux
 
-## The loop
+Swift/AppKit terminal for coding agents, macOS 13+. `./build.sh` builds, `./qa.sh` runs the headless checks (CI runs them too).
 
-The roadmap loop (`roadmap.md`, "Releases to v10") ships one release at a time. Its state and restart prompt live in `docs/LOOP-HANDOFF.md`.
-
-The iPhone app lives in `ios/` (xcodegen `project.yml`, iOS 16, Xcode 15). `ios/qa.sh <shots-dir>` runs it on a simulator against an off-screen jmux.
+- `Sources/jmux`: the app. `bin/jmux`: the CLI. `ios/`: the iPhone app (xcodegen, `ios/qa.sh`). `site/`: jmux.jaybulb.com (`npx wrangler deploy`).
+- `docs/`: the guide, roadmap, brand notes and loop handoff (`docs/LOOP-HANDOFF.md` holds the release loop's state).
+- Every release updates the landing page (hero pill, check count, a chapter) and the guide.

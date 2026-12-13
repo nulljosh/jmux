@@ -1,6 +1,6 @@
 name: Flows
 # The iPhone app's flows, run by `jmux test` on a GitHub Mac with a real simulator. Started by hand
-# (gh workflow run flows.yml) while it proves itself; it is also the recipe in the README.
+# (gh workflow run flows.yml) while it proves itself; it is also the recipe in docs/guide.md.
 on: workflow_dispatch
 jobs:
   flows:

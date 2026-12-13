@@ -13,62 +13,17 @@
 
 <p align="center"><img src="site/img/hero.png" alt="jmux with four workspaces in the sidebar: a pinned one where an agent is working beside a review of its diff and a test watcher, two grouped under acme-web, and one in orange that needs you"></p>
 
-## Features
+## What it does
 
-- **Sidebar workspaces.** Name (taken from the agent's first prompt until you set one), git branch (`*` if dirty), PR number, folder, listening ports, and a one-line status. ⇧⌘R renames the current one in place. Right-click to pin one to the top, colour its badge or put it in a group.
-- **Agent state.** Each pane shows whether its agent is working, needs you or is idle, in the sidebar and the pane header. A workspace with a blocked agent turns orange. Claude Code hooks set it, and `jmux agent` sets it for any other agent. `jmux wait` lets one agent wait for another, and `jmux msg` hands it a message through its Stop hook instead of typing over its work.
-- **Answer from anywhere.** The notifications panel (⇧⌘I) lists every agent waiting on you with Allow, Deny and a reply box, and so do `jmux allow`, `deny` and `reply`.
-- **On your iPhone.** The jmux iPhone app pairs with your Mac by QR code and shows every agent, which one needs you, and each pane's output, live. Allow, deny or reply from the couch; type into any pane. See [On your iPhone](#on-your-iphone).
-- **Attention rings.** Bell, OSC 9 / 99 / 777, `jmux notify` or a Claude Code hook rings the pane, lights its workspace and badges the Dock. Long commands ring when they finish.
-- **Browser pane.** Click a port chip and the page opens beside your terminal. A dev server that isn't up yet loads when it is. ⌘R reloads.
-- **⌘-click anything.** A localhost link opens in a browser pane, `file.swift:42` opens in your editor (`editor = code -g {file}:{line}` in the config), a folder opens in Finder.
-- **Paste screenshots.** ⌘V with an image on the clipboard saves it and pastes the path, so an agent can read it. Copied files paste as paths too.
-- **Review the agent's work.** ⌥⌘D (or `jmux review`) opens the uncommitted diff beside the agent. Click any line to comment, then send the comments to the agent as one message.
-- **Preview files.** ⌘-click a markdown file or an image (or run `jmux preview <file>`) to open it rendered beside the shell. It refreshes whenever the file is saved. `preview = off` sends them to your editor instead.
-- **A workspace per branch.** `jmux worktree feature-x` checks the branch out in its own git worktree beside the repo and opens a workspace there, grouped with the repo, so several agents can work on separate branches at once. `jmux worktree remove` cleans it up and keeps the branch.
-- **A browser agents can use.** `jmux browser open <url>` opens a page in a pane; `snapshot` lists its headings and controls with refs (e1, e2…), then `click`, `fill`, `press`, `eval`, `console`, `wait` and `screenshot` act on it. An agent can check its own web app without a separate browser tool.
-- **An iPhone beside the agent.** `jmux sim open` (or File → Open Simulator) shows an iOS Simulator's screen in a pane, booted headless with no Simulator window. `jmux sim run` builds the Xcode project in the folder for that device, installs and launches it, and prints a screenshot path the agent can read; a failed build prints just its errors. `jmux sim shot`, `url`, `appearance light|dark` and `statusbar clean` (9:41, full bars, for store screenshots) do the rest.
-- **Hands on the iPhone.** The agent can use the app, not just look at it: `jmux sim tap 196 430` (points, or `50% 80%`), `swipe up`, `type "hello"`, `key return` and `button home`, then `jmux sim shot` to see what happened. You can too: click and drag on the pane's screen to touch it, and type while it has focus. jmux talks to the simulator through Xcode's own input channel, so it works with no Simulator window and needs no extra tools.
-- **Tap it by name.** `jmux sim ui` lists what's on the screen, each element's role, label and frame, read from the app's accessibility tree. So the agent can `jmux sim tap "Sign In"`, `jmux sim fill Email "me@example.com"` and `jmux sim wait "Welcome"` instead of guessing coordinates from a screenshot. Inspect in the pane outlines every element; click one to copy the command that taps it.
-- **Mac apps, too.** `jmux mac ui Notes` lists what's in an app's windows, read from the Accessibility API, and the agent can `jmux mac click Notes "New Note"`, `jmux mac fill Mail Subject "Invoice"`, `jmux mac type`, `jmux mac key cmd+s`, `jmux mac wait` and `jmux mac shot`. It works on apps in the background: nothing moves your mouse or brings the app forward, so you keep working while it does. Each action shows on the agent's pane and in `jmux mac log`. System Settings, Keychain Access, password managers and jmux itself are off limits. jmux needs Accessibility access first: `jmux mac allow` opens the spot in System Settings.
-- **Flows.** A flow is a text file of `sim`, `mac` and `browser` steps, one per line (`sim tap "Sign In"`, `sim wait Welcome`, `mac click Invoices Send`, `browser fill Email me@x.co`), and `jmux flow run signin.flow` replays it, stops at the first step that fails, says why and takes a screenshot there. A step waits up to five seconds for its element, so a sheet still sliding in doesn't break it. It exits non-zero on a failure, so it works in scripts and hooks. Make one by pressing Record in the simulator pane (your taps become steps by name, so they survive layout changes), with `jmux flow save` (the steps an agent just ran in its pane), or in any editor.
-- **Visual checks.** `jmux sim match home.png` compares the simulator's screen with a saved picture. The first run saves it; later runs pass when less than half a percent changed, and otherwise write `home.diff.png` (the screen dimmed, what changed in pink) and `home.new.png` beside it. The clock and battery don't count. `--tolerance 2%` loosens it, `--update` accepts the new look, and `jmux mac match` does the same for a Mac app's window. In a flow, a match waits a few seconds for the screen to settle before it fails.
-- **Web steps in flows.** `browser open`, `click`, `fill`, `press`, `wait text` and `wait selector` are flow steps too, so one flow can sign in on a web page, then check the iPhone app and a Mac app. A page next to the flow opens from there, a field is found by its label, and an agent's browser steps save with `jmux flow save` like its sim and mac steps. `jmux test` runs web flows without a simulator.
-- **The flow language.** `set NAME value` and `${NAME}` (from the flow, else the environment) fill in steps; `secret PW "My App"` reads a Keychain item and never shows it, not even when a step fails on it; `include signin.flow` pulls in shared steps; `repeat 3` … `end` repeats a block; and `expect text`, `expect value` and `expect count` check a web page or the simulator's screen, waiting a few seconds for it to come true.
-- **Accessibility audit.** `jmux sim audit` reads the screen's accessibility tree and a screenshot and lists controls VoiceOver can't name, tap targets under 44 by 44 points, and text without enough contrast against what's behind it (4.5:1, or 3:1 for large text). It exits 1 when it finds any, and `sim audit` is a flow step, so a device matrix run audits every setup, dark mode and large text included.
-- **Device matrix.** `jmux test flows --devices "iPhone SE, iPhone 15 Pro Max, iPad" --appearance light,dark --text default,large` runs every flow on every setup, one at a time, and switches each device's appearance and text size as it goes (`jmux sim textsize large` does it by hand). It ends with a contact sheet, `jmux-results/sheet.png`, of the screen every run ended on, failures outlined in pink, and one JUnit report with a suite per setup.
-- **Flow repair.** When a step misses because a label changed, the failure names the closest one there ("did you mean \"Log In\"?"), on the simulator, a Mac app or a page. `jmux flow fix login.flow` puts the new label in the line and runs the flow again, until it passes or nothing close is left. Lines that use `${NAME}` or sit in an included flow are left for you.
-- **Flows in CI.** `jmux test` runs every flow in `flows/` (or the folders and files you name), prints a line per flow with the failing step under a failure, and exits 1 if any failed. With no jmux running, as on a CI machine, it starts a hidden one of its own and quits it after, leaving failure screenshots in `jmux-results/`. `--junit report.xml` writes a report CI can show, and on GitHub Actions a failure becomes an annotation on the line of the flow that failed. `.github/workflows/flows.yml` is a working recipe: boot an iPhone, install the app, `jmux test`.
-- **Any language.** `jmux run app.py` runs a file with the right tool for its language, picked by extension (about 50: Python, JavaScript, TypeScript, Ruby, Go, Rust, C, C++, Swift, Java, Kotlin, Haskell, Elixir, Julia and more), then by its shebang, in a pane beside you that the next run reuses. Compiled languages build to a scratch binary first. A missing tool says how to get it, and a project's jmux.json can add its own (`"runners": {".py": "uv run $file"}`). Pages open in a browser pane, Markdown and images in a preview, and a `.flow` replays. `jmux repl py 'print(6*7)'` keeps a REPL pane per language and types code into it; `jmux read` shows the answer.
-- **Project commands.** Put a `jmux.json` in a repo, `{"commands": {"Dev server": "npm run dev", "Tests": "npm test"}}`, and each one is in the palette (⇧⌘P, "Run Dev server") and in `jmux run`. It opens in a pane to the right, in the project folder, named after the command.
-- **Events and automations.** `jmux events` prints what happens as it happens: an agent starts working, gets blocked or goes idle, a notification, a workspace opening or closing, a shell exiting. Add `on-blocked = say "an agent needs you"` (or `on-idle`, `on-notify`, `on-exit`…) to the config to run a command on any of them.
-- **Claude Code teams as splits.** With `tmux = true`, panes get a `tmux` that speaks to jmux, so tools that drive tmux panes, like Claude Code's agent teams, open their teammates as native jmux splits, named in each pane's header.
-- **Shells that outlive the app.** With `detach = true`, every shell runs in a small helper (`jmuxd`), so quitting, a crash or an update leaves your agents running and jmux reattaches to them, output and all.
-- **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
-- **Type into every pane at once.** ⌥⌘I (or `jmux broadcast on`) sends what you type to every pane in the workspace, each ringed in orange while it's on. Text jmux sends for you, like `jmux send`, still goes to one pane.
-- **Move panes and workspaces around.** Swap a pane with its neighbour, move it into a workspace of its own (`jmux break`) or into another one (`jmux join api`), and give a workspace its own window (Window → Move Workspace to New Window, or `jmux window`). Shells keep running through every move.
-- **Agents on other machines.** `jmux ssh build-box` (or "SSH to build-box" in the palette, which lists your ssh config's hosts and the ones you've opened) opens a workspace there. jmux forwards its socket over the connection and copies its CLI across, so once you run `jmux hooks setup` on that machine, its agents show working, blocked or done in your sidebar and ring like local ones. One sign-in covers both steps.
-- **Themes, light and dark.** Settings shows twelve themes as swatches (Catppuccin, Tokyo Night, GitHub, Dracula, Nord and more, plus any Ghostty theme by name). Light themes get a light window. Turn on "Match the Mac's light and dark mode" and jmux switches with the system (`theme = light:jmux Light,dark:jmux`).
-- **Quick terminal.** `quick-terminal = ctrl+grave` (or the switch in Settings) drops a terminal down from the top of the screen over any app, and the same key hides it. Window → Quick Terminal and `jmux quick` work without a hotkey.
-- **Stays awake for your agents.** While any agent is working, jmux keeps the Mac from idle-sleeping (the display can still sleep), and lets go when they're done. `keep-awake = false` turns it off; `jmux awake` says whether it's on.
-- **Record a pane.** Window → Record Pane (or `jmux record start`) saves a pane's output as an asciicast in ~/Movies/jmux, ready for `asciinema play` or to share.
-- **Side panel.** A column on the right of the main window for the TUIs you keep open: lazygit, btop, a log tail. It stays put as you switch workspaces, and ⌥⌘B shows and hides it. An item set to follow (`jmux side add lazygit --follow`, or View → Add to Side Panel…) gets one copy per workspace, started in that workspace's folder the first time you look, so it always shows the repo you're in; closing a workspace stops its copy. Several items sit as tabs. A tool that quits leaves a Start Again button rather than restarting by itself. The panel's items, width and visibility come back on the next launch.
-- **Plugins.** Small scripts in `~/.config/jmux/plugins` add to each workspace's row. The file name says how often it runs (`todo.30s.sh`, `ci.2m.sh`); it runs once per workspace, in that workspace's folder, with `JMUX_WORKSPACE_NAME`, `JMUX_BRANCH` and `JMUX_CWD` set. Its first line becomes a badge (`4 todos | color=orange`); lines after `---` become actions in the row's right-click menu and the palette: `run=` a command in the background, `send=` one typed into the pane, `href=` a link. A plugin that fails says why in `jmux plugins`; one that hangs is stopped after 10 s (`plugin-timeout`). `jmux plugins new <name>` writes a starter, and [plugins/](plugins) has a CI badge and a TODO count to copy.
-- **Fleet.** Your other Macs' agents in this sidebar. On the other Mac turn on Settings → iPhone and Copy Link; paste it into Settings → Fleet here (or `jmux fleet add <link>`). Each Mac gets a header with what needs you, and a row per agent, waiting ones first; one that starts waiting rings here too. Click a row to read its screen, Allow or Deny it, or type to it. It's the same encrypted link the iPhone app uses, so another Mac can only look, answer and type. `jmux fleet` lists every agent on every Mac; `fleet-blocked` runs automations.
-- **Tasks.** Point jmux at a checklist (`jmux tasks start TODO.md`, or File → Start Tasks from Checklist…) and each open `- [ ]` line gets its own git worktree, workspace and agent, three at a time (`--max`). The sidebar groups them under the file with a running count, and a finished task's row says what it changed. Merge one (right-click, the palette, or `jmux tasks merge 2`) and it lands as a merge commit with its line ticked; a conflict backs out and says which files. Discard throws a task's worktree and branch away. `--supervisor` starts one more agent that's told how to review and merge the rest with jmux's own commands. No checklist yet? `jmux tasks plan "add sign in with Apple"` (or File → Plan Tasks…) starts a planner agent that reads the repo and writes one: independent tasks, one per line. Its row says when the plan is ready; edit it if you like (right-click → Open Plan), then Start Tasks, or pass `--go` to start as soon as it's written. The planner and its tasks share a group named after the goal. `tasks-agent = claude` sets the agent; `on-task-done` and friends run as tasks move.
-- **Session vault.** Window → Session Vault (⇧⌘J) lists every Claude Code session on this Mac, newest first, and searches what you asked and what Claude answered. Resume one in a new workspace in its own folder, fork it, or fork it from any earlier prompt: jmux writes a new session holding everything before that prompt, and Claude picks up from there. The original is only read. `jmux vault` does the same from the shell.
-- **Claude plan meter.** The foot of the sidebar shows how much of your Claude plan's 5-hour and weekly limits is used, and which workspaces used it: jmux splits each rise in the 5-hour meter by what each workspace's agents spent. `jmux hooks setup` routes Claude Code's status line through `jmux statusline`, which feeds the meter and then runs your own status line, so what you see doesn't change.
-- **Held near the limit.** Past 95% (`usage-hold = 90`, or Settings), a new prompt to any agent is held: Claude Code shows why, the workspace says "Held until the reset", and jmux types it in by itself when the plan resets. Send it again to go now. Messages between agents wait too, and `on-limit` and `on-reset` automations run as it crosses.
-- **GPU rendering.** `renderer = metal` (or the switch in Settings) draws panes on the GPU with SwiftTerm's Metal renderer. It's off by default for now; CoreText stays the default.
-- **Nothing drawn that you can't see.** A window covered by others or minimized stops drawing until it shows again, and panes in other workspaces, hidden tabs or behind a zoomed pane are never drawn at all. Their shells keep running.
-- **Kitty keyboard and graphics.** Apps can turn on the kitty keyboard protocol, so Shift+Return, Ctrl+I and Escape reach them as distinct keys, and show images inline with the kitty graphics protocol.
-- **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
-- **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
-<p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
+- **Agent state at a glance.** Each workspace shows whether its agent is working, idle or needs you, and rings when it does.
+- **Answer from anywhere.** Allow, deny or reply from the notifications panel, the CLI, another Mac, or the iPhone app.
+- **Browser, diff and preview panes.** Your dev server, the agent's diff and rendered files, right beside the shell.
+- **An iPhone beside the agent.** A live iOS Simulator pane the agent can see, tap and type into by label.
+- **Flows.** Plain-text tests across the simulator, Mac apps and web pages, run locally or in CI, on every device, in light and dark.
+- **Tasks.** A checklist becomes agents in their own git worktrees, a few at a time.
+- **Shells that outlive the app.** Quit, crash or update, and your agents keep running.
 
-- **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
-- **Updates itself.** Settings → Check for Updates downloads the latest release, swaps it in and relaunches.
-- **Runs what you run.** Claude Code, Codex, Aider, Gemini CLI, a plain build. Reads your Ghostty config. No account, no telemetry.
+The full list is in the [guide](docs/guide.md).
 
 ## Install
 
@@ -77,163 +32,23 @@ brew tap nulljosh/jmux https://github.com/nulljosh/jmux
 brew install --cask jmux
 ```
 
-Or download `jmux.dmg` from the [latest release](https://github.com/nulljosh/jmux/releases/latest) and drag it to Applications. To build it yourself (Xcode 15+): `git clone https://github.com/nulljosh/jmux && cd jmux && ./build.sh install`, which installs `~/Applications/jmux.app` and `~/.local/bin/jmux`. macOS 13 or later, Apple Silicon or Intel.
-
-## On your iPhone
-
-The iPhone app isn't on the App Store yet. Install it from this repo: open `ios/jmux-ios.xcodeproj` in Xcode 15 or later, pick your iPhone and press Run (iOS 16+).
-
-1. In jmux, open Settings (⌘,) and turn on **Allow the iPhone app** (or put `remote = true` in the config).
-2. Open the jmux iPhone app and scan the code Settings shows, or copy the link to your phone and tap Paste Link.
-
-The phone finds your Mac by name on the local network, and uses the address in the code elsewhere (Tailscale, a VPN). The link is TLS with the code's 32-byte key as a pre-shared key, so a phone without the code can't connect at all. A paired phone can list workspaces, read panes, answer blocked agents, send messages and type; it can't quit jmux, change settings or run the other socket commands. **New Code** in Settings unpairs every phone at once.
+Or grab `jmux.dmg` from the [latest release](https://github.com/nulljosh/jmux/releases/latest). macOS 13 or later.
 
 ## Use
 
 ```sh
-jmux new ~/code/api api --cmd "npm run dev"   # workspace that runs a command
-jmux ssh build-box                            # workspace on another machine; its agents report here too
-jmux hosts                                    # your ssh config's hosts plus the ones you've opened
-jmux split down
-jmux browse 3000                              # open localhost:3000 in a browser pane
-jmux send 'npm test\n'                        # type into the focused pane
-jmux notify "Build" "Tests passed"            # ring this pane
-jmux agent working                            # mark this pane's agent: working, blocked, idle or off
-jmux wait 2 && jmux send 'review it\n'        # wait until workspace 2's agent stops working, then act
-jmux read 2 --lines 40                        # what workspace 2's agent last printed
-jmux status "running migrations"; jmux progress 40%   # a line and a bar in the sidebar
-jmux list --json                              # workspaces, panes, agents and status for scripts
-jmux msg 2 "tests pass on my side, rebase"   # message workspace 2's agent: typed now if idle, else at its next stop
-jmux waiting; jmux allow 2; jmux deny 2; jmux reply 2 "use the staging db"   # answer blocked agents
-jmux review                                   # the uncommitted diff beside the agent, with line comments
-jmux preview README.md                        # markdown, images or any text file, refreshed on save
-jmux worktree feature-x --cmd claude          # a workspace on its own git worktree (jmux worktree remove)
-jmux pin; jmux color teal; jmux group api     # keep it on top, colour its badge, group it
-jmux browser open localhost:3000              # then: snapshot, click e3, fill e4 "hi", eval, console, screenshot
-jmux sim run                                  # build this Xcode project, launch it in the simulator pane, print a screenshot path
-jmux sim tap 50% 80%; jmux sim type "hi"       # touch and type in the simulator; also swipe up, key return, button home
-jmux sim ui; jmux sim tap "Sign In"           # what's on screen; tap, fill or wait for an element by its label
-jmux mac ui Notes; jmux mac click Notes "New Note"   # a Mac app's windows by name; also fill, type, key, menu, wait, shot
-jmux flow run signin.flow; jmux flow save signin.flow   # replay sim, mac and browser steps and check them; save the ones this pane ran
-jmux sim match home.png --tolerance 1%   # compare the screen with a saved picture; a diff picture when it changed
-jmux test flows/ --junit report.xml   # every flow, a line each; exits 1 on a failure; a hidden jmux when none is running (CI)
-jmux run main.go; jmux repl py 'print(6*7)'   # any file with its language's tool, in a pane beside you; a REPL pane per language
-jmux resume                                   # print how this pane's agent comes back after a relaunch
-jmux run; jmux run tests                      # list the project's jmux.json commands; run one in a pane to the right
-jmux events | grep blocked                    # follow events: seq, type, workspace, pane, detail (tab-separated)
-jmux broadcast on                             # type into every pane of this workspace (off to stop)
-jmux swap; jmux break; jmux join api          # trade places with the next pane; own workspace; into "api"
-jmux window; jmux window main                 # this workspace in its own window; back again
-jmux theme "Tokyo Night"; jmux quick          # switch theme; show or hide the quick terminal
-jmux record start demo.cast; jmux record stop # record this pane as an asciicast
-jmux side add lazygit --follow; jmux side add btop   # TUIs on the right; ⌥⌘B shows and hides them
-cp plugins/ci.2m.sh ~/.config/jmux/plugins/    # a CI badge on every repo's row; jmux plugins lists what's installed
-jmux fleet add "jmux://pair?…"; jmux fleet     # another Mac's agents in this sidebar; all of them, listed
-jmux fleet decide "M4 mini" allow <pane>       # answer one from here
-jmux tasks plan "add sign in with Apple"      # a planner writes the checklist; jmux tasks go runs it
-jmux tasks start TODO.md --max 2 --supervisor # an agent per open "- [ ]" line, each in a worktree
-jmux tasks; jmux tasks merge 1                # how they're doing; merge a done one (ticks its line)
-jmux vault search flaky login; jmux vault show 3f7514f8   # find a past session; its prompts, numbered
-jmux vault open 3f7514f8 4                    # fork it from prompt 4 into a new workspace
-jmux usage; jmux usage workspaces             # the Claude plan meter; who used this 5-hour window
-jmux usage hold 90; jmux usage release        # where prompts start waiting; send held ones now
+jmux hooks setup        # let Claude Code report to jmux
+jmux new ~/code/api     # a workspace
+jmux browse 3000        # localhost:3000 beside the shell
+jmux sim open           # an iPhone beside it
+jmux test               # run every flow in flows/
 ```
 
-Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → Agents → Set Up. It adds the hooks below to `~/.claude/settings.json` and a `notify` line to `~/.codex/config.toml`, keeps your other hooks, and saves the old file as `.jmux-backup`. `jmux hooks remove` takes them out again. By hand:
-
-```json
-"hooks": {
-  "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
-  "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
-  "Notification":     [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
-  "Stop":             [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }],
-  "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "$HOME/.local/bin/jmux claude-hook || true" }] }]
-}
-```
-
-<details><summary>Keyboard shortcuts</summary>
-
-| | |
-|---|---|
-| ⌘N | New workspace |
-| ⌘D / ⇧⌘D | Split right / down |
-| ⌘T / ⇧⌘T | New tab / rename tab |
-| ⌃⇥ / ⌃⇧⇥ | Next / previous tab |
-| ⇧⌘↩ | Zoom pane |
-| ⌥⌘I | Broadcast input to every pane in the workspace |
-| ⌘W / ⇧⌘W | Close pane / workspace (press twice if an agent is still working) |
-| ⌘Z | Reopen the last closed pane or workspace |
-| ⌘1…⌘9 | Go to workspace |
-| ⇧⌘] / ⇧⌘[ | Next / previous workspace |
-| ⌘] / ⌘[ | Next / previous pane |
-| ⌥⌘ arrows | Focus the pane in that direction |
-| ⌃⌘ arrows | Resize the focused pane |
-| ⌃⌘L | Back to the last workspace |
-| ⇧⌘P | Command palette |
-| ⇧⌘U | Jump to latest unread |
-| ⇧⌘I | Notifications |
-| ⇧⌘K | Mark all read |
-| ⇧⌘R | Rename workspace |
-| ⌘⌫ | Delete to line start |
-| ⌘F / ⌘G / ⇧⌘G | Find / next / previous |
-| ⌥⌘F | Search every pane, scrollback included |
-| ⌥⌘D | Review changes: comment on the diff, send to the agent |
-| ⌘↑ / ⌘↓ | Previous / next prompt or agent turn |
-| ⌘K | Clear scrollback |
-| ⌘B | Toggle sidebar |
-| ⌘, | Settings |
-| ⌘= / ⌘- / ⌘0 | Text size |
-
-</details>
-
-## Config
-
-jmux reads `~/.config/ghostty/config`, then `~/.config/jmux/config` on top. Same `key = value` syntax:
-
-```ini
-command = fish               # what each pane runs; a line with spaces runs via /bin/sh -c
-keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees a shortcut
-detach = true                # shells live in jmuxd and keep running when jmux quits
-tmux = true                  # a tmux stand-in, so Claude Code teammates open as jmux splits
-remote = true                # let the jmux iPhone app connect (remote-port = 7377 by default)
-editor = code -g {file}:{line}   # what ⌘-clicking file:line opens
-preview = off                # ⌘-clicked markdown and images go to the editor instead of a preview pane
-allow-keys = 1               # what Allow types at a blocked agent (deny-keys = \e)
-worktree-dir = ~/worktrees   # where jmux worktree puts checkouts (default: <repo>-worktrees beside the repo)
-resume-agents = false        # don't resume agents after a relaunch
-restore-scrollback = false   # don't bring back each pane's recent text
-auto-name-command = claude -p --model haiku "Title this task in 2 to 5 words"   # prompt on stdin; default is a quick local guess
-auto-name = off              # keep folder names
-on-blocked = say "an agent needs you"   # run on an event: on-working, on-blocked, on-idle, on-off, on-notify,
-                                        # on-workspace-new, on-workspace-close, on-exit, on-run. The command gets
-                                        # JMUX_EVENT, JMUX_WORKSPACE, JMUX_PANE_ID and JMUX_DETAIL
-theme = Catppuccin Mocha     # any Ghostty theme; twelve ship with jmux (see Settings)
-theme = light:jmux Light,dark:jmux   # follow the Mac's light and dark mode
-quick-terminal = ctrl+grave  # a hotkey that drops a terminal down over any app
-keep-awake = false           # let the Mac sleep even while agents work
-renderer = metal             # draw panes on the GPU
-usage-hold = 90              # hold new prompts at 90% of the plan (default 95; off never holds)
-tasks-agent = claude --permission-mode acceptEdits   # what each task runs, with the task as its last argument
-usage-file = ~/.claude/usage.json  # or read the plan meter from a file your own status line saves
-font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
-font-size = 14
-```
-
-## Develop
+## Build
 
 ```sh
-./build.sh            # build build/jmux.app (jmux, the jmuxd helper and the tmux stand-in)
-./qa.sh               # headless checks on a private socket, prints PASS/FAIL and screenshots (also runs in CI)
-scripts/shots.sh out  # the landing page screenshots, staged in an off-screen jmux
+./build.sh    # build/jmux.app
+./qa.sh       # the headless checks CI runs
 ```
 
-The iPhone app is in `ios/` (SwiftUI, iOS 16+, `xcodegen` spec):
-
-```sh
-cd ios && xcodegen generate && xcodebuild -scheme jmux -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/ios-dd CODE_SIGNING_ALLOWED=NO build
-ios/qa.sh out         # pairs it on a booted simulator with an off-screen jmux; PASS/FAIL plus screenshots of every screen
-```
-
-zsh (a `ZDOTDIR` shim), bash (an `--init-file` that loads your profile first) and fish (a `vendor_conf.d` file) report the folder and the running command. Your dotfiles are untouched.
-
-Next up is in [roadmap.md](roadmap.md). Apache 2.0 licence.
+[Guide](docs/guide.md) · [Roadmap](docs/roadmap.md) · Apache 2.0
