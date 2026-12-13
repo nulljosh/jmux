@@ -36,7 +36,7 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap">
-      <a class="news" href="#matrix">New in jmux 29: every flow on every device, light and dark, at large text <span aria-hidden="true">›</span></a>
+      <a class="news" href="#audit">New in jmux 30: an accessibility audit for every screen <span aria-hidden="true">›</span></a>
       <h1>Every agent.<br>One window.</h1>
       <p class="lede">A vertical-tab terminal that tells you which coding agent needs you. Native on macOS Ventura and later.</p>
       <div class="ctas">
@@ -148,7 +148,7 @@
       <div class="stats">
         <div class="stat reveal"><b>13</b><span>macOS Ventura is the minimum. Sonoma and later too.</span></div>
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
-        <div class="stat reveal"><b>602</b><span>headless checks run before every release.</span></div>
+        <div class="stat reveal"><b>605</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
       </div>
     </div>
@@ -207,6 +207,14 @@ on-blocked = say "an agent needs you"</pre>
       <p class="label reveal">And the rest</p>
       <h2 class="reveal">Small things, done right.</h2>
       <div class="cards">
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="24" height="18" rx="3"/><path d="M4 9V7a2 2 0 0 1 2-2h7l2 4"/></svg>
+          <h3>Tabs in a pane.</h3><p>Stack several shells in one pane and flip between them, so a split stays a split. <kbd>⌘T</kbd></p>
+        </div>
+        <div class="card reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="26" height="14" rx="3"/><path d="M8 14h2M14 14h2M20 14h4M9 18h14"/></svg>
+          <h3>Your own shortcuts.</h3><p>Rebind any menu action with a <code>keybind =</code> line in the config, or free a shortcut with <code>=none</code>.</p>
+        </div>
         <div class="card reveal">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="4" fill="currentColor"/></svg>
           <h3>Record a pane.</h3><p>Save what a pane shows as an asciicast, ready for <code>asciinema play</code> or a demo. <code>jmux record start</code></p>
@@ -469,7 +477,18 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt center" id="install">
+  <section class="chapter alt center" id="audit">
+    <div class="wrap">
+      <p class="label reveal">Accessibility audit</p>
+      <h2 class="reveal">Find what VoiceOver users trip on.</h2>
+      <p class="intro reveal"><code>jmux sim audit</code> reads the screen's accessibility tree and a screenshot, then lists buttons VoiceOver can't name, tap targets under 44 points, and text too faint to read against what's behind it. It's a flow step too, so the device matrix audits every screen in dark mode and at large text.</p>
+      <div class="shot mid reveal">
+        <img src="img/audit.png" width="2800" height="1200" alt="jmux with a terminal showing jmux sim audit listing what it found on the iPhone app's screen, next to the simulator pane" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter center" id="install">
     <div class="wrap">
       <p class="label reveal">Install</p>
       <h2 class="reveal">Up in a minute.</h2>
@@ -488,7 +507,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="compare">
+  <section class="chapter alt center" id="compare">
     <div class="wrap">
       <p class="label reveal">Compared</p>
       <h2 class="reveal">Where it sits.</h2>
@@ -507,7 +526,7 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="faq">
+  <section class="chapter" id="faq">
     <div class="wrap faq">
       <h2 class="center reveal">Questions.</h2>
       <details>
