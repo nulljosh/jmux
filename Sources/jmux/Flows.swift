@@ -224,9 +224,10 @@ enum Flow {
                 case ("value", 3), ("count", 3): return .success(["sim", "expect", rest.first!, pane, rest[rest.startIndex + 1], rest[rest.startIndex + 2]])
                 default: return .failure(SimError("sim expect text <text> | value <label> <value> | count <label> <n>"))
                 }
+            case "audit": return .success(["sim", "audit", "", pane])
             case "key", "button", "url", "appearance", "statusbar", "ui", "size":
                 return .success(["sim", sub, rest.first ?? "", pane])
-            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, match, shot, url, appearance, statusbar, ui)"))
+            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, match, shot, url, appearance, statusbar, ui)"))
             }
         case "mac":
             guard w.count >= 3 else { return .failure(SimError("mac <step> <app> …")) }
@@ -305,6 +306,7 @@ enum Flow {
         case ("sim", "key"), ("sim", "button"): return "sim \(at(1)) \(at(2))"
         case ("sim", "match"): return (["sim match", quote(at(2))] + at(4).split(separator: " ").map(String.init).filter { $0 != "--update" }).joined(separator: " ")
         case ("mac", "match"): return (["mac match", quote(at(2)), quote(at(4))] + at(5).split(separator: " ").map(String.init).filter { $0 != "--update" }).joined(separator: " ")
+        case ("sim", "audit"): return "sim audit"
         case ("sim", "url"): return "sim url \(quote(at(2)))"
         case ("sim", "appearance") where !at(2).isEmpty: return "sim appearance \(at(2))"
         case ("mac", "click"), ("mac", "menu"): return "mac \(at(1)) \(quote(at(2))) \(quote(at(4)))"

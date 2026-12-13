@@ -200,7 +200,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -264,6 +264,9 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
       match) f=${2:?usage: jmux sim match <file.png> [--tolerance 1%] [--update] [--all]}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
              shift 2; req sim match "$f" "${JMUX_PANE_ID:-}" "$*" ;;
       fill) req sim fill "${2:-}" "${JMUX_PANE_ID:-}" "$(printf '%s' "${3:-}" | tr '\t\n' '\036\037')" ;;
+      audit) # jmux sim audit: unlabeled controls, tap targets under 44 points, low-contrast text
+        out=$(req sim audit "" "${JMUX_PANE_ID:-}")
+        case "$out" in error*) printf '%s\n' "${out#error: }" >&2; exit 1 ;; *) printf '%s\n' "$out" ;; esac ;;
       expect) # jmux sim expect text <text> | value <label> <value> | count <label> <n>
         out=$(req sim expect "${2:-}" "${JMUX_PANE_ID:-}" "${3:-}" "${4:-}"); printf '%s\n' "$out"
         case "$out" in error*) exit 1 ;; esac ;;
@@ -577,6 +580,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim match home.png      compare the screen with a saved picture (saved the first time); a diff when it changed; also mac match
   jmux flow run login.flow     replay a flow: sim, mac and browser steps, one per line; stops at the first that fails, with a screenshot
   jmux flow fix login.flow     when a step missed a renamed label, put the new one in the flow and run it again
+  jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps

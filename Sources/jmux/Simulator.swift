@@ -533,10 +533,11 @@ extension AppState {
 
     /// Tap the element a label names; done gets what was tapped, or why not.
     /// Tap by name. iOS drops a tap on something still moving (a sheet sliding up), so this waits until the
-    /// element is in the same place on two reads in a row, for up to 2.5 seconds.
+    /// element is in the same place on three reads in a row (a slow machine can make one step of an animation
+    /// look still), for up to 2.5 seconds.
     func simTapLabel(_ udid: String, _ label: String, done: @escaping (Result<SimElement, SimError>) -> Void) {
         let deadline = Date().addingTimeInterval(2.5)
-        var last: CGRect?
+        var last: CGRect?, steady = 0
         func read() {
             simUI(udid) { [weak self] r in
                 guard let self else { return }
@@ -547,7 +548,8 @@ extension AppState {
                         return done(.failure(SimError("nothing called \"\(label)\" on screen (\(Sim.tappable(ui.els)))\(Sim.closest(label, in: ui.els))")))
                     }
                     let still = last.map { abs($0.minX - el.frame.minX) < 1 && abs($0.minY - el.frame.minY) < 1 && abs($0.width - el.frame.width) < 1 } ?? false
-                    if still || Date() >= deadline { return self.simTapAt(udid, el, size: ui.size, done: done) }
+                    steady = still ? steady + 1 : 0
+                    if steady >= 2 || Date() >= deadline { return self.simTapAt(udid, el, size: ui.size, done: done) }
                     last = el.frame
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { read() }
                 }
@@ -719,6 +721,29 @@ extension AppDelegate {
                 guard !a.isEmpty else { return Sim.simctlAsync(["ui", u, "appearance"]) { _, o, _ in reply(o.trimmingCharacters(in: .whitespacesAndNewlines)) } }
                 guard a == "light" || a == "dark" else { return reply("error: sim appearance light|dark") }
                 Sim.simctlAsync(["ui", u, "appearance", a]) { s, _, e in reply(s == 0 ? "ok" : "error: " + e.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
+        case "audit": // what VoiceOver users and everyone else trip on, on this screen
+            target { u in
+                st.simUI(u) { r in
+                    let ui: (els: [SimElement], json: String, size: CGSize)
+                    switch r { case .failure(let e): return reply("error: \(e.message)"); case .success(let x): ui = x }
+                    let tmp = NSTemporaryDirectory() + "jmux-audit-\(u).png"
+                    st.simShot(u, to: tmp) { shot in
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let issues = Audit.run(ui.els, screen: ui.size, png: shot.hasPrefix("error") ? nil : tmp)
+                            try? FileManager.default.removeItem(atPath: tmp)
+                            let n = ui.els.filter { $0.depth > 0 && $0.shown }.count
+                            let text: String
+                            if n == 0 { text = "error: nothing on screen to check yet (is the app still launching?)" }
+                            else if issues.isEmpty { text = "no issues on this screen (\(n) elements checked)" } else {
+                                let kinds = [("label", "unlabeled"), ("size", "small"), ("contrast", "low contrast")]
+                                    .compactMap { k, w in let c = issues.filter { $0.kind == k }.count; return c > 0 ? "\(c) \(w)" : nil }
+                                text = "error: \(issues.count) issue\(issues.count == 1 ? "" : "s") on this screen (\(kinds.joined(separator: ", "))):\n" + issues.map { "  " + $0.text }.joined(separator: "\n")
+                            }
+                            DispatchQueue.main.async { reply(text) }
+                        }
+                    }
+                }
             }
         case "textsize": // default | large | huge | a simctl content size; nothing: what it is now
             target { u in

@@ -1289,7 +1289,7 @@ check "flow run replays each step" "$($CLI flow run "$DIR/qaflows/ok.flow" | tr 
 check "...really sending them" "$(hid 2)|$(ax)" '^key 18 0,key 40 0,|set 502:2 Ada L,$'
 printf 'sim tap Later\n' > "$DIR/qaflows/later.flow"; (sleep 1; uij '{"role":"Button","label":"Later","value":"","id":"","frame":[24,400,345,44],"depth":1},' '') &
 check "a step waits a moment for its element (a sheet still sliding in)" "$($CLI flow run "$DIR/qaflows/later.flow" | tr '\n' '~')|$(hid)" '^✓ 1 sim tap Later~PASS 1/1 steps in [1-4]\.[0-9]s~|tap 0\.5000 0\.4953,$'
-(for y in 700 640 580 520 460 400; do uij "{\"role\":\"Button\",\"label\":\"Later\",\"value\":\"\",\"id\":\"\",\"frame\":[24,$y,345,44],\"depth\":1}," ''; sleep 0.1; done) & MV=$!
+(for y in 700 640 580 520 460 400; do uij "{\"role\":\"Button\",\"label\":\"Later\",\"value\":\"\",\"id\":\"\",\"frame\":[24,$y,345,44],\"depth\":1}," ''; sleep 0.08; done) & MV=$!
 sleep 0.05; check "a tap by name waits for its element to stop moving (iOS drops taps mid-animation)" "$($CLI sim tap Later)|$(hid)" '^tapped Button "Later" at 197,422|tap 0\.5000 0\.4953,$'
 wait $MV; uij '' ''
 printf 'sim tap Scan Code\nsim wait Nope --timeout 1\nsim tap Email\n' > "$DIR/qaflows/bad.flow"
@@ -1299,7 +1299,7 @@ check "a step that fails stops the flow, with why and a screenshot" "$(printf '%
 check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
 HL=$(wc -l < "$DIR/hid.log")
 printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
-check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser or sleep|0$'
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser or sleep|0$'
 printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
 check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
 JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
@@ -1459,6 +1459,17 @@ BO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/bad.flow --devices "iPho
 check "a failure on any setup fails the run, and the sheet marks it" "$(printf '%s' "$BO" | grep -c '^FAIL t/bad.flow$')|$(printf '%s' "$BO" | tail -1 | sed 's/ in [0-9]*s$//')|$BS|$(test -s "$DIR/mx2/sheet.png" && echo sheet)" '^2|FAIL 0/2 runs passed: 1 flow on 2 setups|1|sheet$'
 printf 'browser reload\n' > "$DIR/t0/web.flow"
 check "...and the matrix is only for flows with sim steps" "$( { cd "$DIR" && "$OLDPWD/$CLI" test t0/web.flow --devices "iPhone 15" 2>&1; echo "rc=$?"; } | tr '\n' '~')" '^error: --devices, --appearance and --text are for flows with sim steps~rc=2~$'
+
+# 30.0: accessibility audit: unlabeled controls, tap targets under 44 points and low-contrast text, from the tree and a screenshot
+uij '{"role":"Button","label":"","value":"","id":"","frame":[340,60,30,30],"depth":1},{"role":"Button","label":"Later","value":"","id":"","frame":[24,200,80,30],"depth":1},{"role":"StaticText","label":"Faint note","value":"","id":"","frame":[24,400,200,20],"depth":1},' ''
+mkpng "$DIR/frame.png" 393 852 30,405,120,415
+AO=$($CLI sim audit 2>&1); AS=$?
+check "sim audit finds unlabeled controls, small tap targets and low-contrast text" "$(printf '%s' "$AO" | tr '\n' '~')|$AS" '^4 issues on this screen (1 unlabeled, 2 small, 1 low contrast):~  Button at 355,75 has no label: VoiceOver can.t say what it is~  Button at 355,75 is 30x30 points, under 44x44~  Button "Later" is 80x30 points, under 44x44~  StaticText "Faint note" has contrast 4.1:1, under 4.5:1|1$'
+printf '# Sign-in screen\nsim wait Email\nsim audit\n' > "$DIR/qaflows/audit.flow"
+check "...and it's a flow step that fails the flow" "$($CLI flow run "$DIR/qaflows/audit.flow" | head -3 | tr '\n' '~')" '^✓ 1 sim wait Email~✗ 2 sim audit~    4 issues on this screen (1 unlabeled, 2 small, 1 low contrast):~$'
+uij '' ''; mkpng "$DIR/frame.png" 393 852
+check "a screen with none says what it checked" "$($CLI sim audit; echo "rc=$?")" '^no issues on this screen (4 elements checked)$'
+cp site/img/iphone-home.png "$DIR/frame.png"
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
