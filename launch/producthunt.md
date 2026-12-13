@@ -1,3 +1,5 @@
+Post: https://www.producthunt.com/products/jmux-2?launch=jmux-2 (scheduled for 2026-12-14, 12:01 a.m. PT)
+
 Name (<=40 chars):
 jmux
 
