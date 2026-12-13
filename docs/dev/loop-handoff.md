@@ -1,4 +1,4 @@
-# jmux loop handoff (2026-12-13, 1:20 a.m.)
+# jmux loop handoff (2026-12-13, afternoon)
 
 ## What the loop is
 
@@ -6,32 +6,26 @@ One real, tested feature per major version until 50.0.0, plus a live Product Hun
 
 ## Where things stand
 
-- **35.1.0 is the public version.** Its zip and DMG are signed with Developer ID and notarized.
-- **36 to 40 are committed on local main, not released.** origin/main stops at 9fc495b. Each one is on its own GitHub branch, where CI tests it:
-
-| Version | Commit | What |
-|---|---|---|
-| 36 | 36379d6 | review a branch, `jmux <folder>`, `top`, `close` |
-| 37 | ccbdd9d | undo an agent's turn |
-| 38 | b560546 | hibernate idle agents |
-| 39 | ab20a82 | Gemini CLI hooks, agents without hooks |
-| 40 | 807d562 | files pane |
-
-- All five compile. None has passed a full QA run. An early v36 run on a busy Mac failed some fleet, side panel and runner checks. Three failures were test mistakes, since fixed. The others are unexplained, so compare them with CI.
-- CI was slow tonight: at 1:17 a.m. v36 and v38 were running and v37, v39 and v40 were queued.
-- The `wip` branch on GitHub is a backup of local main.
-- **Product Hunt is scheduled, not live:** Monday 2026-12-14, 12:01 a.m. Pacific (1:01 a.m. on the Mac). Link in `launch/producthunt.md`. Product categories are still empty.
-- **Reddit:** r/SideProject and r/coolgithubprojects are posted, links in `launch/reddit/`. r/macapps waits for karma.
-- **Hacker News:** Joshua comments there personally first. No generated comments, no bot.
+- **40.0.0 is the public version.** It carries 36 to 40, is notarized, and passed 682 checks. Landing page deployed.
+- **41 to 43 are on local main, not released.** They ship together as 43.0.0. CI is testing e708db0 on the `v43` branch.
+  - 41: how long each agent has waited and its last event, `jmux agents`
+  - 42: new worktrees start with `node_modules` as APFS clones, `worktree-copy`
+  - 43: `jmux issue 12` and `jmux issues`
+- The first v43 run failed three checks. One was a real bug, now fixed (a finished shell command replaced the agent's last event). One was a missing `--lines` in the test.
+- `wip` on GitHub is a backup of local main.
+- **The Dock still has 35.1.0.** Three Claude sessions run inside that jmux (Joshua Tree, Kernel, notes), and a restart kills them. Swap only when Joshua says so.
+- **Product Hunt is scheduled, not live:** Monday 2026-12-14, 12:01 a.m. Pacific (1:01 a.m. on the Mac). Link in `launch/producthunt.md`. Categories are still empty.
+- **Reddit:** r/SideProject and r/coolgithubprojects are posted. Two r/SideProject comments wait for Joshua's reply: are worktrees cleaned up, and hooks or notifications. He answers them himself.
+- **Hacker News:** Joshua comments there first. No generated comments, no bot that posts.
 
 ## Next, in order
 
-1. Read CI for v36 to v40 (`gh run list -R nulljosh/jmux -w CI`). Fix what fails.
-2. Release in order: push main up to that commit, then `scripts/release.sh` from a clean checkout of it. It builds, notarizes and publishes. Update the check count on the landing page by hand, then `npx wrangler deploy -c site/wrangler.toml`.
-3. After 1:01 a.m. Monday, check the Product Hunt page is live, open it in Safari, fill in categories, add the README badge (`python3 ~/.claude/skills/launch/badge.py jmux`).
-4. Planned: 41 more browser verbs, 42 saved layouts, 43 a to-do list per workspace, 44 import from cmux, 45 flows in other languages, 46 flow video, 47 cost per session, 48 search across panes and wait for text, 49 scheduled prompts, 50 welcome and doctor, plus a landing page refresh that covers everything.
+1. `gh run list -R nulljosh/jmux -w CI -b v43`. If it passed: set the check count on the landing page, commit, push main, run `scripts/release.sh`, write real release notes, then `npx wrangler deploy -c site/wrangler.toml`.
+2. After 1:01 a.m. Monday: check the Product Hunt page is live, open it in Safari, fill in categories, add the README badge (`python3 ~/.claude/skills/launch/badge.py jmux`).
+3. Joshua's notes: check the landing page at every size, and turn its screenshot into a native HTML demo visitors can use.
+4. Versions left, 44 to 50. Ideas: park work that is in review and bring it back when the pull request changes, saved layouts, search and wait for text across panes, cost per session, a `--demo` mode, import from cmux, then welcome and doctor with a landing page that covers everything. jmux.build (a different jmux, on tmux) already has tickets, parking and a demo.
 
-`scripts/bump.py <version> <roadmap line> <landing pill> <guide bullet>` does the version bump.
+`scripts/bump.py <version> <roadmap line> <landing pill> <guide bullet>` does the version bump. Test a version by pushing it to a `v*` branch.
 
 ## Restart prompt
 
