@@ -1,16 +1,18 @@
-Not posted. Reddit was signed out on 2026-12-13, so the sub's rules and the account's karma are unchecked. Check both first.
+Not posted. Checked 2026-12-13 as u/LongAnimator189 (1 karma, made 2024-06, email verified).
 
-Title: jmux: a free, native Mac terminal for running several coding agents at once
+Where: a comment in the monthly App Pile thread, "The App List - December, 2026", pinned in r/macapps. The main feed needs Rule 6 (PCP + Trust), which we haven't confirmed jmux meets.
+First: get about 10 karma from comments without links. Until then Reddit can remove a first comment that has a link.
+Limits: one app post per developer per 30 days, and updates count. Embed launch/gallery/01-hero.png, the thread requires a screenshot.
+Put it in your own words. Mods say assisted-sounding posts get removed more often.
 
-Body:
-I'm the developer. I kept running three or four coding agents in different tabs and finding out twenty minutes later that one had stopped to ask me something.
+**jmux** [screenshot]
 
-jmux is a terminal with a vertical sidebar where every agent says working, idle or needs you. The one waiting on you turns orange, and you can allow, deny or reply from one panel. You can also review an agent's diff in a pane beside it.
+**Problem:** You run several coding agents at once and can't tell which one has stopped to ask you something. jmux shows it in the sidebar.
 
-It's Swift and AppKit, not Electron. macOS 13 or later, Apple Silicon and Intel, notarized. Free and open source under Apache 2.0, no account, no telemetry.
+**Comparison:** cmux is the closest. It has richer browser controls. jmux puts an iPhone simulator beside the terminal, so an agent can test the app it just built.
 
-It works best with Claude Code. Other agents run fine but tell it less about what they're doing.
+**Pricing:** $0. Free and open source, Apache 2.0.
 
-https://jmux.jaybulb.com/?ref=reddit
+**Link:** https://jmux.jaybulb.com/?ref=reddit
 
-What would make you switch from the terminal you use now?
+I'm the developer.

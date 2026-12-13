@@ -1,4 +1,4 @@
-Not posted. Reddit was signed out on 2026-12-13, so the sub's rules and the account's karma are unchecked. Post on a different day from macapps.
+Ready to post from u/LongAnimator189 (checked 2026-12-13, no karma or promo limit in the sidebar).
 
 Title: I built a terminal because I kept losing track of which coding agent was waiting on me
 
