@@ -324,6 +324,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if state.workspaces.count == 1, closing.count == ws.panes.count { return "error: that's the last workspace; jmux quit quits" }
             if whole { state.closeWorkspace(ws) } else { state.closePane(p) }
             return "ok"
+        case "hibernate": // hibernate <pane|workspace>: quit an idle agent, keep how to bring it back
+            guard let p = targetPane(arg(1)) else { return "error: no pane" }
+            return state.hibernate(p)
+        case "wake": // wake <pane|workspace>
+            guard var p = targetPane(arg(1)) else { return "error: no pane" }
+            // A workspace means whichever of its panes is asleep.
+            if p.asleep == nil, let z = p.workspace?.panes.first(where: { $0.asleep != nil }), arg(1) != p.id.uuidString { p = z }
+            return state.wake(p)
         case "load": // load: processor and memory per workspace, and the biggest process in each
             return state.load().map { "\($0.index)\t\($0.name)\t\(String(format: "%.1f", $0.cpu))\t\($0.kb / 1024)\t\($0.count)\t\($0.top)" }.joined(separator: "\n")
         case "review-js": // QA: run script in the focused browser pane
@@ -382,6 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     if let v = p.progress { d["progress"] = v }
                     if let u = p.url { d["url"] = u.absoluteString }
                     if let r = p.resumeCommand { d["resume"] = r }
+                    if p.asleep != nil { d["asleep"] = true }
                     if let h = p.held { d["held"] = h }
                     let q = state.inbox.filter { $0.to === p && $0.state == .queued }.count
                     if q > 0 { d["queued"] = q }
@@ -607,6 +616,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
     @objc func searchAll(_ s: Any?) { openSearch() }
     @objc func reviewChanges(_ s: Any?) { state.openReview() }
+    @objc func hibernateAgent(_ s: Any?) {
+        guard let ws = state.selected else { return }
+        if let z = ws.panes.first(where: { $0.asleep != nil }) { _ = state.wake(z); return }
+        let r = state.hibernate(ws.agentPanes.first ?? ws.focused)
+        if r.hasPrefix("error: ") { ws.focused.view.flash("Can't hibernate: " + r.dropFirst(7)) }
+    }
     @objc func reviewBranch(_ s: Any?) {
         guard let ws = state.selected, let b = Review.base(in: ws.panes.first(where: { $0.url == nil })?.cwd ?? ws.focused.cwd),
               state.openReview(ws, scope: .branch(b)) != nil else { NSSound.beep(); return }
@@ -735,6 +750,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             item("Review Branch", #selector(reviewBranch(_:)), "d", [.command, .option, .shift]),
         ])
         sub("View", [
+            item("Hibernate or Wake Agent", #selector(hibernateAgent(_:)), "h", [.command, .option, .control]),
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),
             item("Toggle Side Panel", #selector(toggleSidePanel(_:)), "b", [.command, .option]),
             item("Add to Side Panel…", #selector(addSideAction(_:))),

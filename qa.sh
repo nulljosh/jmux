@@ -470,6 +470,22 @@ check "undo again brings it back" "$($CLI undo --pane "$RVW")|$(ls "$RV" | tr '\
 check "undo 1 goes back before the first turn" "$($CLI undo 1 --pane "$RVW" >/dev/null; ls "$RV" | tr '\n' ' ')$(sed -n 2p "$RV/a.txt")" "^a.txt loose.txt new.txt s.txt TWO <b>$"
 check "undo leaves HEAD and the index alone" "$(git -C "$RV" rev-parse HEAD) $(git -C "$RV" diff --cached | cksum)" "^$H0 $I0$"
 check "undo of a turn that isn't there says so" "$($CLI undo 99 --pane "$RVW" 2>&1)" "no turn 99"
+# Hibernation: an idle agent quits and comes back with its session (38.0)
+$CLI send "sh -c 'trap \"exit 0\" TERM; while :; do sleep 0.2; done' # agent\n" "$RVW" >/dev/null; sleep 1
+$CLI agent working "$RVW" >/dev/null
+check "a working agent doesn't hibernate" "$($CLI hibernate "$RVW" 2>&1)" "agent is working"
+$CLI agent idle "$RVW" >/dev/null; $CLI resume-cmd "" "$RVW" >/dev/null
+check "nor does one jmux can't resume" "$($CLI hibernate "$RVW" 2>&1)" "nothing says how to resume"
+$CLI resume-cmd "echo woke-up-again" "$RVW" >/dev/null
+pjson() { $CLI list --json | python3 -c "import json,sys; p=[p for w in json.load(sys.stdin) for p in w['panes'] if p['id']=='$RVW'][0]; print(p.get('agent','none'), p.get('asleep',False), p.get('status',''))"; }
+check "hibernate quits an idle agent" "$($CLI hibernate "$RVW"); $(sleep 0.8; pjson); $($CLI load | grep rvb | cut -f5)" "^ok; none True Asleep; 1$"
+check "...and can't twice" "$($CLI hibernate "$RVW" 2>&1)" "already asleep"
+check "wake runs its resume command" "$($CLI wake "$RVW"); $(sleep 0.8; pjson); $($CLI read "$RVW" --lines 8)" "woke-up-again"
+$CLI agent idle "$RVW" >/dev/null; $CLI resume-cmd "echo hello-again" "$RVW" >/dev/null
+$CLI send "sleep 300\n" "$RVW" >/dev/null; $CLI select 1 >/dev/null
+printf 'hibernate-after = 0.02\n' >> "$DIR/cfg/jmux/config"; sleep 6.5
+check "hibernate-after puts an agent out of sight to sleep" "$(pjson)" "True Asleep"
+sed -i '' '/^hibernate-after/d' "$DIR/cfg/jmux/config"; $CLI wake "$RVW" >/dev/null; $CLI select rvb >/dev/null
 # jmux top, jmux close, jmux <folder> (36.0)
 check "top lists each workspace with memory" "$($CLI top | grep rvb)" "rvb .*% .* MB .*[1-9]"
 $CLI agent working "$RVW" >/dev/null

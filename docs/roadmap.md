@@ -94,6 +94,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 35.1.0 | Restarts keep the mock server: every launch jmux makes passes `JMUX_API`; `jmux sim relaunch` on the CLI | done |
 | 36.0.0 | What cmux had and jmux lacked: `jmux <folder>` opens one (and starts jmux), `jmux review --branch` and `--staged`, `jmux top` for processor and memory per workspace, `jmux close` with a guard for busy agents | done |
 | 37.0.0 | Undo a turn: jmux saves the files as each agent turn starts (a commit on refs/jmux/turns, nothing in your branches); `jmux turns`, `jmux undo [turn]`, `jmux review --last-turn` | done |
+| 38.0.0 | Hibernate an idle agent to free its memory and wake it with its session: `jmux hibernate`, `jmux wake`, `hibernate-after` minutes out of sight | done |
 
 ## Toward v100 (big bets)
 

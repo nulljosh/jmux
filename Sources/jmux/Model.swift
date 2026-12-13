@@ -41,6 +41,10 @@ final class Pane: ObservableObject, Identifiable {
     var marks: [Int] = []
     /// How to bring this pane's agent back after a relaunch, like `claude --resume <id>` (set by hooks).
     var resumeCommand: String?
+    /// Set while the pane's agent is hibernating: the command that wakes it (Hibernate.swift).
+    @Published var asleep: String?
+    /// When the agent last went idle; nil while it works.
+    var idleSince: Date?
     /// Text saved at quit, shown above the new shell so the pane doesn't come back empty.
     var savedScrollback: String?
     /// The jmuxd session this pane's shell lives in (kept across relaunches).
@@ -204,6 +208,7 @@ final class Node {
             var d: [String: Any] = ["cwd": p.cwd, "session": p.sessionID]
             if let a = p.agent { d["agent"] = a.rawValue }
             if p.agent != nil, let r = p.resumeCommand { d["resume"] = r }
+            if let a = p.asleep { d["asleep"] = a }
             if full, let s = p.recentText(lines: 300), !s.isEmpty { d["scrollback"] = s }
             return d
         }
@@ -215,6 +220,7 @@ final class Node {
         if let cwd = d["cwd"] as? String {
             let ok = FileManager.default.fileExists(atPath: cwd)
             let p = Pane(cwd: ok ? cwd : Home.path, url: (d["url"] as? String).flatMap(URL.init(string:)))
+            if let a = d["asleep"] as? String, !a.isEmpty { p.asleep = a; p.status = "Asleep" }
             if ConfigFile.value("resume-agents") != "false" { p.resumeCommand = d["resume"] as? String }
             if ConfigFile.value("restore-scrollback") != "false" { p.savedScrollback = d["scrollback"] as? String }
             if let s = d["session"] as? String, !s.isEmpty { p.sessionID = s }

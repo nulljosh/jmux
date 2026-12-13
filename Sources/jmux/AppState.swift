@@ -586,7 +586,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     // MARK: listening ports
 
     func startPortScan() {
-        portTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.scanPorts() }
+        portTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.scanPorts(); self?.hibernateIdle() }
         scanPorts()
     }
 
@@ -638,6 +638,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func setAgent(_ s: AgentState?, pane p: Pane) {
         guard p.agent != s else { return }
         p.agent = s
+        p.idleSince = s == .idle ? Date() : nil
+        if s != nil { p.asleep = nil }
         updateKeepAwake()
         taskAgentChanged(p, s)
         planAgentChanged(p, s)
