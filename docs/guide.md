@@ -65,6 +65,7 @@ notify-after = 30            # a command that runs this many seconds rings when 
 - **Browse files.** `jmux files`, or ⌥⌘O, opens the folder in a pane: folders first, git state beside each name, and a filter at the top. Click a folder to go in, or a file to preview it.
 - **How long, and on what.** The sidebar shows how long an agent has been working, idle or waiting on you. `jmux agents` lists every agent with its last event, the ones that need you first and the longest wait on top. `jmux list --json` has the same as `agentSeconds` and `event`.
 - **Worktrees that start ready.** A new worktree gets a copy of the repo's `node_modules`. The copies share disk space until a file changes, and each agent can change its own without touching the rest. `worktree-copy = node_modules, .env` adds other files git ignores; `worktree-copy = off` turns it off.
+- **From issue to agent.** `jmux issue 12` makes a branch and worktree named after the GitHub issue and starts an agent that reads it, fixes it and commits. It does not push. `jmux issues` lists the open ones. It needs the `gh` command, and `tasks-agent` or `--agent` picks the agent.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -111,6 +112,7 @@ jmux msg 2 "tests pass on my side, rebase"   # message workspace 2's agent: type
 jmux waiting; jmux allow 2; jmux deny 2; jmux reply 2 "use the staging db"   # answer blocked agents
 jmux review                                   # the uncommitted diff beside the agent, with line comments
 jmux preview README.md                        # markdown, images or any text file, refreshed on save
+jmux issue 12                                # a worktree with an agent on that GitHub issue (jmux issues lists them)
 jmux worktree feature-x --cmd claude          # a workspace on its own git worktree (jmux worktree remove)
 jmux pin; jmux color teal; jmux group api     # keep it on top, colour its badge, group it
 jmux unpin; jmux colour none                   # and undo it (color and colour both work)

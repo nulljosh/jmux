@@ -575,6 +575,18 @@ $CLI select "$($CLI list | grep -n feat-cp | cut -d: -f1)" >/dev/null; $CLI work
 rm -rf "$DIR/repo/node_modules" "$DIR/repo/.env" "$DIR/repo/loose.txt" "$DIR/cfg/jmux/config"; [ -f "$DIR/cfg.keep" ] && mv "$DIR/cfg.keep" "$DIR/cfg/jmux/config"
 check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$WN"
 
+# From a GitHub issue to an agent (43.0)
+printf '#!/bin/sh\ncase "$*" in "issue view 12 "*) echo "Crash on launch; \\$(touch %s/pwned) '"'"'x'"'"' é" ;; "issue list"*) echo "12 OPEN Crash" ;; *) echo "no such issue" >&2; exit 1 ;; esac\n' "$DIR" > "$DIR/gh-issue"; chmod +x "$DIR/gh-issue"
+printf '#!/bin/sh\necho "AGENT[$1]"; sleep 60\n' > "$DIR/issue-agent"; chmod +x "$DIR/issue-agent"
+HERE=$PWD
+check "jmux issues lists them" "$(JMUX_GH="$DIR/gh-issue" $CLI issues)" "^12 OPEN Crash$"
+IW=$(cd "$DIR/repo" && JMUX_GH="$DIR/gh-issue" "$HERE/$CLI" issue '#12' --agent "$DIR/issue-agent"); sleep 2.5
+check "jmux issue opens a worktree named after it" "$($CLI list --json | python3 -c "import json,sys; print([w['branch'] for w in json.load(sys.stdin) if w['id']=='$IW'])")" "issue-12-crash-on-launch-touch"
+check "...with the agent told where to read it" "$($CLI read "$IW" 200 | tr -d '\n')" "AGENT\[Work on GitHub issue #12 .*gh issue view 12 --comments"
+check "...and nothing in the title runs" "$(test -e "$DIR/pwned" && echo ran || echo safe)" "^safe$"
+check "an issue that isn't there is an error" "$(cd "$DIR/repo"; JMUX_GH="$DIR/gh-issue" "$HERE/$CLI" issue 99 2>&1)" "^no such issue$"
+$CLI close --workspace "$IW" --force >/dev/null; git -C "$DIR/repo" worktree remove --force "$DIR"/repo-worktrees/issue-12-*
+
 # Pins, colours, groups (6.2)
 GN=$($CLI list | wc -l | tr -d ' ')
 $CLI new /tmp gA >/dev/null; $CLI new /tmp gB >/dev/null; $CLI new /tmp gC >/dev/null; sleep 0.8

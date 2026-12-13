@@ -353,6 +353,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .success(let ws): return ws.id.uuidString
             case .failure(let e): return "error: " + e.message
             }
+        case "issue": // issue <number> <title> <dir> [agent]: a worktree with an agent on that GitHub issue (43.0)
+            guard let n = Int(arg(1) ?? ""), n > 0 else { return "error: issue <number>" }
+            let agent = arg(4).flatMap { $0.isEmpty ? nil : $0 } ?? ConfigFile.value("tasks-agent") ?? "claude"
+            switch state.newWorktree(branch: AppState.issueBranch(n, title: arg(2) ?? ""), from: arg(3) ?? "", command: "\(agent) '\(AppState.issuePrompt(n))'") {
+            case .success(let ws): return ws.id.uuidString
+            case .failure(let e): return "error: " + e.message
+            }
         case "worktree-remove":
             let id = arg(1) ?? ""
             let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }

@@ -60,6 +60,13 @@ case "$cmd" in
     if [ -n "$1" ] && [ "$1" != --cmd ]; then wdir=$1; shift; fi
     [ "$1" = --cmd ] && run=$2
     req worktree "$b" "$wdir" "$run" ;;
+  issues)  # open issues of this repo, newest first (gh's own flags work: --label bug)
+    "${JMUX_GH:-gh}" issue list "$@" ;;
+  issue)   # jmux issue <number> [--agent "codex"]: a worktree with an agent on that GitHub issue
+    n=${1#\#}; case "$n" in ''|*[!0-9]*) echo "usage: jmux issue <number> [--agent \"...\"]" >&2; exit 1 ;; esac
+    ag=""; [ "$2" = --agent ] && ag=$3
+    t=$("${JMUX_GH:-gh}" issue view "$n" --json title --jq .title) || exit 1
+    req issue "$n" "$(printf '%s' "$t" | tr '\t\n' '  ')" "$PWD" "$ag" ;;
   ssh)     # jmux ssh <host> [--cmd "remote command"]: its agents' hooks reach jmux over the forwarded socket
     host=$1; [ -n "$host" ] || { echo "usage: jmux ssh <host> [--cmd \"...\"]" >&2; exit 1; }
     shift; c=""; [ "${1:-}" = "--cmd" ] && c=${2:-}
@@ -681,6 +688,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux quick                   show or hide the quick terminal (quick-terminal = ctrl+grave for a hotkey)
   jmux theme [name]            print or set the colour theme (auto <light> <dark> follows the Mac)
   jmux hosts                   saved hosts: your ssh config plus the ones you've opened
+  jmux issue 12                a worktree with an agent on that GitHub issue (jmux issues lists them)
   jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
   jmux list [--json]           list workspaces (--json: panes, agents, status too)
   jmux read [pane|ws] [--lines N]  print a pane's last lines, scrollback included
