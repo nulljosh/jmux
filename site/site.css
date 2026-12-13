@@ -242,3 +242,24 @@ body{overflow-x:clip}
   table{min-width:0;font-size:14px}
   th,td{padding:var(--s12) var(--s8)}
 }
+
+/* hero: the terminal fills the screen, and its agent pane holds the download buttons */
+.hero{padding:var(--s24) 0 var(--s32);min-height:calc(100svh - 52px);display:flex;flex-direction:column;justify-content:center}
+.hero-shot{width:min(94vw,calc((100svh - 150px) * 1.579));container-type:inline-size}
+.term-cta{position:absolute;left:19.4%;top:56%;width:37%;font:400 1.15cqw/1.6 var(--font-mono);color:#d6d8de;text-align:left}
+.term-cta p{margin:0}
+.term-cta .tp{color:#6b7080}.term-cta .ta{color:#4d9bff}
+.term-btns{display:flex;flex-wrap:wrap;gap:.9cqw;margin:1cqw 0 1.1cqw 1.6cqw}
+.tb{display:inline-flex;align-items:center;min-height:44px;padding:0 1.4cqw;border-radius:.6cqw;background:#2f7bf5;color:#fff;font:600 1.15cqw/1 var(--font-mono);text-decoration:none;transition:background .2s,transform .2s}
+.tb:hover{background:#4d9bff;text-decoration:none;transform:translateY(-1px)}
+.tb.ghost{background:transparent;color:#d6d8de;box-shadow:inset 0 0 0 1px #3a3f4b}
+.tb.ghost:hover{background:#1d2129}
+.term-cta .tn{color:#6b7080;font-size:.95cqw}.term-cta .tn a{color:#8ab4ff}
+@media (max-width:734px){
+  .hero{min-height:0}
+  .hero-shot{width:auto}
+  .term-cta{left:4%;top:55%;width:92%;font-size:3.6cqw}
+  .term-btns{gap:2.4cqw;margin:2.6cqw 0 3cqw 0;flex-direction:column}
+  .tb{font-size:3.8cqw;padding:0 4cqw;border-radius:1.8cqw;justify-content:center}
+  .term-cta .tn{font-size:3cqw}
+}
