@@ -109,3 +109,57 @@ enum Match {
         }
     }
 }
+
+/// The device matrix's contact sheet: every screen a run ended on, in a grid, captioned with the flow and
+/// the setup, failures marked in pink.
+enum Sheet {
+    struct Item { let caption: String; let detail: String; let path: String; let failed: Bool }
+
+    static func draw(_ items: [Item], title: String, to path: String) -> String {
+        let shots = items.compactMap { i -> (Item, NSImage)? in NSImage(contentsOfFile: i.path).map { (i, $0) } }
+        guard !shots.isEmpty else { return "error: no screens to put on the sheet" }
+        let th: CGFloat = 560, pad: CGFloat = 40, cap: CGFloat = 70, head: CGFloat = 96
+        let widths = shots.map { s -> CGFloat in let z = s.1.size; return z.height > 0 ? (th * z.width / z.height).rounded() : th / 2 }
+        let cellW = (widths.max() ?? th / 2)
+        let cols = min(shots.count, max(1, Int((3600 - pad) / (cellW + pad))))
+        let rows = (shots.count + cols - 1) / cols
+        let W = Int(pad + CGFloat(cols) * (cellW + pad)), H = Int(head + CGFloat(rows) * (th + cap + pad) + pad / 2)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: W, pixelsHigh: H, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return "error: can't draw the sheet" }
+        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = ctx
+        NSColor(red: 0.06, green: 0.067, blue: 0.082, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: W, height: H).fill()
+        func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor, at p: NSPoint, width: CGFloat) {
+            let para = NSMutableParagraphStyle(); para.lineBreakMode = .byTruncatingTail
+            NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: para])
+                .draw(with: NSRect(x: p.x, y: p.y, width: width, height: size * 1.4), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        }
+        let failed = items.filter(\.failed).count
+        text(title, 34, .semibold, .white, at: NSPoint(x: pad, y: CGFloat(H) - 64), width: CGFloat(W) - 2 * pad)
+        let pink = NSColor(red: 1, green: 0.18, blue: 0.55, alpha: 1), grey = NSColor(white: 0.62, alpha: 1)
+        text(failed == 0 ? "\(items.count) screens, all passed" : "\(failed) of \(items.count) failed", 20, .regular, failed == 0 ? grey : pink,
+             at: NSPoint(x: pad, y: CGFloat(H) - 92), width: CGFloat(W) - 2 * pad)
+        for (n, (item, img)) in shots.enumerated() {
+            let c = n % cols, r = n / cols, w = widths[n]
+            let x = pad + CGFloat(c) * (cellW + pad) + (cellW - w) / 2
+            let y = CGFloat(H) - head - CGFloat(r + 1) * (th + cap + pad) + cap + pad / 2
+            let frame = NSRect(x: x, y: y, width: w, height: th)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(roundedRect: frame, xRadius: 28, yRadius: 28).addClip()
+            img.draw(in: frame)
+            NSGraphicsContext.restoreGraphicsState()
+            if item.failed {
+                pink.setStroke(); let b = NSBezierPath(roundedRect: frame.insetBy(dx: -3, dy: -3), xRadius: 30, yRadius: 30); b.lineWidth = 5; b.stroke()
+            }
+            let cx = pad + CGFloat(c) * (cellW + pad)
+            text((item.failed ? "✗ " : "") + item.caption, 19, .semibold, item.failed ? pink : .white, at: NSPoint(x: cx, y: y - 34), width: cellW)
+            text(item.detail, 16, .regular, grey, at: NSPoint(x: cx, y: y - 60), width: cellW)
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = rep.representation(using: .png, properties: [:]) else { return "error: can't write the sheet" }
+        try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        do { try data.write(to: URL(fileURLWithPath: path)) } catch { return "error: can't write \(path)" }
+        return path
+    }
+}

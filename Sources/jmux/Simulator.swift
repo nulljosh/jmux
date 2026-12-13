@@ -691,6 +691,8 @@ extension AppDelegate {
         }
         // Commands that act on a device: the workspace's sim pane, else the booted one.
         func target(_ then: @escaping (String) -> Void) {
+            // A sim pane named by id (jmux test's device matrix runs one at a time): that device.
+            if f.count > 3, let sp = st.simPanes.first(where: { $0.pane.id.uuidString == f[3] }) { return then(sp.udid) }
             if let u = st.simTarget(ws) { return then(u) }
             withDevices { list in
                 guard let d = list.first(where: \.booted) else { return reply("error: no simulator running (jmux sim open)") }
@@ -717,6 +719,15 @@ extension AppDelegate {
                 guard !a.isEmpty else { return Sim.simctlAsync(["ui", u, "appearance"]) { _, o, _ in reply(o.trimmingCharacters(in: .whitespacesAndNewlines)) } }
                 guard a == "light" || a == "dark" else { return reply("error: sim appearance light|dark") }
                 Sim.simctlAsync(["ui", u, "appearance", a]) { s, _, e in reply(s == 0 ? "ok" : "error: " + e.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
+        case "textsize": // default | large | huge | a simctl content size; nothing: what it is now
+            target { u in
+                guard !a.isEmpty else { return Sim.simctlAsync(["ui", u, "content_size"]) { _, o, _ in reply(o.trimmingCharacters(in: .whitespacesAndNewlines)) } }
+                let sizes = ["extra-small", "small", "medium", "large", "extra-large", "extra-extra-large", "extra-extra-extra-large",
+                             "accessibility-medium", "accessibility-large", "accessibility-extra-large", "accessibility-extra-extra-large", "accessibility-extra-extra-extra-large"]
+                let size = ["default": "large", "large": "extra-extra-extra-large", "huge": "accessibility-extra-extra-extra-large"][a] ?? a
+                guard sizes.contains(size) else { return reply("error: sim textsize default|large|huge (or a size like accessibility-large)") }
+                Sim.simctlAsync(["ui", u, "content_size", size]) { s, _, e in reply(s == 0 ? "ok" : "error: " + e.trimmingCharacters(in: .whitespacesAndNewlines)) }
             }
         case "statusbar": // clean: 9:41, full bars and battery, for App Store screenshots; reset: back to live
             target { u in

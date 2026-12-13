@@ -251,6 +251,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "reply": return state.decide(p, .reply(arg(3) ?? ""))
             default: return "error: decide allow|deny|reply"
             }
+        case "sheet": // sheet <out.png> <title> <items: caption \u{1E} detail \u{1E} png \u{1E} 1 if failed, \u{1F}-separated>
+            let items = (arg(3) ?? "").split(separator: "\u{1F}").compactMap { row -> Sheet.Item? in
+                let c = row.split(separator: "\u{1E}", omittingEmptySubsequences: false).map(String.init)
+                return c.count == 4 ? Sheet.Item(caption: c[0], detail: c[1], path: c[2], failed: c[3] == "1") : nil
+            }
+            return Sheet.draw(items, title: arg(2) ?? "jmux test", to: arg(1) ?? "")
         case "run-file": // run-file <path> <PATH> <pane> <args, \u{1F}-separated>: run a file with its language's tool
             let args = (arg(4) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init).filter { !$0.isEmpty }
             return state.runFile(arg(1) ?? "", args: args, path: arg(2) ?? "")

@@ -200,7 +200,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | size | url <url> | appearance [light|dark] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -283,10 +283,10 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
     c=$(printf '%s' "$*" | tr '\t\n' '\036\037')
     out=$(req repl "$l" "$PATH" "${JMUX_PANE_ID:-}" "$c")
     case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" | cut -f1 ;; esac ;;
-  test)    # jmux test [dir|file.flow ...] [--device NAME] [--junit FILE] [--out DIR] [--headless]
+  test)    # jmux test [dir|file.flow ...] [--device NAME | --devices "A, B"] [--appearance light,dark] [--text default,large] [--junit FILE] [--out DIR] [--headless]
     # Runs every flow (default: ./flows) and exits 1 if any fails. Without a running jmux (CI), it starts a
     # hidden one of its own and quits it after; failure screenshots then go to --out (default ./jmux-results).
-    dev=""; junit=""; out=""; headless=""; files=""; n=0; needsim=""
+    dev=""; junit=""; out=""; headless=""; files=""; n=0; needsim=""; devs=""; looks=""; texts=""
     us=$(printf '\037')
     add() {
       files="${files:+$files$us}$1"; n=$((n + 1))
@@ -301,6 +301,9 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
     while [ $# -gt 0 ]; do
       case "$1" in
         --device) dev=${2:?usage: --device NAME}; shift 2 ;;
+        --devices) devs=${2:?usage: --devices "iPhone SE, iPhone 15 Pro Max, iPad"}; shift 2 ;;
+        --appearance) looks=${2:?usage: --appearance light,dark}; shift 2 ;;
+        --text) texts=${2:?usage: --text default,large}; shift 2 ;;
         --junit) junit=${2:?usage: --junit FILE}; case "$junit" in /*) ;; *) junit="$PWD/$junit" ;; esac; shift 2 ;;
         --out) out=${2:?usage: --out DIR}; case "$out" in /*) ;; *) out="$PWD/$out" ;; esac; shift 2 ;;
         --headless) headless=1; shift ;;
@@ -344,19 +347,87 @@ EOF_T
       [ -n "$out" ] || out="$PWD/jmux-results"
       echo "started a hidden jmux for the flows" >&2
     fi
-    # One simulator for every flow; a cold boot (CI) can take a couple of minutes.
-    if [ -n "$needsim" ]; then
-      o=$(req sim open "$dev" "${JMUX_PANE_ID:-}")
+    gh=""; [ "${GITHUB_ACTIONS:-}" = true ] && gh=1
+    # A device, open and answering; a cold boot (CI) can take a couple of minutes.
+    simup() {
+      o=$(req sim open "$1" "${JMUX_PANE_ID:-}")
       case "$o" in error*) echo "$o" >&2; exit 2 ;; esac
-      pane=$(printf '%s' "$o" | cut -f4)
-      i=0; until r=$(req sim ui "" "$pane") && case "$r" in error*) false ;; *) true ;; esac; do
+      pane=$(printf '%s' "$o" | cut -f4); dname=$(printf '%s' "$o" | cut -f2)
+      # Up means it answers and it can show its screen (a device still booting can't).
+      probe="${TMPDIR:-/tmp}/jmux-probe-$$.png"
+      i=0; until r=$(req sim ui "" "$pane") && case "$r" in error*) false ;; *) true ;; esac \
+             && r=$(req sim shot "$probe" "$pane") && case "$r" in error*) false ;; *) true ;; esac; do
         i=$((i + 1)); [ $i -gt 180 ] && { echo "error: the simulator didn't come up: $r" >&2; exit 2; }
         sleep 1
       done
-    else pane=${JMUX_PANE_ID:-}; fi
-    gh=""; [ "${GITHUB_ACTIONS:-}" = true ] && gh=1
-    res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh" "$(flowenv)"); printf '%s\n' "$res"
-    case "$(printf '%s\n' "$res" | tail -1)" in PASS*) exit 0 ;; *) exit 1 ;; esac ;;
+      rm -f "$probe"
+    }
+    if [ -z "$devs$looks$texts" ]; then
+      if [ -n "$needsim" ]; then simup "$dev"; else pane=${JMUX_PANE_ID:-}; fi
+      res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh" "$(flowenv)"); printf '%s\n' "$res"
+      case "$(printf '%s\n' "$res" | tail -1)" in PASS*) exit 0 ;; *) exit 1 ;; esac
+    fi
+    # The device matrix: every flow on each device, in each appearance and text size, one setup at a time,
+    # then a contact sheet of the screen each run ended on.
+    [ -n "$needsim" ] || { echo "error: --devices, --appearance and --text are for flows with sim steps" >&2; exit 2; }
+    [ -n "$out" ] || out="$PWD/jmux-results"
+    [ -n "$devs" ] || devs=$dev
+    list() { l=$(printf '%s' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$'); printf '%s' "${l:--}"; }
+    W=$(mktemp -d "${TMPDIR:-/tmp}/jmux-matrix.XXXXXX"); rm -rf "${out:?}/screens"
+    nl='
+'; oifs=$IFS; runs=0; bad=0; k=0; items=""; t0=$(date +%s)
+    IFS=$nl
+    for d in $(list "$devs"); do
+      IFS=$oifs; [ "$d" = - ] && d=""; simup "$d"; IFS=$nl
+      for a in $(list "$looks"); do for x in $(list "$texts"); do
+        IFS=$oifs; k=$((k + 1))
+        # Switch what differs, then give the app a moment to redraw before the flows look at it.
+        req sim shot "$W/before.png" "$pane" >/dev/null; changed=""
+        if [ "$a" != - ] && [ "$(req sim appearance "" "$pane")" != "$a" ]; then
+          r=$(req sim appearance "$a" "$pane"); case "$r" in error*) echo "$r" >&2; exit 2 ;; esac; changed=1
+        fi
+        if [ "$x" != - ]; then
+          case "$x" in default) want=large ;; large) want=extra-extra-extra-large ;; huge) want=accessibility-extra-extra-extra-large ;; *) want=$x ;; esac
+          if [ "$(req sim textsize "" "$pane")" != "$want" ]; then
+            r=$(req sim textsize "$x" "$pane"); case "$r" in error*) echo "$r" >&2; exit 2 ;; esac; changed=1
+          fi
+        fi
+        if [ -n "$changed" ]; then
+          i=0; while [ $i -lt 12 ]; do
+            sleep 0.25; req sim shot "$W/after.png" "$pane" >/dev/null
+            cmp -s "$W/before.png" "$W/after.png" || break; i=$((i + 1))
+          done
+          sleep 0.75
+        fi
+        label=$dname; [ "$a" = - ] || label="$label · $a"; [ "$x" = - ] || label="$label · $x text"
+        j=""; [ -n "$junit" ] && j="$W/r$k.xml"
+        echo "== $label"
+        res=$(req flow test "$files" "$pane" "$j" "$out" "$PWD" "$gh" "$(flowenv)" "$out/screens/$k" "$label")
+        printf '%s\n' "$res" | sed '$d'
+        set -- $(printf '%s\n' "$res" | tail -1 | sed -n 's/^[A-Z]* \([0-9]*\)\/\([0-9]*\).*/\1 \2/p')
+        [ $# -eq 2 ] || { printf '%s\n' "$res" | tail -1 >&2; exit 2; }
+        runs=$((runs + $2)); bad=$((bad + $2 - $1))
+        for png in "$out/screens/$k"/*.png; do
+          [ -f "$png" ] || continue
+          fl=$(basename "$png" .png | sed 's/^[0-9]*-//').flow; failed=0
+          printf '%s\n' "$res" | grep -q "^FAIL \(.*/\)\{0,1\}$fl\$" && failed=1
+          items="${items:+$items$us}$fl$(printf '\036')$label$(printf '\036')$png$(printf '\036')$failed"
+        done
+        IFS=$nl
+      done; done
+    done
+    IFS=$oifs
+    if [ -n "$junit" ]; then
+      { echo '<?xml version="1.0" encoding="UTF-8"?>'; echo '<testsuites name="jmux">'
+        i=1; while [ $i -le $k ]; do [ -f "$W/r$i.xml" ] && sed '1,2d;$d' "$W/r$i.xml"; i=$((i + 1)); done
+        echo '</testsuites>'; } > "$junit"
+    fi
+    rm -rf "${W:?}"
+    sheet=$(req sheet "$out/sheet.png" "jmux test · $n flow$([ "$n" = 1 ] || echo s) on $k setup$([ "$k" = 1 ] || echo s)" "$items")
+    case "$sheet" in error*) echo "$sheet" >&2 ;; *) echo "contact sheet: $sheet" ;; esac
+    secs=$(( $(date +%s) - t0 ))
+    if [ $bad -eq 0 ]; then echo "PASS $runs/$runs runs: $n flow$([ "$n" = 1 ] || echo s) on $k setup$([ "$k" = 1 ] || echo s) in ${secs}s"; exit 0
+    else echo "FAIL $((runs - bad))/$runs runs passed: $n flow$([ "$n" = 1 ] || echo s) on $k setup$([ "$k" = 1 ] || echo s) in ${secs}s"; exit 1; fi ;;
   flow)    # jmux flow run <file.flow> | fix <file.flow> | save <file> | steps | record | stop [file]  (steps: sim, mac, browser, sleep)
     case "${1:-steps}" in
       run)
@@ -506,6 +577,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim match home.png      compare the screen with a saved picture (saved the first time); a diff when it changed; also mac match
   jmux flow run login.flow     replay a flow: sim, mac and browser steps, one per line; stops at the first that fails, with a screenshot
   jmux flow fix login.flow     when a step missed a renamed label, put the new one in the flow and run it again
+  jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
+                               every flow on every setup, then a contact sheet of the screens
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps
   jmux mac apps                the Mac apps that are running; jmux mac allow turns on Accessibility for jmux
   jmux mac ui <app>            what's in its windows: each element's role, label and frame (--menus for the menu bar)

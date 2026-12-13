@@ -500,11 +500,12 @@ extension AppDelegate {
                     }
                 }
             }
-        case "test": // test <files, \u{1F}-separated> <pane> <junit> <out> <base> <gh>
+        case "test": // test <files, \u{1F}-separated> <pane> <junit> <out> <base> <gh> <env> <shots dir> <label>
             let paths = file.split(separator: "\u{1F}").map(String.init)
             guard !paths.isEmpty else { return reply("error: no flows to run") }
             flowTest(paths, pane: pane, junit: f.count > 4 ? f[4] : "", out: f.count > 5 ? f[5] : "",
-                     base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", env: Flow.env(f.count > 8 ? f[8] : ""), reply: reply)
+                     base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", env: Flow.env(f.count > 8 ? f[8] : ""),
+                     shots: f.count > 9 ? f[9] : "", label: f.count > 10 ? f[10] : "", reply: reply)
         default:
             reply("error: flow run <file> | fix <file> | save <file> | steps | record | stop [file] | test <files>")
         }
@@ -513,7 +514,7 @@ extension AppDelegate {
     /// Run several flows one after another (jmux test): a line per flow, the failing step under a failure,
     /// a JUnit report for CI, and GitHub annotations on the failing line when asked.
     func flowTest(_ paths: [String], pane: String, junit: String, out: String, base: String, github: Bool,
-                  env: [String: String] = [:], reply: @escaping (String) -> Void) {
+                  env: [String: String] = [:], shots: String = "", label: String = "", reply: @escaping (String) -> Void) {
         struct Case { var name: String; var time: Double; var failure: String?; var why = ""; var line = 0 }
         var cases: [Case] = [], lines: [String] = []
         let start = Date()
@@ -532,9 +533,9 @@ extension AppDelegate {
                 }
                 var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 xml += String(format: "<testsuites name=\"jmux\" tests=\"%d\" failures=\"%d\" time=\"%.2f\">\n", cases.count, failed, t)
-                xml += String(format: "  <testsuite name=\"jmux flows\" tests=\"%d\" failures=\"%d\" time=\"%.2f\">\n", cases.count, failed, t)
+                xml += String(format: "  <testsuite name=\"%@\" tests=\"%d\" failures=\"%d\" time=\"%.2f\">\n", x(label.isEmpty ? "jmux flows" : "jmux flows · " + label), cases.count, failed, t)
                 for c in cases {
-                    let head = String(format: "    <testcase classname=\"jmux.flows\" name=\"%@\" file=\"%@\" time=\"%.2f\"", x(c.name), x(c.name), c.time)
+                    let head = String(format: "    <testcase classname=\"jmux.flows\" name=\"%@\" file=\"%@\" time=\"%.2f\"", x(label.isEmpty ? c.name : c.name + " · " + label), x(c.name), c.time)
                     if let f = c.failure {
                         xml += head + ">\n      <failure message=\"\(x(c.why))\">\(x(f))</failure>\n    </testcase>\n"
                     } else { xml += head + "/>\n" }
@@ -587,7 +588,11 @@ extension AppDelegate {
                     }
                     cases.append(c)
                 }
-                next(i + 1)
+                // For the device matrix's contact sheet: the screen each flow ended on.
+                guard !shots.isEmpty, let self else { return next(i + 1) }
+                try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
+                let png = (shots as NSString).appendingPathComponent(String(format: "%02d-", i + 1) + ((name as NSString).lastPathComponent as NSString).deletingPathExtension + ".png")
+                self.simCommand(["sim", "shot", png, pane]) { _ in next(i + 1) }
             }
         }
         next(0)

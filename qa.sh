@@ -1077,7 +1077,10 @@ case "$1 $2" in
   "simctl list") printf '{"devices":{"com.apple.CoreSimulator.SimRuntime.watchOS-10-2":[{"udid":"W","name":"Apple Watch","state":"Shutdown","isAvailable":true}],"com.apple.CoreSimulator.SimRuntime.iOS-17-2":[{"udid":"%s","name":"iPad Air (5th generation)","state":"%s","isAvailable":true},{"udid":"%s","name":"iPhone 15 Pro","state":"%s","isAvailable":true},{"udid":"%s","name":"iPhone 15","state":"%s","isAvailable":true}]}}\n' $C "$(st $C)" $B "$(st $B)" $A "$(st $A)" ;;
   "simctl bootstatus") sleep 0.5; echo Booted > "$Q/sim-$3" ;;
   "simctl io") [ "$(st $3)" = Booted ] || { echo "Unable to take screenshot: Invalid device state: Shutdown" >&2; exit 1; }; eval "f=\${$#}"; cp "$Q/frame.png" "$f" ;;
-  "simctl ui") if [ -n "$5" ]; then echo "$5" > "$Q/appearance"; else cat "$Q/appearance" 2>/dev/null || echo light; fi ;;
+  "simctl ui") case "$4" in
+      content_size) if [ -n "$5" ]; then echo "$5" > "$Q/textsize"; else cat "$Q/textsize" 2>/dev/null || echo large; fi ;;
+      *) if [ -n "$5" ]; then echo "$5" > "$Q/appearance"; else cat "$Q/appearance" 2>/dev/null || echo light; fi ;;
+    esac ;;
   "simctl launch") echo "com.example.demo: 4242" ;;
   "simctl spawn") printf '4242\t0\tUIKitApplication:com.example.demo[00b6][rb-legacy]\n' ;;
   "simctl "*) ;;
@@ -1444,6 +1447,18 @@ printf '# Press it\nbrowser open page.html\n  browser click "Press it"\nbrowser 
 check "jmux flow fix rewrites the line and runs the flow again" "$($CLI flow fix "$DIR/ff/fix.flow" | tr '\n' '~')|$(sed -n 3p "$DIR/ff/fix.flow")|$($CLI flow fix "$DIR/ff/fix.flow" >/dev/null; echo $?)" '^line 3: browser click "Press it" → browser click "Press me"~✓ 1 browser open page.html~✓ 2 browser click "Press me"~✓ 3 browser expect text clicked~PASS 3/3 steps in [0-9.]*s~|  browser click "Press me"|0$'
 printf 'browser click Zebra\n' > "$DIR/ff/far.flow"; printf 'set B "Press it"\nbrowser click ${B}\n' > "$DIR/ff/var.flow"
 check "...and leaves alone what it can't be sure of" "$($CLI flow fix "$DIR/ff/far.flow" | head -3 | tr '\n' '~')$($CLI flow fix "$DIR/ff/far.flow" >/dev/null; echo $?)|$($CLI flow fix "$DIR/ff/var.flow" | sed -n 2p)" '^nothing to fix~✗ 1 browser click Zebra~    nothing matches Zebra~1|can.t fix line 2 by itself (it uses ${…} or an included flow): "Press it" is now "Press me"$'
+
+# 29.0: the device matrix: jmux test on several devices, light and dark, at large text, then a contact sheet of the screens
+check "sim textsize sets the device's text size, and says what it is" "$($CLI sim textsize huge)|$($CLI sim textsize)|$($CLI sim textsize default >/dev/null; $CLI sim textsize)|$($CLI sim textsize tiny)" '^ok|accessibility-extra-extra-extra-large|large|error: sim textsize default|large|huge (or a size like accessibility-large)$'
+uij '' ''; XL=$(wc -l < "$DIR/xcrun.log")
+MO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/ok.flow t/sub/two.flow --devices "iPhone 15, iPad" --appearance light,dark --text large --junit mx/report.xml --out mx); MS=$?
+check "jmux test --devices --appearance --text runs every flow on every setup" "$(printf '%s' "$MO" | tr '\n' '~' | sed 's/([0-9]* steps\{0,1\}, [0-9.]*s)//g')|$MS" '^== iPhone 15 · light · large text~PASS t/ok.flow ~PASS t/sub/two.flow ~== iPhone 15 · dark · large text~PASS t/ok.flow ~PASS t/sub/two.flow ~== iPad Air (5th generation) · light · large text~PASS t/ok.flow ~PASS t/sub/two.flow ~== iPad Air (5th generation) · dark · large text~PASS t/ok.flow ~PASS t/sub/two.flow ~contact sheet: '"$DIR"'/mx/sheet.png~PASS 8/8 runs: 2 flows on 4 setups in [0-9]*s|0$'
+check "...switching only what differs on each device as it goes" "$(tail -n +$((XL + 1)) "$DIR/xcrun.log" | grep -o 'ui [A-Z0-9-]* \(appearance\|content_size\) [a-z-]*' | sed 's/^ui \(.\)[A-Z0-9-]*/ui \1/' | tr '\n' ',')" '^ui A appearance light,ui A content_size extra-extra-extra-large,ui A appearance dark,ui C appearance light,ui C appearance dark,$'
+check "...with one JUnit report, a suite per setup, and a screen per run" "$(python3 -c 'import xml.etree.ElementTree as E,sys; r=E.parse(sys.argv[1]).getroot(); print(len(r), sum(len(s) for s in r), r[1].get("name"), r[1][0].get("name"))' "$DIR/mx/report.xml")|$(ls "$DIR"/mx/screens/*/*.png | wc -l | tr -d ' ')|$(sips -g pixelWidth "$DIR/mx/sheet.png" 2>/dev/null | tail -1 | tr -d ' ')" '^4 8 jmux flows · iPhone 15 · dark · large text t/ok.flow · iPhone 15 · dark · large text|8|pixelWidth:[0-9]*$'
+BO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/bad.flow --devices "iPhone 15" --appearance light,dark --out mx2); BS=$?
+check "a failure on any setup fails the run, and the sheet marks it" "$(printf '%s' "$BO" | grep -c '^FAIL t/bad.flow$')|$(printf '%s' "$BO" | tail -1 | sed 's/ in [0-9]*s$//')|$BS|$(test -s "$DIR/mx2/sheet.png" && echo sheet)" '^2|FAIL 0/2 runs passed: 1 flow on 2 setups|1|sheet$'
+printf 'browser reload\n' > "$DIR/t0/web.flow"
+check "...and the matrix is only for flows with sim steps" "$( { cd "$DIR" && "$OLDPWD/$CLI" test t0/web.flow --devices "iPhone 15" 2>&1; echo "rc=$?"; } | tr '\n' '~')" '^error: --devices, --appearance and --text are for flows with sim steps~rc=2~$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)
