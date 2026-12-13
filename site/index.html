@@ -83,53 +83,7 @@
     </div>
   </section>
 
-  <section class="chapter" id="agents">
-    <div class="wrap">
-      <p class="label reveal">Agents</p>
-      <h2 class="reveal">Built for a team of agents.</h2>
-      <p class="intro reveal">Run several at once, each on its own branch, and stay the one who decides.</p>
-      <div class="cards">
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6v20M22 6v20M6 11h8M18 21h8"/></svg>
-          <h3>Review the diff.</h3><p>The agent's uncommitted changes open beside it. Click any line to comment, then send every comment back as one message. <kbd>⌥⌘D</kbd></p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="3"/><path d="M16 6v20M16 16h12"/></svg>
-          <h3>Teams as splits.</h3><p>Turn on <code>tmux = true</code> and Claude Code's teammates open as named jmux splits, no tmux needed.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="16" r="3"/><path d="M9 11v10M12 8h4a4 4 0 0 1 4 4v1"/></svg>
-          <h3>A branch each.</h3><p><code>jmux worktree feature-x</code> checks the branch out in its own folder and opens a workspace there, grouped with the repo.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h20v13H14l-6 5v-5H6z"/><path d="m12 14 3 3 5-5"/></svg>
-          <h3>Answer from anywhere.</h3><p>Allow, deny or reply to a blocked agent from the panel or the CLI. <code>jmux msg</code> queues notes for one that's busy.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c3 3 4.5 7 4.5 11S19 24 16 27c-3-3-4.5-7-4.5-11S13 8 16 5z"/></svg>
-          <h3>A browser they can use.</h3><p><code>jmux browser</code> lets an agent open a page, read it, click, fill forms, run scripts and see the console.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h16v20H8z"/><path d="M12 12h8M12 16h8M12 20h5"/></svg>
-          <h3>Waits that work.</h3><p><code>jmux wait</code> blocks until an agent is idle or blocked, so scripts can hand work from one agent to the next.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="14" rx="2"/><path d="M12 26h8M16 20v6"/></svg>
-          <h3>On other machines.</h3><p><code>jmux ssh build-box</code> opens a workspace there, and its agents report back to your sidebar like local ones.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 4 8 18h8l-2 10 10-14h-8z"/></svg>
-          <h3>Run on events.</h3><p><code>on-blocked = say "needs you"</code> in the config runs a command whenever an agent gets stuck, finishes or exits.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="11"/><path d="M16 10v6l4 3"/></svg>
-          <h3>Awake while they work.</h3><p>While any agent is working the Mac won't idle-sleep, so a long run finishes. It lets go when they're done.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="iphone">
+  <section class="chapter center" id="iphone">
     <div class="wrap">
       <p class="label reveal">iPhone</p>
       <h2 class="reveal">Answer from the couch.</h2>
@@ -141,7 +95,7 @@
     </div>
   </section>
 
-  <section class="chapter center" id="splits">
+  <section class="chapter alt center" id="splits">
     <div class="wrap">
       <p class="label reveal">Splits</p>
       <h2 class="reveal">Splits that remember.</h2>
@@ -151,18 +105,6 @@
         <div class="stat reveal"><b>0</b><span>Electron. AppKit, SwiftUI and SwiftTerm.</span></div>
         <div class="stat reveal"><b>607</b><span>headless checks run before every release.</span></div>
         <div class="stat reveal"><b>1</b><span>keystroke to reach anything: <kbd>⇧⌘P</kbd>.</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="palette">
-    <div class="wrap">
-      <p class="label reveal">Command palette</p>
-      <h2 class="reveal">Type what you want.</h2>
-      <p class="intro reveal">Every action and every workspace, fuzzy-matched as you type. Arrow keys, Return, done. Put a <code>jmux.json</code> in a repo and its commands are here too: “Run Tests” opens them in a pane beside you. <kbd>⌥⌘F</kbd> searches the text of every pane instead.</p>
-      <div class="palette-stage reveal">
-        <img class="bg" src="img/hero.png" width="2400" height="1520" alt="" loading="lazy">
-        <img class="fg" src="img/palette.png" width="1280" height="340" alt="The command palette filtering for “split”" loading="lazy">
       </div>
     </div>
   </section>
@@ -203,104 +145,6 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter alt" id="more">
-    <div class="wrap">
-      <p class="label reveal">And the rest</p>
-      <h2 class="reveal">Small things, done right.</h2>
-      <div class="cards">
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="24" height="18" rx="3"/><path d="M4 9V7a2 2 0 0 1 2-2h7l2 4"/></svg>
-          <h3>Tabs in a pane.</h3><p>Stack several shells in one pane and flip between them, so a split stays a split. <kbd>⌘T</kbd></p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="26" height="14" rx="3"/><path d="M8 14h2M14 14h2M20 14h4M9 18h14"/></svg>
-          <h3>Your own shortcuts.</h3><p>Rebind any menu action with a <code>keybind =</code> line in the config, or free a shortcut with <code>=none</code>.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="4" fill="currentColor"/></svg>
-          <h3>Record a pane.</h3><p>Save what a pane shows as an asciicast, ready for <code>asciinema play</code> or a demo. <code>jmux record start</code></p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="8"/><path d="m20 20 7 7"/></svg>
-          <h3>Find anything.</h3><p>Search one pane with case, regex and whole-word options, <kbd>⌘F</kbd>, or every pane at once, <kbd>⌥⌘F</kbd>.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="4"/><path d="m9 13 4 3-4 3M16 20h7"/></svg>
-          <h3>Preview files.</h3><p>⌘-click a markdown file or an image and it opens rendered beside the shell, refreshing whenever it's saved.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="12" r="3"/><path d="M9 11v10M23 15c0 5-6 4-12 7"/></svg>
-          <h3>Git, live.</h3><p>Branch and dirty state refresh at every prompt. With <code>gh</code> installed, the pull request shows too.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h4l3-7 5 14 3-7h7"/></svg>
-          <h3>Pins, colours, groups.</h3><p>Right-click a workspace to pin it to the top, colour its badge or group it with others under a header.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="10" height="18" rx="2"/><rect x="18" y="7" width="10" height="18" rx="2"/><path d="M14 16h4"/></svg>
-          <h3>Type everywhere.</h3><p>Broadcast what you type to every pane in a workspace, each ringed in orange while it's on. <kbd>⌥⌘I</kbd></p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="16" height="13" rx="2"/><path d="M13 9V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8"/></svg>
-          <h3>Panes that move.</h3><p>Swap two panes, give one a workspace of its own or move it into another, and open any workspace in a window of its own.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6 21 16 11 26"/></svg>
-          <h3>Project commands.</h3><p>List a repo's commands in <code>jmux.json</code> and run them from the palette, each in its own pane beside you.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 6 8v7c0 6 4 11 10 13 6-2 10-7 10-13V8z"/><path d="m12 16 3 3 6-6"/></svg>
-          <h3>Stays on your Mac.</h3><p>No account, no telemetry. The iPhone link stays on your network, and the only internet call is <code>gh</code>, if you use it.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3"/><path d="M12 3v4M20 3v4M12 25v4M20 25v4M3 12h4M3 20h4M25 12h4M25 20h4"/></svg>
-          <h3>GPU rendering.</h3><p>Turn on <code>renderer = metal</code> and panes draw on the GPU. CoreText stays the default.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="24" height="18" rx="3"/><circle cx="11" cy="13" r="2"/><path d="m28 21-7-7-11 11"/></svg>
-          <h3>Kitty graphics and keys.</h3><p>Images show inline, and apps that ask get Shift+Return, Ctrl+I and Escape as keys of their own.</p>
-        </div>
-        <div class="card reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16s5-9 13-9 13 9 13 9-5 9-13 9S3 16 3 16z"/><circle cx="16" cy="16" r="4"/></svg>
-          <h3>Draws only what you see.</h3><p>A covered or minimized window stops drawing, and hidden panes never draw. Their shells keep running.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="themes">
-    <div class="wrap">
-      <p class="label reveal">Themes</p>
-      <h2 class="reveal">Light, dark, or both.</h2>
-      <p class="intro reveal">Twelve themes ship with jmux, and any Ghostty theme works by name. Light themes get a light window, and jmux can follow your Mac as it switches between light and dark. Set a hotkey and a quick terminal drops down over any app.</p>
-      <div class="settings-shot reveal">
-        <img src="img/themes.png" width="960" height="1112" alt="jmux Settings: twelve theme swatches, from jmux and jmux Light to Tokyo Night and Gruvbox Dark, and a switch to match the Mac's light and dark mode" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="plan">
-    <div class="wrap">
-      <p class="label reveal">Claude plan</p>
-      <h2 class="reveal">Your plan, in plain sight.</h2>
-      <p class="intro reveal">The sidebar shows how much of your Claude plan's 5-hour and weekly limits is used, and which workspaces used it. Near the limit, new prompts wait instead of running into it, and jmux sends them by itself when the plan resets. Send one again to go now.</p>
-      <div class="settings-shot narrow reveal">
-        <img src="img/plan.png" width="440" height="940" alt="The jmux sidebar: three workspaces, one marked Held until the reset, and the plan meter below them at 92% of the 5-hour limit and 64% of the week, with auth refactor and web as the biggest users" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="vault">
-    <div class="wrap">
-      <p class="label reveal">Session vault</p>
-      <h2 class="reveal">Every session, one search away.</h2>
-      <p class="intro reveal">Find any Claude Code session on your Mac by what you asked or what Claude said. Resume it in its own folder, or fork it from an earlier prompt and try a different turn. The original stays as it was. Press <kbd>⇧⌘J</kbd>, or run <code>jmux vault</code>.</p>
-      <div class="shot mid reveal">
-        <img src="img/vault.png" width="1920" height="1296" alt="The jmux Session Vault: a search for token finds two of six Claude Code sessions, showing the matching prompt under one, and the Auth token refresh session open with its six prompts, Claude's replies, and Resume, Fork and Fork from here buttons" loading="lazy">
-      </div>
-    </div>
-  </section>
-
   <section class="chapter alt center" id="tasks">
     <div class="wrap">
       <p class="label reveal">Tasks</p>
@@ -312,80 +156,13 @@ on-blocked = say "an agent needs you"</pre>
     </div>
   </section>
 
-  <section class="chapter center" id="fleet">
-    <div class="wrap">
-      <p class="label reveal">Fleet</p>
-      <h2 class="reveal">Every Mac, one sidebar.</h2>
-      <p class="intro reveal">Add your other Macs with the same link the iPhone app uses. Their agents show up under this Mac's, the ones waiting on you first, and ring here when they stop. Click one to read its screen, allow it, or tell it what to do instead, without walking over.</p>
-      <div class="shot mid pair reveal">
-        <img src="img/fleet.png" width="2200" height="1240" alt="jmux on this Mac: two local workspaces, then an M4 mini section with one agent needing you, one working and one idle" loading="lazy">
-        <img class="over" src="img/fleet-pane.png" width="1520" height="1096" alt="The docs agent on the M4 mini, opened from this Mac: its permission prompt to run the publish script, with Deny and Allow buttons and a field to tell it what to do instead" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="plugins">
-    <div class="wrap">
-      <p class="label reveal">Plugins</p>
-      <h2 class="reveal">Your sidebar, your scripts.</h2>
-      <p class="intro reveal">Drop a script in the plugins folder and it runs for every workspace, in that workspace's folder, as often as its name says. Whatever it prints first becomes a badge on the row: CI status, open TODOs, a deploy that's waiting. The lines after it become actions you can run from a right-click or the palette.</p>
-      <div class="shot mid reveal">
-        <img src="img/plugins.png" width="2200" height="1120" alt="jmux with four workspaces: acme-api with CI passed and 4 todos badges, docs site with CI running, ios app with CI failed and 2 todos, and the terminal showing the eight-line todo plugin" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="side">
-    <div class="wrap">
-      <p class="label reveal">Side panel</p>
-      <h2 class="reveal">Your tools, on the right.</h2>
-      <p class="intro reveal">Keep lazygit, btop or a log tail open on the right while agents work on the left. It stays as you switch workspaces, and a tool set to follow gets its own copy in each workspace's folder, so git always shows the repo you're looking at. ⌥⌘B tucks it away.</p>
-      <div class="shot mid reveal">
-        <img src="img/side.png" width="2480" height="1240" alt="jmux with an agent fixing token refresh in acme-api, and a git tool in the side panel on the right showing that workspace's branch, changed files and recent commits" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="sim">
+  <section class="chapter center" id="sim">
     <div class="wrap">
       <p class="label reveal">Simulator</p>
       <h2 class="reveal">Run it on an iPhone.</h2>
       <p class="intro reveal">An iOS Simulator's screen in a pane beside the agent, with no Simulator window. <code>jmux sim run</code> builds the project, launches it and hands the agent a screenshot, so it can see what it made. Failed builds come back as just the errors.</p>
       <div class="shot mid reveal">
         <img src="img/sim.png" width="2200" height="1120" alt="jmux with an agent that has just run jmux sim run in the terminal, and the iPhone app it built running in a simulator pane on the right" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="touch">
-    <div class="wrap">
-      <p class="label reveal">Touch</p>
-      <h2 class="reveal">It can use the app, too.</h2>
-      <p class="intro reveal">The agent taps, swipes, types and presses Home on the simulator with <code>jmux sim tap</code>, <code>swipe</code>, <code>type</code> and <code>button</code>, then takes a screenshot to see what happened. So it can walk through a sign-up flow or check that a button works, not just look at the first screen. You can click and type in the pane yourself, and it still needs no Simulator window.</p>
-      <div class="shot mid reveal">
-        <img src="img/touch.png" width="2200" height="1120" alt="jmux with a terminal where jmux sim tap and jmux sim shot were just run, and the iPhone app on the right showing the screen the tap opened" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="byname">
-    <div class="wrap">
-      <p class="label reveal">By name</p>
-      <h2 class="reveal">Tap "Sign In", not 196, 430.</h2>
-      <p class="intro reveal"><code>jmux sim ui</code> lists every button, field and line of text on the screen, read from the app's accessibility tree. The agent taps, fills and waits by label, like a person would: <code>jmux sim tap "Paste Link"</code>, <code>jmux sim fill Email</code>, <code>jmux sim wait "Welcome"</code>. Turn on Inspect in the pane to see the same outlines, and click one to copy the command that taps it.</p>
-      <div class="shot mid reveal">
-        <img src="img/byname.png" width="2200" height="1120" alt="jmux with Inspect on in the simulator pane, outlining each button and line of text in the iPhone app, beside an agent that listed them with jmux sim ui and tapped Paste Link by name" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="macapps">
-    <div class="wrap">
-      <p class="label reveal">Mac apps</p>
-      <h2 class="reveal">Your apps, not your mouse.</h2>
-      <p class="intro reveal"><code>jmux mac ui</code> reads an app's windows by name, every field, button and line of text, and the agent fills, clicks and types with <code>jmux mac fill</code>, <code>click</code> and <code>type</code>. The app stays in the background and your cursor stays yours, so you can keep working while it does. Each action shows on the agent's pane and in <code>jmux mac log</code>. System Settings, password managers and jmux itself are off limits.</p>
-      <div class="shot mid reveal">
-        <img src="img/macapps.png" width="2200" height="1120" alt="An agent in jmux that read a New Invoice window with jmux mac ui, filled in the client and clicked Send, beside that app's window showing Sent to Acme Co" loading="lazy">
       </div>
     </div>
   </section>
@@ -397,72 +174,6 @@ on-blocked = say "an agent needs you"</pre>
       <p class="intro reveal">Press Record in the simulator pane and use your app. Each tap is saved by the name of what you tapped, not where it was, so the flow survives a redesign. <code>jmux flow run</code> plays the file back, checks every step and stops at the first one that fails, with a screenshot of that moment. Agents keep the steps they just ran with <code>jmux flow save</code>, so a bug they fixed stays fixed.</p>
       <div class="shot mid reveal">
         <img src="img/flows.png" width="2200" height="1120" alt="jmux with an agent that ran jmux flow run on a five step flow, every step passing, beside the iPhone simulator pane with its Record button" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="looks">
-    <div class="wrap">
-      <p class="label reveal">Visual checks</p>
-      <h2 class="reveal">See what changed, not just that it did.</h2>
-      <p class="intro reveal"><code>jmux sim match</code> compares the simulator's screen with a picture you saved. When it passes, nothing moved. When it fails, jmux writes a diff next to it: the screen dimmed, with every changed pixel in pink, so you or the agent can tell a new message from a broken layout at a glance. The clock and battery are left out, and it works as a flow step.</p>
-      <div class="shot mid reveal">
-        <img src="img/looks.png" width="2800" height="1200" alt="jmux with an agent that ran jmux sim match, the iPhone simulator pane, and a preview pane showing the diff with the one changed line in pink" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="ci">
-    <div class="wrap">
-      <p class="label reveal">Flows in CI</p>
-      <h2 class="reveal">Every flow, on every push.</h2>
-      <p class="intro reveal"><code>jmux test</code> runs every flow in a folder and fails the build if one breaks, with the step that failed and a screenshot of that moment. On a CI machine with no jmux open, it starts a hidden one and quits it after. It writes a JUnit report, and on GitHub Actions the failure shows up on the line of the flow that broke.</p>
-      <div class="shot mid reveal">
-        <img src="img/ci.png" width="2800" height="1200" alt="A terminal in jmux running jmux test on three flows, two passing and one failing at a wait step, with a preview of the screenshot taken when it failed and the iPhone simulator pane" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="languages">
-    <div class="wrap">
-      <p class="label reveal">Any language</p>
-      <h2 class="reveal">Run the file. jmux knows what it is.</h2>
-      <p class="intro reveal"><code>jmux run</code> picks the right tool for about 50 languages, from Python and Go to Swift, Rust and Haskell, and runs the file in a pane beside you that the next run reuses. Compiled languages build first. <code>jmux repl py</code> keeps a REPL open per language, so you or an agent can try a line of code and read the answer.</p>
-      <div class="shot mid reveal">
-        <img src="img/languages.png" width="2800" height="1200" alt="jmux with a terminal where jmux run was used on a Go, a Python and a Swift file, each running in its own pane in a column on the right, under them a Ruby REPL" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="web">
-    <div class="wrap">
-      <p class="label reveal">Web steps in flows</p>
-      <h2 class="reveal">Test the web page in the same flow.</h2>
-      <p class="intro reveal">Flows take <code>browser</code> steps now: open a page, fill a field by its label, click, press a key and wait for text. One flow can sign up on the website, then check the iPhone app and the Mac app. When an agent works a page, <code>jmux flow save</code> keeps what it did, and <code>jmux test</code> runs web flows in CI with no simulator.</p>
-      <div class="shot mid reveal">
-        <img src="img/web.png" width="2800" height="1200" alt="jmux with a terminal showing a sign-up flow of browser steps and each step passing, next to a browser pane with the filled-in sign-up page saying Welcome, Ada" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter center" id="flowlang">
-    <div class="wrap">
-      <p class="label reveal">The flow language</p>
-      <h2 class="reveal">Flows that read like a checklist.</h2>
-      <p class="intro reveal"><code>set</code> a value once and use it as <code>${EMAIL}</code>, or take it from the environment. <code>secret</code> reads a password from the Keychain and never prints it, not even when a step fails. <code>include</code> shares the sign-in steps between flows, <code>repeat</code> runs a block again, and <code>expect</code> checks what a page or the iPhone screen says, how many of something there are, or what a field holds.</p>
-      <div class="shot mid reveal">
-        <img src="img/flowlang.png" width="2800" height="1200" alt="jmux with a terminal showing a flow that sets an email address, reads a password from the Keychain, includes another flow and checks the result, every step passing, next to the sign-up page it filled in" loading="lazy">
-      </div>
-    </div>
-  </section>
-
-  <section class="chapter alt center" id="repair">
-    <div class="wrap">
-      <p class="label reveal">Flow repair</p>
-      <h2 class="reveal">A renamed button doesn't break the flow for long.</h2>
-      <p class="intro reveal">When a step misses because a label changed, jmux names the closest one on the screen or the page. <code>jmux flow fix</code> puts it in the flow and runs it again until it passes, so a copy change costs one command, not an afternoon.</p>
-      <div class="shot mid reveal">
-        <img src="img/repair.png" width="2800" height="1200" alt="jmux with a terminal where a sign-up flow failed because Create an account is now Create account, then jmux flow fix rewrote the line and the flow passed, next to the sign-up page" loading="lazy">
       </div>
     </div>
   </section>
@@ -581,11 +292,8 @@ on-blocked = say "an agent needs you"</pre>
       <h3><svg class="g g-bell" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4a7 7 0 0 0-7 7v5l-3 5h20l-3-5v-5a7 7 0 0 0-7-7z"/><path d="M13 25a3 3 0 0 0 6 0"/></svg>Agents</h3>
       <ul>
         <li><a href="#attention">Attention rings</a></li>
-        <li><a href="#agents">Answer from anywhere</a></li>
         <li><a href="#iphone">iPhone app</a></li>
         <li><a href="#tasks">Tasks</a></li>
-        <li><a href="#fleet">Fleet</a></li>
-        <li><a href="#vault">Session vault</a></li>
       </ul>
     </div>
     <div>
@@ -593,10 +301,8 @@ on-blocked = say "an agent needs you"</pre>
       <ul>
         <li><a href="#sim">Simulator pane</a></li>
         <li><a href="#flows">Flows</a></li>
-        <li><a href="#ci">Flows in CI</a></li>
         <li><a href="#matrix">Device matrix</a></li>
         <li><a href="#audit">Accessibility audit</a></li>
-        <li><a href="#macapps">Mac apps</a></li>
       </ul>
     </div>
     <div>
@@ -606,7 +312,6 @@ on-blocked = say "an agent needs you"</pre>
         <li><a href="#cli">CLI</a></li>
         <li><a href="https://github.com/nulljosh/jmux/blob/main/docs/guide.md">Guide</a></li>
         <li><a href="https://github.com/nulljosh/jmux/blob/main/docs/roadmap.md">Roadmap</a></li>
-        <li><a href="#plugins">Plugins</a></li>
       </ul>
     </div>
     <div>
