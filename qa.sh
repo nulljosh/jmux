@@ -582,7 +582,8 @@ HERE=$PWD
 check "jmux issues lists them" "$(JMUX_GH="$DIR/gh-issue" $CLI issues)" "^12 OPEN Crash$"
 IW=$(cd "$DIR/repo" && JMUX_GH="$DIR/gh-issue" "$HERE/$CLI" issue '#12' --agent "$DIR/issue-agent"); sleep 2.5
 check "jmux issue opens a worktree named after it" "$($CLI list --json | python3 -c "import json,sys; print([w['branch'] for w in json.load(sys.stdin) if w['id']=='$IW'])")" "issue-12-crash-on-launch-touch"
-check "...with the agent told where to read it" "$($CLI read "$IW" 200 | tr -d '\n')" "AGENT\[Work on GitHub issue #12 .*gh issue view 12 --comments"
+IP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['id']=='$IW'][0])")
+check "...with the agent told where to read it" "$($CLI read "$IP" 200 | tr -d '\n')" "AGENT\[Work on GitHub issue #12 .*gh issue view 12 --comments"
 check "...and nothing in the title runs" "$(test -e "$DIR/pwned" && echo ran || echo safe)" "^safe$"
 check "an issue that isn't there is an error" "$(cd "$DIR/repo"; JMUX_GH="$DIR/gh-issue" "$HERE/$CLI" issue 99 2>&1)" "^no such issue$"
 $CLI close --workspace "$IW" --force >/dev/null; git -C "$DIR/repo" worktree remove --force "$DIR"/repo-worktrees/issue-12-*
