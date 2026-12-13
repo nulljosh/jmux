@@ -52,6 +52,11 @@ printf 'export class Session {\n  accessToken = "";\n  queued: Request[] = [];\n
 cat > "$H/agent.sh" <<'S'
 printf '\033]2;agent\007'; clear
 d='\033[2m'; b='\033[1m'; g='\033[32m'; c='\033[36m'; y='\033[33m'; r='\033[0m'
+# The terminal introduces itself: a double-size banner (DECDHL), then the agent gets to work.
+bl='\033[1;38;2;77;155;255m'
+printf "\n\033#3 ${b}Every agent.${r} ${bl}One window.${r}\n\033#4 ${b}Every agent.${r} ${bl}One window.${r}\n"
+printf "\n ${d}jmux tells you which coding agent needs you.${r}\n\n"
+printf "\033[90macme-api\033[0m \033[34m❯\033[0m claude\n"
 printf "\n ${y}✻${r} ${b}Refresh tokens expire mid-request${r}\n\n"
 printf " ${g}●${r} Read ${c}src/auth/session.ts${r} ${d}(212 lines)${r}\n"
 printf " ${g}●${r} Read ${c}src/auth/refresh.ts${r} ${d}(88 lines)${r}\n"
