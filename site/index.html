@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="tokens.css?v=2">
-<link rel="stylesheet" href="site.css?v=6">
+<link rel="stylesheet" href="site.css?v=8">
 </head>
 <body>
 
@@ -36,12 +36,12 @@
 <main id="top">
   <section class="hero center">
     <div class="wrap hero-top">
-      <a class="news" href="#matrix">New in jmux 31: App Store screenshots from your flows <span aria-hidden="true">›</span></a>
       <h1 class="sr">Every agent. One window.</h1>
     </div>
     <div class="shot hero-shot">
       <picture><source media="(max-width:734px)" srcset="img/hero-phone.png" width="978" height="1456"><img fetchpriority="high" src="img/hero.png" width="2400" height="1520" alt="jmux, whose agent pane opens with a large Every agent. One window. and the line jmux tells you which coding agent needs you, then shows Claude working on an auth refactor beside a review of its diff and a test watcher. The sidebar lists four workspaces; the docs agent is orange because it needs you."></picture>
       <div class="term-cta">
+        <a class="news" href="#matrix">New in jmux 31: App Store screenshots from your flows <span aria-hidden="true">›</span></a>
         <p><span class="tp">acme-api</span> <span class="ta">❯</span> get jmux</p>
         <div class="term-btns">
           <a class="tb" href="https://github.com/nulljosh/jmux/releases/latest/download/jmux.zip">Download for Mac</a>
@@ -440,5 +440,6 @@ on-blocked = say "an agent needs you"</pre>
   }
 })();
 </script>
+<script>(()=>{const n=document.querySelector('.nav'),h=document.querySelector('.hero');if(!n||!h)return;n.classList.add('on-dark');new IntersectionObserver(([e])=>n.classList.toggle('on-dark',e.intersectionRatio>0),{rootMargin:'-52px 0px 0px 0px'}).observe(h)})()</script>
 </body>
 </html>

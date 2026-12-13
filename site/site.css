@@ -263,3 +263,25 @@ body{overflow-x:clip}
   .tb{font-size:3.8cqw;padding:0 4cqw;border-radius:1.8cqw;justify-content:center}
   .term-cta .tn{font-size:3cqw}
 }
+
+/* hero, edge to edge: no white above or around the terminal */
+.hero{padding:0;min-height:0;display:block;background:#15161b}
+.hero-top{position:absolute}
+.hero-shot{width:100%;margin:0;transform:none;animation:none}
+.hero-shot img{width:100%;max-width:none;margin:0;border-radius:0;filter:none}
+.term-cta .news{display:inline-block;margin:0 0 1.4cqw;padding:.35cqw .9cqw;border-radius:99px;background:rgba(77,155,255,.14);color:#8ab4ff;font:500 1cqw/1.4 var(--font-text)}
+.term-cta .news:hover{background:rgba(77,155,255,.24);text-decoration:none}
+.term-cta{top:52%}
+@media (max-width:734px){
+  .hero-shot{margin:0}
+  .hero-shot img{border-radius:0}
+  .term-cta{top:52%}
+  .term-cta .news{font-size:3.2cqw;padding:1cqw 2.6cqw;margin-bottom:3.6cqw}
+}
+
+/* the nav blends into the terminal while the hero is under it */
+.hero{background:#131519}
+.nav{transition:background .3s,border-color .3s}
+.nav.on-dark{background:#131519;border-bottom-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.nav.on-dark .brand,.nav.on-dark nav a{color:#e6e8ee}
+.nav.on-dark nav a.pill-sm{color:#fff}
