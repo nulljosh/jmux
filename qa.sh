@@ -1464,11 +1464,17 @@ check "...and the matrix is only for flows with sim steps" "$( { cd "$DIR" && "$
 uij '{"role":"Button","label":"","value":"","id":"","frame":[340,60,30,30],"depth":1},{"role":"Button","label":"Later","value":"","id":"","frame":[24,200,80,30],"depth":1},{"role":"StaticText","label":"Faint note","value":"","id":"","frame":[24,400,200,20],"depth":1},' ''
 mkpng "$DIR/frame.png" 393 852 30,405,120,415
 AO=$($CLI sim audit 2>&1); AS=$?
-check "sim audit finds unlabeled controls, small tap targets and low-contrast text" "$(printf '%s' "$AO" | tr '\n' '~')|$AS" '^4 issues on this screen (1 unlabeled, 2 small, 1 low contrast):~  Button at 355,75 has no label: VoiceOver can.t say what it is~  Button at 355,75 is 30x30 points, under 44x44~  Button "Later" is 80x30 points, under 44x44~  StaticText "Faint note" has contrast 4.1:1, under 4.5:1|1$'
+check "sim audit finds unlabeled controls, small tap targets and low-contrast text" "$(printf '%s' "$AO" | tr '\n' '~')|$AS" '^4 issues on this screen (1 unlabeled, 2 small, 1 low contrast):~  Button at 355,75 has no label: VoiceOver can.t say what it is~  Button at 355,75 is 30x30 points, under 44x44~  Button "Later" is 80x30 points, under 44x44~  StaticText "Faint note" has contrast 3.9:1, under 4.5:1|1$'
 printf '# Sign-in screen\nsim wait Email\nsim audit\n' > "$DIR/qaflows/audit.flow"
 check "...and it's a flow step that fails the flow" "$($CLI flow run "$DIR/qaflows/audit.flow" | head -3 | tr '\n' '~')" '^✓ 1 sim wait Email~✗ 2 sim audit~    4 issues on this screen (1 unlabeled, 2 small, 1 low contrast):~$'
 uij '' ''; mkpng "$DIR/frame.png" 393 852
 check "a screen with none says what it checked" "$($CLI sim audit; echo "rc=$?")" '^no issues on this screen (4 elements checked)$'
+uij '{"role":"Button","label":"Go","value":"","id":"","frame":[24,100,345,44],"depth":1},{"role":"Button","label":"Done","value":"","id":"","frame":[24,160,60,30],"depth":1,"enabled":false},{"role":"Cell","label":"","value":"","id":"","frame":[0,200,393,50],"depth":1},{"role":"StaticText","label":"Wi-Fi","value":"","id":"","frame":[16,215,60,20],"depth":2},{"role":"TextField","label":"","value":"a@b.co","id":"mail","frame":[24,260,345,44],"depth":1},' ''
+mkpng "$DIR/frame.png" 393 852 150,115,250,129
+AO=$($CLI sim audit 2>&1); AS=$?
+check "...small text on a 44-point button needs 4.5:1, a filled field still needs a label, and disabled controls and rows named by their text pass" "$(printf '%s' "$AO" | tr '\n' '~')|$AS" '^2 issues on this screen (1 unlabeled, 1 low contrast):~  TextField at 197,282 has no label: VoiceOver can.t say what it is~  Button "Go" has contrast 3.9:1, under 4.5:1|1$'
+uij '' ''; printf 'not a png' > "$DIR/frame.png"
+check "...and with no screenshot it says contrast wasn't checked, rather than passing" "$($CLI sim audit 2>&1 | cut -c1-55; echo "rc=$?")" "^couldn.t take a screenshot, so contrast wasn.t checked"
 cp site/img/iphone-home.png "$DIR/frame.png"
 
 # Workspaces name themselves from the first prompt (5.2)

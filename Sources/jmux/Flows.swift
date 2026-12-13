@@ -699,11 +699,11 @@ extension AppDelegate {
                 }
             }
             // A step whose element isn't there yet (a sheet still sliding in or out), or a screen still
-            // settling before a match, tries again for a few seconds. Waits have their own timeout.
+            // settling before a match or an audit, tries again for a few seconds. Waits have their own timeout.
             let deadline = Date().addingTimeInterval(s.req[1] == "wait" ? 0 : 5)
             func attempt() {
                 send(s.req) { r in
-                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs") || r.contains("nothing matches") || r.contains("expected "),
+                    if r.hasPrefix("error"), r.contains("nothing called") || r.contains("didn't answer") || r.contains("no app on screen") || r.contains("of the screen differs") || r.contains("nothing matches") || r.contains("expected ") || r.contains("on this screen (") || r.contains("nothing on screen to check yet"),
                        Date() < deadline {
                         return DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { attempt() }
                     }

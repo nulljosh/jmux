@@ -727,10 +727,14 @@ extension AppDelegate {
                 st.simUI(u) { r in
                     let ui: (els: [SimElement], json: String, size: CGSize)
                     switch r { case .failure(let e): return reply("error: \(e.message)"); case .success(let x): ui = x }
-                    let tmp = NSTemporaryDirectory() + "jmux-audit-\(u).png"
+                    let tmp = NSTemporaryDirectory() + "jmux-audit-\(UUID().uuidString).png"
                     st.simShot(u, to: tmp) { shot in
                         DispatchQueue.global(qos: .userInitiated).async {
-                            let issues = Audit.run(ui.els, screen: ui.size, png: shot.hasPrefix("error") ? nil : tmp)
+                            guard !shot.hasPrefix("error"), Match.pixels(tmp) != nil else {
+                                try? FileManager.default.removeItem(atPath: tmp)
+                                return DispatchQueue.main.async { reply("error: couldn't take a screenshot, so contrast wasn't checked (\(shot.hasPrefix("error: ") ? String(shot.dropFirst(7)) : "no picture"))") }
+                            }
+                            let issues = Audit.run(ui.els, screen: ui.size, png: tmp)
                             try? FileManager.default.removeItem(atPath: tmp)
                             let n = ui.els.filter { $0.depth > 0 && $0.shown }.count
                             let text: String
