@@ -285,3 +285,15 @@ body{overflow-x:clip}
 .nav.on-dark{background:#131519;border-bottom-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .nav.on-dark .brand,.nav.on-dark nav a{color:#e6e8ee}
 .nav.on-dark nav a.pill-sm{color:#fff}
+
+/* hero terminal: "get jmux" types itself, the cursor blinks, then the buttons arrive */
+.term-cta .typed{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;width:0;animation:type .9s steps(8,end) .6s forwards}
+.term-cta .cur{display:inline-block;width:.6em;height:1.15em;margin-left:.1em;vertical-align:-.2em;background:#4d9bff;animation:blink 1.1s steps(1,end) infinite}
+.term-cta .news{opacity:0;animation:termin .5s ease .1s forwards}
+.term-btns,.term-cta .tn{opacity:0;animation:termin .5s ease forwards}
+.term-btns{animation-delay:1.7s}.term-cta .tn{animation-delay:2s}
+@keyframes type{to{width:8ch}}@keyframes termin{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){
+  .term-cta .typed{width:auto;animation:none}.term-cta .cur{animation:none}
+  .term-cta .news,.term-btns,.term-cta .tn{opacity:1;animation:none}
+}
