@@ -297,3 +297,6 @@ body{overflow-x:clip}
   .term-cta .typed{width:auto;animation:none}.term-cta .cur{animation:none}
   .term-cta .news,.term-btns,.term-cta .tn{opacity:1;animation:none}
 }
+
+/* the hero is a looping clip now: same rules as the still */
+.hero-shot{position:relative}.hero-shot .hero-vid{position:absolute;left:0;top:0;width:100%;height:auto;opacity:0;transition:opacity .2s;pointer-events:none}.hero-shot .hero-vid.on{opacity:1}

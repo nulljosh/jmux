@@ -57,16 +57,19 @@ bl='\033[1;38;2;77;155;255m'
 printf "\n\033#3 ${b}Every agent.${r} ${bl}One window.${r}\n\033#4 ${b}Every agent.${r} ${bl}One window.${r}\n"
 printf "\n ${d}jmux tells you which coding agent needs you.${r}\n\n"
 printf "\033[90macme-api\033[0m \033[34m❯\033[0m claude\n"
-printf "\n ${y}✻${r} ${b}Refresh tokens expire mid-request${r}\n\n"
-printf " ${g}●${r} Read ${c}src/auth/session.ts${r} ${d}(212 lines)${r}\n"
-printf " ${g}●${r} Read ${c}src/auth/refresh.ts${r} ${d}(88 lines)${r}\n"
-printf " ${g}●${r} Edit ${c}src/auth/refresh.ts${r}\n"
-printf "   ${d}⎿${r}  ${g}+18${r} ${d}−6${r}  retry once with a fresh token before failing\n"
-printf " ${g}●${r} Bash ${c}npm test -- auth${r}\n"
-printf "   ${d}⎿${r}  ${g}✓ 46 passed${r} ${d}(2.1s)${r}\n"
-printf " ${g}●${r} Edit ${c}src/auth/session.ts${r}\n"
-printf "   ${d}⎿${r}  ${g}+4${r} ${d}−1${r}  drop queued requests on sign-out\n\n"
-printf " ${y}✻${r} Running the full suite… ${d}(esc to interrupt)${r}"
+# Wait for the recording to start (or a minute), then work line by line.
+i=0; until [ -e "$HOME/go" ] || [ $i -gt 600 ]; do sleep 0.1; i=$((i+1)); done
+p() { sleep "${2:-0.45}"; printf "$1"; }
+p "\n ${y}✻${r} ${b}Refresh tokens expire mid-request${r}\n\n"
+p " ${g}●${r} Read ${c}src/auth/session.ts${r} ${d}(212 lines)${r}\n"
+p " ${g}●${r} Read ${c}src/auth/refresh.ts${r} ${d}(88 lines)${r}\n"
+p " ${g}●${r} Edit ${c}src/auth/refresh.ts${r}\n"
+p "   ${d}⎿${r}  ${g}+18${r} ${d}−6${r}  retry once with a fresh token before failing\n"
+p " ${g}●${r} Bash ${c}npm test -- auth${r}\n"
+p "   ${d}⎿${r}  ${g}✓ 46 passed${r} ${d}(2.1s)${r}\n"
+p " ${g}●${r} Edit ${c}src/auth/session.ts${r}\n"
+p "   ${d}⎿${r}  ${g}+4${r} ${d}−1${r}  drop queued requests on sign-out\n\n"
+p " ${y}✻${r} Running the full suite… ${d}(esc to interrupt)${r}"
 sleep 100000
 S
 cat > "$H/diff.sh" <<'S'
@@ -132,6 +135,19 @@ JMUX_PANE_ID=$DOCS $CLI notify "Claude Code" "Claude needs your permission to ru
 $CLI pin on 1 >/dev/null
 $CLI group acme-web web >/dev/null; $CLI group acme-web storybook >/dev/null
 sleep 1
+# The hero as a loop: snapshots while the agent works, then a video (and a phone crop of the agent pane).
+mkdir -p "$H/f"; n=0; t0=$(python3 -c "import time;print(time.time())")
+( sleep 0.6; touch "$H/go" ) &
+while [ $n -lt 400 ]; do
+  $CLI snapshot "$H/f/$(printf %04d $n).png" >/dev/null; n=$((n + 1))
+  [ -e "$H/go" ] && [ $(( $(date +%s) - ${t0%.*} )) -gt 9 ] && break
+done
+fps=$(python3 -c "import time;print(round($n/(time.time()-$t0),2))")
+ffmpeg -loglevel error -y -framerate "$fps" -i "$H/f/%04d.png" -vf "tpad=stop_mode=clone:stop_duration=3,scale=1600:-2,format=yuv420p" \
+  -c:v libx264 -crf 26 -preset slow -movflags +faststart -an "$OUT/hero.mp4"
+ffmpeg -loglevel error -y -framerate "$fps" -i "$H/f/%04d.png" -vf "tpad=stop_mode=clone:stop_duration=3,crop=978:1456:56:442,scale=652:-2,format=yuv420p" \
+  -c:v libx264 -crf 26 -preset slow -movflags +faststart -an "$OUT/hero-phone.mp4"
+echo "hero loop: $n frames at $fps fps"
 $CLI snapshot "$OUT/hero.png" >/dev/null
 sips -c 1456 978 --cropOffset 56 442 "$OUT/hero.png" --out "$OUT/hero-phone.png" >/dev/null   # phones: just the agent pane, so the banner reads
 
