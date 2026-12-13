@@ -122,6 +122,8 @@ case "$cmd" in
     to=${1:?usage: jmux msg <pane|workspace> <text>}; shift
     req msg "$*" "$to" "$JMUX_PANE_ID" ;;
   inbox)   req inbox "${1:-$JMUX_PANE_ID}" ;;
+  files) f=$(cd "${1:-.}" 2>/dev/null && pwd) || { echo "error: no such folder: $1" >&2; exit 1; }
+           req preview "$f" "${2:-$JMUX_WORKSPACE_ID}" ;;
   preview) f=${1:?usage: jmux preview <file>}; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
            req preview "$f" "${2:-$JMUX_WORKSPACE_ID}" ;;
   browser) # jmux browser <open|snapshot|click|fill|press|eval|console|wait|expect|url|back|forward|reload|screenshot> [args] [--pane id] [--timeout s]
@@ -688,6 +690,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux browse <url|port>       open a page in a browser pane (3000 = localhost:3000)
   jmux send <text> [pane-id]   type into a pane (\n for Enter)
   jmux rename <name>           rename this workspace
+  jmux files [folder]          browse a folder in a pane: git state, filter, click to preview
   jmux preview <file>          markdown, images or any text file in a pane that follows the file
   jmux browser open <url>       open a page in a browser pane (waits for it to load)
   jmux browser snapshot         the page as text: headings and controls with refs (e1, e2…)

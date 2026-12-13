@@ -422,6 +422,18 @@ PT=$($CLI list --json | python3 -c "import json,sys; print([p['id'] for w in jso
 check "⌘-click a .md file opens the preview" "$($CLI open-link README.md "$PT")" "^preview .*pv/README.md$"
 check "⌘-click a source file still goes to its app" "$($CLI open-link main.swift "$PT")" "^file .*main.swift$"
 check "preview of a text file numbers its lines" "$($CLI preview "$PV/main.swift" >/dev/null; sleep 0.8; cat "$(ls -t "$DIR"/preview/*.html | head -1)")" "<td class=n>1</td><td class=code>let x = 1</td>"
+# Files pane (40.0)
+FB="$DIR/fb"; mkdir -p "$FB/src"; (cd "$FB" && git init -q && printf 'a\n' > kept.txt && printf 'a\n' > edited.txt && printf 'x\n' > src/in.txt && printf 'skip.log\n' > .gitignore && git add . && git -c user.name=qa -c user.email=qa@example.invalid commit -qm one && printf 'b\n' >> edited.txt && printf 'n\n' > 'new <b>.txt' && printf 'l\n' > skip.log)
+FP=$($CLI files "$FB"); sleep 1.2
+FN='[...document.querySelectorAll(".files button")].map(b=>b.innerText.replace(/\s+/g," ").trim()).join("|")'
+check "jmux files lists folders first, with git state" "$($CLI browser eval "$FN" --pane "$FP")" '^\.\./|src/|\.gitignore|edited.txt M|kept.txt|new <b>.txt new|skip.log$'
+$CLI browser eval 'var q=document.querySelector(".files input");q.value="kep";q.oninput();1' --pane "$FP" >/dev/null
+check "...filters as you type" "$($CLI browser eval '[...document.querySelectorAll(".files button")].filter(b=>!b.hidden).map(b=>b.dataset.name).join()' --pane "$FP")" '^\.\.,kept.txt$'
+$CLI browser eval '[...document.querySelectorAll(".files button")].find(b=>b.dataset.name=="src").click()' --pane "$FP" >/dev/null; sleep 1
+check "...a folder opens in place" "$($CLI browser eval "$FN" --pane "$FP")" '^\.\./|in.txt$'
+$CLI browser eval '[...document.querySelectorAll(".files button")].find(b=>b.dataset.name=="in.txt").click()' --pane "$FP" >/dev/null; sleep 1
+check "...a file opens in a preview" "$(cat "$(ls -t "$DIR"/preview/*.html | head -1)")" "<td class=code>x</td>"
+check "...a missing folder says so" "$($CLI files "$FB/nope" 2>&1)" "^error: no such folder"
 check "preview of a missing file says so" "$($CLI preview "$PV/nope.md")" "error: no such file"
 $CLI key w cmd,shift >/dev/null
 

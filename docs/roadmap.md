@@ -96,6 +96,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 37.0.0 | Undo a turn: jmux saves the files as each agent turn starts (a commit on refs/jmux/turns, nothing in your branches); `jmux turns`, `jmux undo [turn]`, `jmux review --last-turn` | done |
 | 38.0.0 | Hibernate an idle agent to free its memory and wake it with its session: `jmux hibernate`, `jmux wake`, `hibernate-after` minutes out of sight | done |
 | 39.0.0 | Gemini CLI reports through hooks, and agents without hooks (OpenCode, Aider, Amp and more) show working and idle from their output: `detect-agents` | done |
+| 40.0.0 | Files pane: `jmux files [folder]` (⌥⌘O) browses a folder with git state and a filter; a click previews the file | done |
 
 ## Toward v100 (big bets)
 

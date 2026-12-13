@@ -11,7 +11,10 @@ enum Preview {
         let ext = (path as NSString).pathExtension.lowercased()
         let base = URL(fileURLWithPath: (path as NSString).deletingLastPathComponent, isDirectory: true).absoluteString
         var body: String
-        if imageExts.contains(ext) {
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
+            body = folder(path)
+        } else if imageExts.contains(ext) {
             body = "<div class=img><img src=\"\(Review.esc(URL(fileURLWithPath: path).absoluteString))?\(Int(Date().timeIntervalSince1970))\"></div>"
         } else if let data = FileManager.default.contents(atPath: path) {
             if data.prefix(8000).contains(0) {
@@ -51,9 +54,63 @@ enum Preview {
         table.src{border-collapse:collapse;width:100%;font:12px/1.5 ui-monospace,Menlo,monospace;margin:8px 0}
         td.n{width:1%;min-width:36px;padding:0 10px;text-align:right;color:#6b6f85;user-select:none}
         td.code{white-space:pre-wrap;word-break:break-all;padding:0 10px}
+        .files{padding:14px 18px 40px;font:13px/1.5 ui-monospace,Menlo,monospace}
+        .files input{width:100%;box-sizing:border-box;margin:8px 0 10px;padding:6px 9px;border:1px solid #34364a;border-radius:6px;background:#262733;color:inherit;font:inherit}
+        .files button{display:flex;width:100%;gap:10px;padding:3px 9px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:left}
+        .files button:hover,.files button:focus{background:#2a2c3b;outline:0}.files button[hidden]{display:none}
+        .files .d{color:#7aa7ff}.files b{margin-left:auto;font-weight:500;color:#e8a33d}.files .ign{color:#6b6f85}
         .empty{padding:40px;text-align:center;color:#8b8fa3}
         </style></head><body>\(body)</body></html>
         """
+    }
+
+    // MARK: folders (40.0)
+
+    /// A folder's entries, folders first, each with its git state. A click asks jmux to open it.
+    static func folder(_ path: String) -> String {
+        let fm = FileManager.default
+        guard let all = try? fm.contentsOfDirectory(atPath: path) else { return "<p class=empty>jmux can't read this folder.</p>" }
+        let marks = gitMarks(path)
+        func isFolder(_ n: String) -> Bool {
+            var d: ObjCBool = false
+            return fm.fileExists(atPath: (path as NSString).appendingPathComponent(n), isDirectory: &d) && d.boolValue
+        }
+        let names = all.filter { $0 != ".git" && $0 != ".DS_Store" }.map { ($0, isFolder($0)) }
+            .sorted { $0.1 != $1.1 ? $0.1 : $0.0.localizedStandardCompare($1.0) == .orderedAscending }
+        func row(_ label: String, _ full: String, dir: Bool, mark: String = "") -> String {
+            "<button data-path=\"\(Review.esc(full))\" data-name=\"\(Review.esc(label.lowercased()))\"><span class=\"\(dir ? "d" : "")\(mark == "!" ? " ign" : "")\">\(Review.esc(label))\(dir ? "/" : "")</span>\(mark.isEmpty || mark == "!" ? "" : "<b>\(Review.esc(mark))</b>")</button>"
+        }
+        // ponytail: first 2000 entries; page them if anyone browses a folder bigger than that
+        let rows = names.prefix(2000).map { n, d in row(n, (path as NSString).appendingPathComponent(n), dir: d, mark: marks[n] ?? "") }.joined()
+        let up = path == "/" ? "" : row("..", (path as NSString).deletingLastPathComponent, dir: true)
+        return """
+        <div class=files><div>\(Review.esc((path as NSString).abbreviatingWithTildeInPath))</div><input placeholder="Filter" aria-label="Filter files" autofocus>\(up)\(rows)\(names.isEmpty ? "<p class=empty>Empty folder.</p>" : "")</div>
+        <script>
+        const q=document.querySelector('.files input'),rows=[...document.querySelectorAll('.files button')];
+        const open=b=>webkit.messageHandlers.jmux.postMessage({type:'files',path:b.dataset.path});
+        rows.forEach(b=>b.onclick=()=>open(b));
+        q.oninput=()=>rows.forEach(b=>b.hidden=b.dataset.name!='..'&&!b.dataset.name.includes(q.value.toLowerCase()));
+        q.onkeydown=e=>{if(e.key=='Enter'){const b=rows.find(b=>!b.hidden&&(q.value==''||b.dataset.name!='..'));b&&open(b)}};
+        </script>
+        """
+    }
+
+    /// Entry name → its git letters (M, A, ??), or • for a folder with changes inside.
+    static func gitMarks(_ path: String) -> [String: String] {
+        guard let out = AppState.run("/usr/bin/git", ["-C", path, "status", "--porcelain", "-z", "--ignored", "--no-renames", "."]),
+              let prefix = AppState.run("/usr/bin/git", ["-C", path, "rev-parse", "--show-prefix"])?.trimmingCharacters(in: .newlines) else { return [:] }
+        var marks: [String: String] = [:]
+        for e in out.split(separator: "\0") where e.count > 3 {
+            let full = String(e.dropFirst(3))
+            guard full.hasPrefix(prefix) else { continue }
+            let parts = full.dropFirst(prefix.count).split(separator: "/")
+            guard let name = parts.first.map(String.init) else { continue }
+            let code = e.prefix(2).trimmingCharacters(in: .whitespaces)
+            if parts.count > 1 {
+                if code != "!!" { marks[name] = "•" }
+            } else { marks[name] = code == "!!" ? "!" : code == "??" ? "new" : code }
+        }
+        return marks
     }
 
     // MARK: markdown (CommonMark's everyday subset: headings, lists, tasks, code, quotes, tables, rules, links, images)

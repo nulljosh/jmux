@@ -619,6 +619,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func reopenClosed(_ s: Any?) { state.reopenClosed() }
     @objc func searchAll(_ s: Any?) { openSearch() }
     @objc func reviewChanges(_ s: Any?) { state.openReview() }
+    @objc func browseFiles(_ s: Any?) {
+        guard let ws = state.selected else { return }
+        state.openPreview((ws.focused.url == nil ? ws.focused : ws.panes.first { $0.url == nil } ?? ws.focused).cwd)
+    }
     @objc func hibernateAgent(_ s: Any?) {
         guard let ws = state.selected else { return }
         if let z = ws.panes.first(where: { $0.asleep != nil }) { _ = state.wake(z); return }
@@ -748,6 +752,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             find("Find Previous", "g", [.command, .shift], 3),
             find("Use Selection for Find", "e", .command, 7),
             item("Search All Panes…", #selector(searchAll(_:)), "f", [.command, .option]),
+            item("Browse Files", #selector(browseFiles(_:)), "o", [.command, .option]),
             item("Review Changes", #selector(reviewChanges(_:)), "d", [.command, .option]),
             item("Review Last Turn", #selector(reviewLastTurn(_:)), "d", [.command, .option, .control]),
             item("Review Branch", #selector(reviewBranch(_:)), "d", [.command, .option, .shift]),
