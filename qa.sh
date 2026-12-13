@@ -453,6 +453,23 @@ check "...and untracked files, and names the base" "$(rvpage | grep -c 'loose.tx
 $CLI review rvb --staged >/dev/null; sleep 0.5
 check "review --staged shows only the index" "$(rvpage | grep -c 'TWO &lt;b&gt;\|loose.txt')|$(rvpage | grep -o 'class=path>[^<]*')" "^0|class=path>s.txt$"
 check "review --branch with no such base says so" "$($CLI review rvb --branch nope)" "^error: can't compare"
+# Turn checkpoints: review the last turn, undo it, undo the undo (37.0)
+prompt() { printf '{"hook_event_name":"UserPromptSubmit","session_id":"qa-turns","prompt":"%s"}' "$1" | JMUX_PANE_ID=$RVW $CLI claude-hook >/dev/null; }
+check "no turns before the first prompt" "$($CLI turns "$RVW")" "no turns saved"
+H0=$(git -C "$RV" rev-parse HEAD); I0=$(git -C "$RV" diff --cached | cksum)
+prompt "first job"
+check "a working agent's files can't be undone" "$($CLI undo --pane "$RVW" 2>&1)" "still working"
+printf 'by turn one\n' > "$RV/one.txt"; printf 'changed\n' > "$RV/a.txt"; $CLI agent idle "$RVW" >/dev/null
+prompt "second job"
+printf 'two\n' > "$RV/a file, two.txt"; rm "$RV/new.txt"; $CLI agent idle "$RVW" >/dev/null
+check "each prompt saves a turn" "$($CLI turns "$RVW" | cut -f1,3 | tr '\t\n' ': ')" "^1:first job 2:second job $"
+$CLI review rvb --last-turn >/dev/null; sleep 0.5
+check "review --last-turn shows only the last turn" "$(rvpage | grep -o 'class=path>[^<]*' | sort | tr '\n' ' ')" "^class=path>a file, two.txt class=path>new.txt $"
+check "undo takes the last turn back" "$($CLI undo --pane "$RVW")|$(ls "$RV" | tr '\n' ' ')|$(cat "$RV/a.txt")" "^turn 2 undone: 2 files.*|a.txt loose.txt new.txt one.txt s.txt |changed$"
+check "undo again brings it back" "$($CLI undo --pane "$RVW")|$(ls "$RV" | tr '\n' ' ')" "undone: 2 files.*|a file, two.txt a.txt loose.txt one.txt s.txt $"
+check "undo 1 goes back before the first turn" "$($CLI undo 1 --pane "$RVW" >/dev/null; ls "$RV" | tr '\n' ' ')$(sed -n 2p "$RV/a.txt")" "^a.txt loose.txt new.txt s.txt TWO <b>$"
+check "undo leaves HEAD and the index alone" "$(git -C "$RV" rev-parse HEAD) $(git -C "$RV" diff --cached | cksum)" "^$H0 $I0$"
+check "undo of a turn that isn't there says so" "$($CLI undo 99 --pane "$RVW" 2>&1)" "no turn 99"
 # jmux top, jmux close, jmux <folder> (36.0)
 check "top lists each workspace with memory" "$($CLI top | grep rvb)" "rvb .*% .* MB .*[1-9]"
 $CLI agent working "$RVW" >/dev/null

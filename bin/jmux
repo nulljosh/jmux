@@ -124,10 +124,20 @@ case "$cmd" in
     ws=""; sc=""; base=""
     while [ $# -gt 0 ]; do case "$1" in
       --staged) sc=staged; shift ;;
+      --last-turn) sc=last-turn; shift ;;
       --branch) sc=branch; shift; case "${1:-}" in ""|--*) ;; *) base=$1; shift ;; esac ;;
       *) ws=$1; shift ;;
     esac; done
     req review "${ws:-$JMUX_WORKSPACE_ID}" "$sc" "$base" ;;
+  turns)   req turns "${1:-$JMUX_PANE_ID}" ;;   # the agent turns jmux has a picture of, oldest first
+  undo)    # jmux undo [turn] [--pane id] [--force]: the files as they were when that turn began
+    n=""; p=$JMUX_PANE_ID; force=""
+    while [ $# -gt 0 ]; do case "$1" in
+      --pane) p=$2; shift 2 ;;
+      --force|-f) force=force; shift ;;
+      *) n=$1; shift ;;
+    esac; done
+    out=$(req undo "$p" "$n" "$force"); case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" ;; esac ;;
   close)   # jmux close [pane-id] | jmux close --workspace <n|name|id> [--force]
     kind=pane; t=""; force=""
     while [ $# -gt 0 ]; do case "$1" in
@@ -189,7 +199,9 @@ case "$cmd" in
           # Remember the session so a relaunch can pick it back up.
           if [ "$event" = UserPromptSubmit ]; then
             [ -n "$sid" ] && req resume-cmd "claude --resume $sid" "$JMUX_PANE_ID"
-            p=$(field prompt); [ -n "$p" ] && req auto-name "$(printf '%s' "$p" | cut -c1-400)" "$JMUX_PANE_ID"
+            # A picture of the files before the agent touches them (jmux undo, jmux review --last-turn).
+            p=$(field prompt); req turn "$JMUX_PANE_ID" "$(printf '%s' "$p" | cut -c1-200)"
+            [ -n "$p" ] && req auto-name "$(printf '%s' "$p" | cut -c1-400)" "$JMUX_PANE_ID"
           fi
           fi ;;
         Stop)
@@ -665,6 +677,8 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux browser url|back|forward|reload    jmux browser screenshot <file.png>
   jmux review [ws]             open the diff review pane (comment on lines, send to the agent)
   jmux review --branch [base]  everything since the branch left main (or base); --staged for what's staged
+  jmux review --last-turn      only what the agent changed since your last prompt
+  jmux turns; jmux undo [turn]   the turns jmux saved the files for; put them back as they were before one
   jmux close [pane]            close a pane; --workspace <ws> closes a workspace (--force when an agent is busy)
   jmux top                     processor and memory each workspace uses, biggest first
   jmux pin | unpin [ws]        keep a workspace at the top of the sidebar

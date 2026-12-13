@@ -93,6 +93,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 35.0.0 | Flows from a sentence: `jmux flow gen "sign up and open settings"` searches the app by name (three taps deep, fields filled, no destructive taps), saves the flow and replays it | done |
 | 35.1.0 | Restarts keep the mock server: every launch jmux makes passes `JMUX_API`; `jmux sim relaunch` on the CLI | done |
 | 36.0.0 | What cmux had and jmux lacked: `jmux <folder>` opens one (and starts jmux), `jmux review --branch` and `--staged`, `jmux top` for processor and memory per workspace, `jmux close` with a guard for busy agents | done |
+| 37.0.0 | Undo a turn: jmux saves the files as each agent turn starts (a commit on refs/jmux/turns, nothing in your branches); `jmux turns`, `jmux undo [turn]`, `jmux review --last-turn` | done |
 
 ## Toward v100 (big bets)
 

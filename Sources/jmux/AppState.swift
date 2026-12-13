@@ -749,6 +749,11 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         case .staged: html = Review.html(files, title: ws.displayName + " · staged", empty: "Nothing staged.")
         case .branch(let b): html = Review.html(files, title: ws.displayName + " · since " + b, empty: "No changes since \(b).")
         }
+        return showReview(html, in: ws)
+    }
+
+    /// Show a review page in the workspace's review pane, opening it if it isn't there.
+    func showReview(_ html: String, in ws: Workspace) -> Pane? {
         let folder = supportDir.appendingPathComponent("review")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("\(ws.id.uuidString).html")

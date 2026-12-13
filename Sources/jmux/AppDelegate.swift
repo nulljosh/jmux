@@ -37,6 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             else if f.first == "sim" { self.simCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
             else if f.first == "mac" { self.macCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
             else if f.first == "flow" { self.flowCommand(f, reply: reply) }
+            else if f.first == "review", f.count > 2, f[2] == "last-turn" {
+                guard let ws = (f[1].isEmpty ? self.state.selected : self.targetPane(f[1])?.workspace) else { return reply("error: no workspace") }
+                self.state.reviewLastTurn(ws, reply: reply)
+            }
+            else if f.first == "turn" || f.first == "turns" || f.first == "undo" { self.turnCommand(f, reply: reply) }
             else if f.first == "events" {
                 // events [since] [wait seconds]: lines after seq `since`, waiting up to 50s for one. "events head" = latest seq.
                 if f.count > 1, f[1] == "head" { return reply(String(self.state.eventLog.head)) }
@@ -726,6 +731,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             find("Use Selection for Find", "e", .command, 7),
             item("Search All Panes…", #selector(searchAll(_:)), "f", [.command, .option]),
             item("Review Changes", #selector(reviewChanges(_:)), "d", [.command, .option]),
+            item("Review Last Turn", #selector(reviewLastTurn(_:)), "d", [.command, .option, .control]),
             item("Review Branch", #selector(reviewBranch(_:)), "d", [.command, .option, .shift]),
         ])
         sub("View", [
