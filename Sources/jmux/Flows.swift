@@ -202,6 +202,8 @@ enum Flow {
         case "sleep":
             guard w.count == 2, let s = Double(w[w.startIndex + 1]), s >= 0, s <= 60 else { return .failure(SimError("sleep <seconds>, up to 60")) }
             return .success(["sleep", String(s)])
+        case "mock":   // mock GET /api/user user.json [status]: same as sim mock
+            return request(["sim"] + Array(w), pane: pane, base: base)
         case "sim":
             guard w.count >= 2 else { return .failure(SimError("sim <step>")) }
             let sub = w[w.startIndex + 1], rest = w.dropFirst(2)
@@ -225,9 +227,13 @@ enum Flow {
                 default: return .failure(SimError("sim expect text <text> | value <label> <value> | count <label> <n>"))
                 }
             case "audit": return .success(["sim", "audit", "", pane])
+            case "mock":
+                guard rest.count == 3 || rest.count == 4 else { return .failure(SimError("mock <METHOD> </path> <file.json | '{...}'> [status]")) }
+                let r = Array(rest), body = r[2].hasPrefix("{") || r[2].hasPrefix("[") ? r[2] : file(r[2])
+                return .success(["sim", "mock", ([r[0], r[1], body] + (r.count == 4 ? [r[3]] : [])).joined(separator: "\u{1F}"), pane])
             case "key", "button", "url", "appearance", "statusbar", "ui", "size":
                 return .success(["sim", sub, rest.first ?? "", pane])
-            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, match, shot, url, appearance, statusbar, ui)"))
+            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, mock, match, shot, url, appearance, statusbar, ui)"))
             }
         case "mac":
             guard w.count >= 3 else { return .failure(SimError("mac <step> <app> …")) }
@@ -282,7 +288,7 @@ enum Flow {
             default: return .failure(SimError("browser \(sub) isn't a flow step (steps: open, click, fill, press, wait, expect, eval, back, forward, reload, screenshot)"))
             }
         default:
-            return .failure(SimError("steps start with sim, mac, browser or sleep"))
+            return .failure(SimError("steps start with sim, mac, browser, mock or sleep"))
         }
     }
 

@@ -749,6 +749,45 @@ extension AppDelegate {
                     }
                 }
             }
+        case "net": // net <upstream \u{1F} port | stop | url> [pane]: the HTTP server the app talks to, its log in a pane
+            let srv = MockServer.shared
+            if a == "url" { return reply(srv.url ?? "") }
+            if a == "stop" { srv.stop(); return reply("ok") }
+            let p = a.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
+            let up = p.first.flatMap { $0.isEmpty ? nil : URL(string: $0.contains("://") ? $0 : "https://" + $0) }
+            guard let port = UInt16(p.count > 1 && !p[1].isEmpty ? p[1] : "8765") else { return reply("error: --port takes a number up to 65535") }
+            srv.logPath = st.supportDir.appendingPathComponent("net.log").path
+            srv.start(port: port, upstream: up) { r in
+                DispatchQueue.main.async {
+                    switch r {
+                    case .failure(let e): reply("error: \(e.message)")
+                    case .success(let url):
+                        guard let run = st.runPane("network", cwd: NSHomeDirectory()) else { return reply("listening on \(url)") }
+                        if !run.fresh { run.pane.view.term.send(txt: "\u{3}") }
+                        st.sendWhenReady(run.pane, "clear; tail -n 40 -F '\(srv.logPath)'\n")
+                        let to = srv.upstreamURL.map { ", the rest go to \($0.absoluteString)" } ?? ""
+                        reply("listening on \(url): mocked routes answer from their file\(to). Apps started with jmux sim run get it as JMUX_API. Requests show in pane \(run.pane.id)")
+                    }
+                }
+            }
+        case "mock": // mock <METHOD \u{1F} path \u{1F} file-or-json \u{1F} status | clear | list>
+            let srv = MockServer.shared
+            if a == "clear" { srv.clearMocks(); return reply("ok") }
+            if a == "list" || a.isEmpty {
+                let l = srv.list
+                return reply(l.isEmpty ? "no mocks" : l.map { "\($0.method) \($0.path) → \($0.body.hasPrefix("/") ? ($0.body as NSString).lastPathComponent : $0.body) (\($0.status))" }.joined(separator: "\n"))
+            }
+            let p = a.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
+            guard p.count >= 3, !p[1].isEmpty, p[1].hasPrefix("/") else { return reply("error: mock <METHOD> </path> <file.json | '{...}'> [status]") }
+            let method = p[0].uppercased(), status = Int(p.count > 3 ? p[3] : "") ?? 200
+            guard ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "*"].contains(method) else { return reply("error: \(p[0]) isn't an HTTP method (GET, POST, PUT, PATCH, DELETE or * for any)") }
+            guard FileManager.default.fileExists(atPath: p[2]) || p[2].hasPrefix("{") || p[2].hasPrefix("[") else { return reply("error: no file at \(p[2]) (or give the JSON itself, in quotes)") }
+            guard (100...599).contains(status) else { return reply("error: status \(status) isn't an HTTP status") }
+            srv.mock(.init(method: method, path: p[1], body: p[2], status: status))
+            func done(_ url: String) { reply("\(method) \(p[1]) answers \(status) from \(p[2].hasPrefix("/") ? (p[2] as NSString).lastPathComponent : "that JSON") on \(url)") }
+            if let url = srv.url { return done(url) }
+            srv.logPath = st.supportDir.appendingPathComponent("net.log").path
+            srv.start(port: 8765, upstream: nil) { r in DispatchQueue.main.async { if case .success(let u) = r { done(u) } else if case .failure(let e) = r { reply("error: \(e.message)") } } }
         case "crashes": // [minutes]: simulator app crashes in that long (default 60), with where they happened
             let mins = Double(a) ?? 60
             target { u in

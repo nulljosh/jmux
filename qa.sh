@@ -1082,7 +1082,7 @@ case "$1 $2" in
       content_size) if [ -n "$5" ]; then echo "$5" > "$Q/textsize"; else cat "$Q/textsize" 2>/dev/null || echo large; fi ;;
       *) if [ -n "$5" ]; then echo "$5" > "$Q/appearance"; else cat "$Q/appearance" 2>/dev/null || echo light; fi ;;
     esac ;;
-  "simctl launch") echo "com.example.demo: 4242" ;;
+  "simctl launch") [ -n "$SIMCTL_CHILD_JMUX_API" ] && echo "launch env JMUX_API=$SIMCTL_CHILD_JMUX_API" >> "$Q/xcrun.log"; echo "com.example.demo: 4242" ;;
   "simctl spawn") printf '4242\t0\tUIKitApplication:com.example.demo[00b6][rb-legacy]\n' ;;
   "simctl "*) ;;
   "xcodebuild -list") echo '{"project":{"name":"Demo","schemes":["DemoTests","Demo"]}}' ;;
@@ -1300,7 +1300,7 @@ check "a step that fails stops the flow, with why and a screenshot" "$(printf '%
 check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
 HL=$(wc -l < "$DIR/hid.log")
 printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
-check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser or sleep|0$'
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, mock, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser, mock or sleep|0$'
 printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
 check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
 JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
@@ -1502,6 +1502,29 @@ rm -f "$DIR/crashes/"*.ips
 LO=$($CLI sim log Demo); LP=$(printf '%s' "$LO" | awk '{print $NF}'); sleep 4
 LT=$($CLI read "$LP" | tr -cd '\11\40-\176')   # the pane's text, wrapped lines joined
 check "sim log streams the apps' log in a pane of its own" "$LO|$(printf '%s' "$LT" | grep -c "simctl spawn $SA log stream --style compact --level debug --predicate 'processImagePath CONTAINS \"/Containers/Bundle/Application/\" AND process == \"Demo\"'.*UIKitApplication:com.example.demo")" '^streaming the log in pane [0-9A-F-]*|1$'
+
+# 33.0: network: an HTTP server the simulator's app talks to, its requests in a pane, mocked routes from files, the rest to an upstream
+NO=$($CLI sim net --port 0); U=$(printf '%s' "$NO" | grep -o 'http://127.0.0.1:[0-9]*' | head -1); NP=$(printf '%s' "$NO" | awk '{print $NF}')
+check "sim net listens on this Mac's localhost and shows requests in a pane" "$NO" '^listening on http://127.0.0.1:[0-9]*: mocked routes answer from their file. Apps started with jmux sim run get it as JMUX_API. Requests show in pane [0-9A-F-]*$'
+check "...a route with no mock and no upstream is a 404 that says so" "$(curl -s -m 5 -w ' %{http_code}' "$U/nope?x=1" | tr '\n' '~')" '^jmux: no mock for GET /nope~ 404$'
+printf '{"name":"Ada"}' > "$DIR/user.json"
+check "sim mock answers a route from a file, as JSON" "$($CLI sim mock GET /api/user "$DIR/user.json")|$(curl -s -m 5 -w ' %{http_code} %{content_type}' "$U/api/user")" "^GET /api/user answers 200 from user.json on $U|{\"name\":\"Ada\"} 200 application/json\$"
+check "...or from JSON in quotes, with a status, for any method" "$(cd "$DIR" && "$JC" sim mock POST /api/login '{"ok":false}' 401 >/dev/null; curl -s -m 5 -X POST -d 'a=1' -w ' %{http_code}' "$U/api/login")" '^{"ok":false} 401$'
+check "...and a path ending in * covers everything under it" "$($CLI sim mock GET '/img/*' "$DIR/frame.png" >/dev/null; curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' "$U/img/a/b.png")|$($CLI sim mock list | wc -l | tr -d ' ')" '^200 image/png|3$'
+check "...and a bad method or a missing file is an error" "$($CLI sim mock FETCH /x '{}')|$($CLI sim mock GET /x "$DIR/nofile.json")" "^error: FETCH isn't an HTTP method (GET, POST, PUT, PATCH, DELETE or \* for any)|error: no file at $DIR/nofile.json (or give the JSON itself, in quotes)\$"
+mkdir -p "$DIR/up"; printf 'hi from upstream' > "$DIR/up/hello.txt"; UP=$((20000 + $$ % 20000))
+python3 -m http.server "$UP" --bind 127.0.0.1 --directory "$DIR/up" >/dev/null 2>&1 & UPID=$!; sleep 1.5
+check "sim net --upstream sends routes with no mock on to the real API" "$($CLI sim net --upstream "http://127.0.0.1:$UP" --port 0 | grep -c "the rest go to http://127.0.0.1:$UP")|$(curl -s -m 5 -w ' %{http_code}' "$U/hello.txt")|$(curl -s -m 5 "$U/api/user")" '^1|hi from upstream 200|{"name":"Ada"}$'
+kill $UPID 2>/dev/null
+printf '# a flow with a mock\nmock GET /api/flow flow.json 201\n' > "$DIR/qaflows/net.flow"; printf '{"from":"flow"}' > "$DIR/qaflows/flow.json"
+check "a flow's mock step sets up a route from a file next to the flow" "$($CLI flow run "$DIR/qaflows/net.flow" | tail -1 | sed 's/ in [0-9.]*s$//')|$(curl -s -m 5 -w ' %{http_code}' "$U/api/flow")" '^PASS 1/1 steps|{"from":"flow"} 201$'
+sleep 1
+check "...and every request is in the log the pane shows, with how it was answered" "$(sed 's/^[0-9:]*  //; s/  [0-9]*ms$//' "$DIR/net.log" | tr '\n' '~')" "^GET /nope?x=1  404  no mock~GET /api/user  200  mock user.json~POST /api/login  401  mock~GET /img/a/b.png  200  mock frame.png~GET /hello.txt  200  → 127.0.0.1~GET /api/user  200  mock user.json~GET /api/flow  201  mock flow.json~\$"
+check "...as it happens" "$($CLI read "$NP" | tr -cd '\11\12\40-\176' | grep -c 'GET /api/flow  201  mock flow.json')" '^1$'
+rm -f "$DIR/Demo/BROKEN"   # 18.0 left it failing to build
+SR=$(cd "$DIR/Demo" && JMUX_SIM_SETTLE=0 "$JC" sim run)
+check "sim run hands the app the server's address as JMUX_API" "$(grep -c "^launch env JMUX_API=$U\$" "$DIR/xcrun.log")" '^[1-9]'
+check "sim net stop closes it and forgets the mocks" "$($CLI sim net stop)|$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$U/api/user")|$($CLI sim mock list)" '^ok|000|no mocks$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

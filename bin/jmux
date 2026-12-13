@@ -200,7 +200,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | crashes [minutes] | log [process] | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | crashes [minutes] | log [process] | net [--upstream URL] [--port N] | stop | mock METHOD /path file [status] | clear | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -244,6 +244,8 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
         $X simctl install "$udid" "$app" || exit 1
         # Right after an install, iOS can refuse a launch ("Busy") or report one that doesn't stick:
         # launch, check it's running, and try again shortly if not.
+        # With jmux sim net running, the app gets its address as JMUX_API (simctl passes SIMCTL_CHILD_ variables on).
+        api=$(req sim net url 2>/dev/null); case "$api" in http*) export SIMCTL_CHILD_JMUX_API="$api" ;; esac
         n=0
         while :; do
           out=$($X simctl launch --terminate-running-process "$udid" "$bid" 2>&1) && sleep 1 &&
@@ -272,6 +274,21 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
         case "$out" in error*) exit 1 ;; esac ;;
       # Tabs and newlines would split the request: send them as the unit and record separators.
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
+      net)   # jmux sim net [--upstream https://api.example.com] [--port 8765] | stop
+        shift; up=""; port=""
+        while [ $# -gt 0 ]; do case "$1" in
+          --upstream) up=${2:?usage: jmux sim net --upstream <url>}; shift 2 ;;
+          --port) port=${2:?usage: jmux sim net --port <n>}; shift 2 ;;
+          stop|url) req sim net "$1"; exit ;;
+          *) echo "usage: jmux sim net [--upstream <url>] [--port <n>] | stop" >&2; exit 2 ;;
+        esac; done
+        req sim net "$up$(printf '\037')$port" "${JMUX_PANE_ID:-}" ;;
+      mock)  # jmux sim mock GET /api/user user.json [status] | clear | list
+        shift
+        case "${1:-list}" in clear|list) req sim mock "${1:-list}"; exit ;; esac
+        [ $# -ge 3 ] || { echo "usage: jmux sim mock <METHOD> </path> <file.json | '{...}'> [status]" >&2; exit 2; }
+        f=$3; case "$f" in /*|\{*|\[*) ;; *) f="$PWD/$f" ;; esac
+        req sim mock "$1$(printf '\037')$2$(printf '\037')$f$(printf '\037')${4:-}" ;;
       *) req sim "${1:-list}" "${2:-}" "${JMUX_PANE_ID:-}" ;;
     esac ;;
   run)     # jmux run <file> [args] | jmux run [name]: a file runs with its language's tool; else a jmux.json command
@@ -636,6 +653,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux flow fix login.flow     when a step missed a renamed label, put the new one in the flow and run it again
   jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)
   jmux sim crashes; jmux sim log   the simulator app's crash reports, with function and line; a pane streaming its log
+  jmux sim net --upstream https://api.example.com; jmux sim mock GET /api/user user.json   the app's requests in a pane; answer some from files
   jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens
