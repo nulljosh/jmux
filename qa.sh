@@ -16,6 +16,7 @@ export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
 # Flows read Keychain secrets through a stand-in security: items are files in $DIR/keychain.
 export JMUX_SECURITY="$DIR/security"
 export JMUX_CRASH_DIR="$DIR/crashes"; mkdir -p "$DIR/crashes"   # simulator crash reports land here, not in ~/Library
+printf '#!/bin/sh\necho "  153600"\n' > "$DIR/ps"; chmod +x "$DIR/ps"; export JMUX_PS="$DIR/ps"   # sim perf's memory reads: 150 MB
 printf '#!/bin/sh\necho "fake-claude $*"\n' > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
 printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
 cat > "$DIR/fake-ssh" <<FAKE
@@ -1300,7 +1301,7 @@ check "a step that fails stops the flow, with why and a screenshot" "$(printf '%
 check "...and the screenshot is there" "$(test -f "$(printf '%s' "$FO" | sed -n 's/.*screenshot: //p')" && echo png)" '^png$'
 HL=$(wc -l < "$DIR/hid.log")
 printf 'sim tap "Paste Link\n' > "$DIR/qaflows/q.flow"; printf 'sim tap Email\nsim launch rocket\n' > "$DIR/qaflows/sub.flow"; printf 'rm -rf /\n' > "$DIR/qaflows/sh.flow"
-check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, mock, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser, mock or sleep|0$'
+check "a flow that doesn't parse runs nothing and says which line" "$($CLI flow run "$DIR/qaflows/q.flow")|$($CLI flow run "$DIR/qaflows/sub.flow")|$($CLI flow run "$DIR/qaflows/sh.flow")|$(($(wc -l < "$DIR/hid.log") - HL))" '^error: line 1: a quote isn.t closed|error: line 2: sim launch isn.t a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, mock, perf, match, shot, url, appearance, statusbar, ui)|error: line 1: steps start with sim, mac, browser, mock, perf or sleep|0$'
 printf 'sim shot pic.png\n' > "$DIR/qaflows/shot.flow"
 check "files in a flow are next to it" "$($CLI flow run "$DIR/qaflows/shot.flow" | head -1)|$(test -f "$DIR/qaflows/pic.png" && echo png)" "^✓ 1 sim shot pic.png|png$"
 JMUX_PANE_ID=$MP $CLI sim tap Paste Link >/dev/null; JMUX_PANE_ID=$MP $CLI sim type "$(printf 'hi "you"\nok')" >/dev/null
@@ -1525,6 +1526,20 @@ rm -f "$DIR/Demo/BROKEN"   # 18.0 left it failing to build
 SR=$(cd "$DIR/Demo" && JMUX_SIM_SETTLE=0 "$JC" sim run)
 check "sim run hands the app the server's address as JMUX_API" "$(grep -c "^launch env JMUX_API=$U\$" "$DIR/xcrun.log")" '^[1-9]'
 check "sim net stop closes it and forgets the mocks" "$($CLI sim net stop)|$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$U/api/user")|$($CLI sim mock list)" '^ok|000|no mocks$'
+
+# 34.0: performance: time to the first screen and memory, with budgets that fail a flow
+uij '{"role":"Button","label":"Go","value":"","id":"","frame":[24,100,345,44],"depth":1},' ''
+check "sim perf memory reads the app's memory" "$($CLI sim perf memory)" '^memory 150 MB (com.example.demo)$'
+check "...and a budget it's over fails" "$( { $CLI sim perf memory --budget 100MB; echo "rc=$?"; } | tr '\n' '~')" '^error: memory 150 MB, over the 100 MB budget (com.example.demo)~rc=1~$'
+XL=$(wc -l < "$DIR/xcrun.log")
+check "sim perf launch times the first screen, the median of a few runs" "$($CLI sim perf launch --runs 2 --budget 5s)|$(tail -n +$((XL + 1)) "$DIR/xcrun.log" | grep -c "^simctl launch --terminate-running-process [A-F0-9-]* com.example.demo$")" '^launch [0-9.]*s (median of 2: [0-9.]*s, [0-9.]*s), under the 5s budget (com.example.demo)|2$'
+check "...and both with no argument" "$($CLI sim perf --runs 1 | tr '\n' '~')" '^launch [0-9.]*s (com.example.demo)~memory 150 MB (com.example.demo)~$'
+check "...a bad budget, a budget with nothing to measure, or an app that isn't running is an error" "$($CLI sim perf memory --budget fast)|$($CLI sim perf --budget 2s 2>&1)|$($CLI sim perf memory --app com.nope)" '^error: fast isn.t a memory budget (like 300MB or 1GB)|error: --budget goes with launch or memory|error: com.nope isn.t running, so there.s no memory to measure$'
+uij '{"role":"Button","label":"Go","value":"","id":"","frame":[24,100,345,44],"depth":1},' ''
+printf '# budgets\nperf launch < 5s\nperf memory < 200MB\n' > "$DIR/qaflows/perf.flow"
+check "a flow's perf steps pass under budget" "$($CLI flow run "$DIR/qaflows/perf.flow" | tail -1 | sed 's/ in [0-9.]*s$//')" '^PASS 2/2 steps$'
+printf 'perf memory < 100MB\n' > "$DIR/qaflows/perf2.flow"
+check "...and fail the flow over it, saying by how much" "$($CLI flow run "$DIR/qaflows/perf2.flow" | sed -n 1,2p | tr '\n' '~')" '^✗ 1 perf memory < 100MB~    memory 150 MB, over the 100 MB budget (com.example.demo)~$'
 
 # Workspaces name themselves from the first prompt (5.2)
 $CLI new /tmp >/dev/null; sleep 0.8; AN=$(field 1)

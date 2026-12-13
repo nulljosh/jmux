@@ -200,7 +200,7 @@ case "$cmd" in
     req plugins "$@" ;;
   fleet)   # jmux fleet [machines | add <link> | remove <mac> | read <mac> <pane> | decide <mac> allow|deny|reply <pane> [text] | send <mac> <pane> <text> | show <mac> <agent>]
     req fleet "$@" ;;
-  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | crashes [minutes] | log [process] | net [--upstream URL] [--port N] | stop | mock METHOD /path file [status] | clear | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
+  sim)     # jmux sim [list | open [device] | run [--scheme S] [dir] | shot [file] | match <file.png> [--tolerance N%] [--update] [--all] | tap X Y | tap <label> | swipe X1 Y1 X2 Y2 | type <text> | fill <label> <text> | key <name> | button home | ui [--json] | wait <label> [--timeout N] [--gone] | expect text|value|count … | audit | crashes [minutes] | log [process] | perf [launch|memory] [--budget 2s|300MB] | net [--upstream URL] [--port N] | stop | mock METHOD /path file [status] | clear | size | url <url> | appearance [light|dark] | textsize [default|large|huge] | statusbar clean|reset | close]
     case "${1:-list}" in
       run)
         shift; scheme=""; dir=$PWD
@@ -274,6 +274,19 @@ print(sys.argv[1] if sys.argv[1] in s else (s[0] if s else ""))' "$base")
         case "$out" in error*) exit 1 ;; esac ;;
       # Tabs and newlines would split the request: send them as the unit and record separators.
       type) shift; req sim type "$(printf '%s' "$*" | tr '\t\n' '\036\037')" "${JMUX_PANE_ID:-}" ;;
+      perf)  # jmux sim perf [launch|memory] [--budget 2s|300MB] [--runs N] [--app <bundle id>]
+        shift; what=""; budget=""; runs=""; app=""
+        while [ $# -gt 0 ]; do case "$1" in
+          launch|memory) what=$1; shift ;;
+          --budget) budget=${2:?usage: --budget 2s or 300MB}; shift 2 ;;
+          --runs) runs=${2:?usage: --runs N}; shift 2 ;;
+          --app) app=${2:?usage: --app <bundle id>}; shift 2 ;;
+          *) echo "usage: jmux sim perf [launch|memory] [--budget 2s|300MB] [--runs N] [--app <bundle id>]" >&2; exit 2 ;;
+        esac; done
+        [ -n "$budget" ] && [ -z "$what" ] && { echo "error: --budget goes with launch or memory" >&2; exit 2; }
+        out=$(req sim perf "$what" "${JMUX_PANE_ID:-}" "$budget$(printf '\037')$runs$(printf '\037')$app"); printf '%s\n' "$out"
+        case "$out" in error*|*"
+error"*) exit 1 ;; esac ;;
       net)   # jmux sim net [--upstream https://api.example.com] [--port 8765] | stop
         shift; up=""; port=""
         while [ $# -gt 0 ]; do case "$1" in
@@ -654,6 +667,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)
   jmux sim crashes; jmux sim log   the simulator app's crash reports, with function and line; a pane streaming its log
   jmux sim net --upstream https://api.example.com; jmux sim mock GET /api/user user.json   the app's requests in a pane; answer some from files
+  jmux sim perf launch --budget 2s; jmux sim perf memory --budget 300MB   time to first screen and memory, failing over budget
   jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens

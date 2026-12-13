@@ -202,6 +202,8 @@ enum Flow {
         case "sleep":
             guard w.count == 2, let s = Double(w[w.startIndex + 1]), s >= 0, s <= 60 else { return .failure(SimError("sleep <seconds>, up to 60")) }
             return .success(["sleep", String(s)])
+        case "perf":   // perf launch < 2s [--runs N] | perf memory < 300MB: same as sim perf, failing the flow over budget
+            return request(["sim"] + Array(w), pane: pane, base: base)
         case "mock":   // mock GET /api/user user.json [status]: same as sim mock
             return request(["sim"] + Array(w), pane: pane, base: base)
         case "sim":
@@ -227,13 +229,20 @@ enum Flow {
                 default: return .failure(SimError("sim expect text <text> | value <label> <value> | count <label> <n>"))
                 }
             case "audit": return .success(["sim", "audit", "", pane])
+            case "perf":
+                var r = Array(rest).filter { $0 != "<" }, runs = "", app = ""
+                if let i = r.firstIndex(of: "--runs"), i + 1 < r.count { runs = r[i + 1]; r.removeSubrange(i...(i + 1)) }
+                if let i = r.firstIndex(of: "--app"), i + 1 < r.count { app = r[i + 1]; r.removeSubrange(i...(i + 1)) }
+                guard r.count == 2, r[0] == "launch" || r[0] == "memory" else { return .failure(SimError("perf launch < 2s | perf memory < 300MB [--runs N] [--app <bundle id>]")) }
+                if r[0] == "launch" && runs.isEmpty { runs = "1" }
+                return .success(["sim", "perf", r[0], pane, [r[1], runs, app].joined(separator: "\u{1F}")])
             case "mock":
                 guard rest.count == 3 || rest.count == 4 else { return .failure(SimError("mock <METHOD> </path> <file.json | '{...}'> [status]")) }
                 let r = Array(rest), body = r[2].hasPrefix("{") || r[2].hasPrefix("[") ? r[2] : file(r[2])
                 return .success(["sim", "mock", ([r[0], r[1], body] + (r.count == 4 ? [r[3]] : [])).joined(separator: "\u{1F}"), pane])
             case "key", "button", "url", "appearance", "statusbar", "ui", "size":
                 return .success(["sim", sub, rest.first ?? "", pane])
-            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, mock, match, shot, url, appearance, statusbar, ui)"))
+            default: return .failure(SimError("sim \(sub) isn't a flow step (steps: tap, swipe, type, fill, key, button, wait, expect, audit, mock, perf, match, shot, url, appearance, statusbar, ui)"))
             }
         case "mac":
             guard w.count >= 3 else { return .failure(SimError("mac <step> <app> …")) }
@@ -288,7 +297,7 @@ enum Flow {
             default: return .failure(SimError("browser \(sub) isn't a flow step (steps: open, click, fill, press, wait, expect, eval, back, forward, reload, screenshot)"))
             }
         default:
-            return .failure(SimError("steps start with sim, mac, browser, mock or sleep"))
+            return .failure(SimError("steps start with sim, mac, browser, mock, perf or sleep"))
         }
     }
 

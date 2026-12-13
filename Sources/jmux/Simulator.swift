@@ -749,6 +749,11 @@ extension AppDelegate {
                     }
                 }
             }
+        case "perf": // perf <launch|memory|""> [pane] <budget \u{1F} runs \u{1F} bundle id>
+            let o = extra.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
+            guard ["", "launch", "memory"].contains(a) else { return reply("error: sim perf measures launch or memory") }
+            let runs = max(1, min(10, Int(o.count > 1 ? o[1] : "") ?? 3))
+            target { u in self.simPerf(a, udid: u, budget: o.first ?? "", runs: runs, app: o.count > 2 ? o[2] : "", reply: reply) }
         case "net": // net <upstream \u{1F} port | stop | url> [pane]: the HTTP server the app talks to, its log in a pane
             let srv = MockServer.shared
             if a == "url" { return reply(srv.url ?? "") }
