@@ -1,4 +1,4 @@
-// jmux.jaybulb.com is static files. This only runs for /film/*, so Safari, which needs byte ranges
+// jmux.jaybulb.com is static files. This only runs for /film/* and the hero clips, so Safari, which needs byte ranges
 // to play a video, gets a 206 for the part it asks for.
 export default {
   async fetch(req, env) {
