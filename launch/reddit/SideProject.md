@@ -1,4 +1,4 @@
-Ready to post from u/LongAnimator189 (checked 2026-12-13, no karma or promo limit in the sidebar).
+Post: https://www.reddit.com/r/SideProject/comments/1yjpvuc/i_built_a_terminal_because_i_kept_losing_track_of/ (2026-12-13)
 
 Title: I built a terminal because I kept losing track of which coding agent was waiting on me
 
