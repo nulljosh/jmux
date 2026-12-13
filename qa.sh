@@ -499,6 +499,16 @@ $CLI send "sleep 300\n" "$RVW" >/dev/null; $CLI select 1 >/dev/null
 printf 'hibernate-after = 0.02\n' >> "$DIR/cfg/jmux/config"; sleep 6.5
 check "hibernate-after puts an agent out of sight to sleep" "$(pjson)" "True Asleep"
 sed -i '' '/^hibernate-after/d' "$DIR/cfg/jmux/config"; $CLI wake "$RVW" >/dev/null; $CLI select rvb >/dev/null
+# How long, and the last event (41.0)
+$CLI agent working "$RVW" >/dev/null; $CLI notify Claude "Run make deploy?" "$RVW" >/dev/null; $CLI agent blocked "$RVW" >/dev/null; sleep 2.2
+since() { $CLI list --json | python3 -c "import json,sys; p=[p for w in json.load(sys.stdin) for p in w['panes'] if p['id']=='$RVW'][0]; print(p.get('agent'), p.get('agentSeconds',-1)>=2, p.get('event'))"; }
+check "list --json says how long an agent has waited, and on what" "$(since)" "^blocked True Run make deploy?$"
+check "jmux agents puts the one that needs you first" "$($CLI agents | head -1)" "^Needs you  *now .*Run make deploy?$"
+$CLI agent blocked "$RVW" >/dev/null
+check "...the same state again keeps the clock running" "$(since)" "^blocked True"
+$CLI agent off "$RVW" >/dev/null
+check "...and an agent that left is gone" "$(since)" "^None False None$"
+check "waits read as now, minutes, hours and days" "$(for s in 59 60 3599 7200 200000; do $CLI age $s; done | tr '\n' ' ')" "^now 1m 59m 2h 2d $"
 # Gemini CLI hooks, and agents without hooks (39.0)
 gem() { printf '%s' "$1" | JMUX_PANE_ID=$RVW $CLI gemini-hook; }
 gem '{"session_id":"g1","hook_event_name":"BeforeAgent","prompt":"tidy the imports"}' > "$DIR/gem.out"

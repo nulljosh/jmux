@@ -63,6 +63,7 @@ notify-after = 30            # a command that runs this many seconds rings when 
 - **Hibernate idle agents.** An agent waiting for you still holds its memory. `jmux hibernate` (⌃⌥⌘H) quits an idle one and marks its pane Asleep; `jmux wake`, or the same keys, brings it back with its session. `hibernate-after = 30` in the config does it by itself after 30 idle minutes in a workspace you are not looking at. It needs to know how to resume the agent: `jmux hooks setup` covers Claude Code, and `jmux resume "<command>"` covers others.
 - **More agents in the sidebar.** `jmux hooks setup` now covers Gemini CLI, which reports working, idle and needs you. Agents without hooks, such as OpenCode, Aider and Amp, show working while they print and idle once they go quiet; jmux cannot tell when one of those is asking you something. `detect-agents = opencode, my-agent` in the config sets the list, `detect-agents = false` turns it off.
 - **Browse files.** `jmux files`, or ⌥⌘O, opens the folder in a pane: folders first, git state beside each name, and a filter at the top. Click a folder to go in, or a file to preview it.
+- **How long, and on what.** The sidebar shows how long an agent has been working, idle or waiting on you. `jmux agents` lists every agent with its last event, the ones that need you first and the longest wait on top. `jmux list --json` has the same as `agentSeconds` and `event`.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -99,6 +100,7 @@ jmux split down
 jmux browse 3000                              # open localhost:3000 in a browser pane
 jmux send 'npm test\n'                        # type into the focused pane
 jmux notify "Build" "Tests passed"            # ring this pane
+jmux agents                                   # every agent: state, for how long, and its last event
 jmux agent working                            # mark this pane's agent: working, blocked, idle or off
 jmux wait 2 && jmux send 'review it\n'        # wait until workspace 2's agent stops working, then act
 jmux read 2 --lines 40                        # what workspace 2's agent last printed

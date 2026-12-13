@@ -124,6 +124,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             p.detected = nil; p.detectTimer?.invalidate(); p.detectTimer = nil
             state.setAgent(s, pane: p)
             return "ok"
+        case "agents": // agents: state, time in it, workspace, last event and pane, most urgent first
+            return state.agentsByUrgency.map { p in
+                [p.agent!.label, p.agentSince.map { AppState.age(Date().timeIntervalSince($0)) } ?? "-", p.workspace?.displayName ?? "",
+                 state.lastEvent(p).replacingOccurrences(of: "\t", with: " "), p.id.uuidString].joined(separator: "\t")
+            }.joined(separator: "\n")
+        case "age": return AppState.age(Double(arg(1) ?? "") ?? 0) // QA: how a wait is written
         case "read": // read [pane|workspace] [lines]: the last lines of a pane, scrollback included
             guard let p = targetPane(arg(1)) else { return "error: no pane" }
             guard p.url == nil else { return "error: browser pane" }
@@ -388,6 +394,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 w["panes"] = ws.panes.map { p -> [String: Any] in
                     var d: [String: Any] = ["id": p.id.uuidString, "cwd": p.cwd, "title": p.title, "focused": ws.focused === p, "unread": p.unread]
                     if let a = p.agent { d["agent"] = a.rawValue }
+                    if let t = p.agentSince { d["agentSeconds"] = Int(Date().timeIntervalSince(t)) }
+                    if p.agent != nil, case let e = state.lastEvent(p), !e.isEmpty { d["event"] = e }
                     if let n = p.name { d["name"] = n }
                     if let s = p.status { d["status"] = s }
                     if let v = p.progress { d["progress"] = v }

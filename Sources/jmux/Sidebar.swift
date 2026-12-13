@@ -305,7 +305,7 @@ private struct Row: View {
             let why = agents.count == 1 && ws.unreadCount > 0 ? ws.lastNote.map { $0.body.isEmpty ? $0.title : $0.body } : nil
             statusText(why.map { "Needs you · \($0)" } ?? Self.agentSummary(agents, name: ws.displayName),
                        dot: selected ? .white : AgentState.blocked.color,
-                       color: selected ? .white : AgentState.blocked.color, weight: .medium)
+                       color: selected ? .white : AgentState.blocked.color, weight: .medium, since: agents.first?.agentSince)
         } else if let h = ws.panes.first(where: { $0.held != nil })?.held {
             // Held near the plan's limit: it goes by itself after the reset.
             statusText("Held until the reset · \(h)", dot: selected ? .white : .purple,
@@ -321,7 +321,7 @@ private struct Row: View {
             statusText(s, dot: selected ? .white : .green, color: secondary, weight: .regular)
         } else if let top = agents.first?.agent {
             statusText(Self.agentSummary(agents, name: ws.displayName), dot: selected ? .white : top.color,
-                       color: top == .blocked && !selected ? top.color : secondary, weight: top == .blocked ? .medium : .regular)
+                       color: top == .blocked && !selected ? top.color : secondary, weight: top == .blocked ? .medium : .regular, since: agents.first?.agentSince)
         } else if ws.focused.running {
             let cmd = ws.focused.title.trimmingCharacters(in: .whitespaces)
             statusText(cmd.isEmpty || cmd == ws.displayName ? "Running" : "Running · \(cmd)",
@@ -344,7 +344,7 @@ private struct Row: View {
         }.joined(separator: " · ")
     }
 
-    private func statusText(_ text: String, dot: Color?, color: Color, weight: Font.Weight) -> some View {
+    private func statusText(_ text: String, dot: Color?, color: Color, weight: Font.Weight, since: Date? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             if let dot { Circle().fill(dot).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
             Text(text)
@@ -353,6 +353,14 @@ private struct Row: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let since {
+                // Its own clock, so a wait keeps counting while nothing else changes.
+                TimelineView(.periodic(from: since, by: 60)) { t in
+                    Text(AppState.age(t.date.timeIntervalSince(since)))
+                        .font(.system(size: 10, weight: weight).monospacedDigit()).foregroundStyle(color)
+                        .help("In this state since \(since.formatted(date: .omitted, time: .shortened))")
+                }
+            }
         }
     }
 }
@@ -371,7 +379,7 @@ private struct DecisionRow: View {
                 Circle().fill(Color.orange).frame(width: 7, height: 7)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(pane.workspace?.displayName ?? "Agent").font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    if let why = pane.workspace?.lastNote?.body ?? pane.status, !why.isEmpty {
+                    if case let why = state.lastEvent(pane), !why.isEmpty {
                         Text(why).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }

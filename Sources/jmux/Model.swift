@@ -49,8 +49,10 @@ final class Pane: ObservableObject, Identifiable {
     var lastOutput: Date?
     var lastTyped: Date?
     var outputBytes = 0
+    /// When the agent entered the state it's in.
+    var agentSince: Date?
     /// When the agent last went idle; nil while it works.
-    var idleSince: Date?
+    var idleSince: Date? { agent == .idle ? agentSince : nil }
     /// Text saved at quit, shown above the new shell so the pane doesn't come back empty.
     var savedScrollback: String?
     /// The jmuxd session this pane's shell lives in (kept across relaunches).

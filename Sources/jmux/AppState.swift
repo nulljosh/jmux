@@ -643,7 +643,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     func setAgent(_ s: AgentState?, pane p: Pane) {
         guard p.agent != s else { return }
         p.agent = s
-        p.idleSince = s == .idle ? Date() : nil
+        p.agentSince = s == nil ? nil : Date()
         if s != nil { p.asleep = nil }
         updateKeepAwake()
         taskAgentChanged(p, s)
@@ -653,6 +653,31 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         if s == .working { addMark(p) }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
         objectWillChange.send()
+    }
+
+    /// "now", "4m", "2h", "3d": how long a pane has been in its state.
+    static func age(_ seconds: Double) -> String {
+        switch seconds {
+        case ..<60: return "now"
+        case ..<3600: return "\(Int(seconds / 60))m"
+        case ..<86400: return "\(Int(seconds / 3600))h"
+        default: return "\(Int(seconds / 86400))d"
+        }
+    }
+
+    /// The last thing a pane's agent reported, for telling a permission prompt from a long build.
+    func lastEvent(_ p: Pane) -> String {
+        if let n = notes.first(where: { $0.pane === p }) { return (n.body.isEmpty ? n.title : n.body).replacingOccurrences(of: "\n", with: " ") }
+        return p.status ?? ""
+    }
+
+    /// Every agent, the ones that need you first and the longest wait on top.
+    var agentsByUrgency: [Pane] {
+        let order: [AgentState: Int] = [.blocked: 0, .idle: 1, .working: 2]
+        return workspaces.flatMap(\.panes).filter { $0.agent != nil }.sorted {
+            let (a, b) = (order[$0.agent!]!, order[$1.agent!]!)
+            return a != b ? a < b : ($0.agentSince ?? .distantPast) < ($1.agentSince ?? .distantPast)
+        }
     }
 
     /// Status line and progress from `jmux status` / `jmux progress`.
