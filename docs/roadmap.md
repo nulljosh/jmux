@@ -235,4 +235,3 @@ First, before 101: the first real `jmux ship` (ergot#47, with Joshua's three yes
 - **1000:** describe an app; agents build it, test it on every platform, ship it and keep it healthy, and people approve what matters.
 
 ## Ingested 2026-12-07
-- [x] GitHub tests failing. Improve CI/CD. (4.11.0: the runner's shell is bash, which had no integration)
