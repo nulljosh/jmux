@@ -890,6 +890,28 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         return "ok"
     }
 
+    /// Remove a merged worktree by its path and close the workspaces that live in it. The branch stays.
+    /// Anything still in use is kept: an agent or command at work there, or changes git won't throw away.
+    func cleanWorktree(at path: String) -> String {
+        let real = { (p: String) in URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
+        let root = real(path)
+        let inside = { (p: Pane) in real(p.cwd) == root || real(p.cwd).hasPrefix(root + "/") }
+        guard !path.isEmpty, Self.isLinkedWorktree(path) else { return "error: not a worktree" }
+        let open = workspaces.filter { $0.panes.contains(where: inside) }
+        for ws in open {
+            if ws.panes.contains(where: { $0.agent == .working || $0.agent == .blocked || $0.running }) { return "error: something is running there" }
+            if ws.panes.contains(where: { $0.url == nil && !inside($0) }) { return "error: its workspace has panes elsewhere" }
+        }
+        // Closing the last workspace quits jmux.
+        guard open.count < workspaces.count else { return "error: its workspace is the only one open" }
+        let (code, err) = Self.runWithError("/usr/bin/git", ["-C", path, "worktree", "remove", path])
+        guard code == 0 else {
+            return "error: " + (err.contains("modified or untracked") ? "it has uncommitted changes" : err.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " "))
+        }
+        open.forEach { closeWorkspace($0, record: false) }
+        return "ok"
+    }
+
     static func isLinkedWorktree(_ dir: String) -> Bool {
         let d = (run("/usr/bin/git", ["-C", dir, "rev-parse", "--git-dir", "--git-common-dir"]) ?? "").split(separator: "\n")
             .map { URL(fileURLWithPath: String($0), relativeTo: URL(fileURLWithPath: dir)).standardizedFileURL.path }

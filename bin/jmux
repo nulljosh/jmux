@@ -38,6 +38,35 @@ while True:
   fi
 }
 
+merged() { # merged <worktree> <branch>: did this branch's work land? Says how.
+  # A branch with no commits of its own is new, not merged: its log has only the line that created it.
+  [ "$(git -C "$1" reflog show --format=%H "refs/heads/$2" -- 2>/dev/null | wc -l)" -gt 1 ] || return 1
+  for base in $(git -C "$1" symbolic-ref -q refs/remotes/origin/HEAD) ${mainbranch:+"refs/heads/$mainbranch"}; do
+    [ "$base" = "refs/heads/$2" ] && continue
+    git -C "$1" merge-base --is-ancestor "refs/heads/$2" "$base" 2>/dev/null && { echo "merged into ${base#refs/*/}"; return 0; }
+  done
+  # A squash or rebase merge leaves other commits behind, so ask GitHub, and only trust a pull request that ended on this very commit.
+  tip=$(git -C "$1" rev-parse "refs/heads/$2")
+  pr=$(cd "$1" && "${JMUX_GH:-gh}" pr list --state merged --head "$2" --json number,headRefOid --jq '.[] | "\(.headRefOid) \(.number)"' 2>/dev/null | awk -v t="$tip" '$1 == t { print $2; exit }')
+  [ -n "$pr" ] && echo "merged in #$pr"
+}
+worktree_clean() { # removes the worktrees whose branch is merged; -n only says which. Asked for by u/dawedev on r/SideProject.
+  dry=""; case "${1:-}" in -n|--dry-run) dry=1 ;; "") ;; *) echo "usage: jmux worktree clean [-n]" >&2; return 1 ;; esac
+  list=$(git worktree list --porcelain 2>/dev/null) || { echo "jmux: not in a git repo" >&2; return 1; }
+  main=$(printf '%s\n' "$list" | sed -n '1s/^worktree //p')
+  mainbranch=$(git -C "$main" symbolic-ref -q --short HEAD)
+  here=$(git rev-parse --show-toplevel 2>/dev/null)
+  printf '%s\n\n' "$list" | awk '/^worktree /{p=substr($0,10);b="";l=""} /^branch /{b=substr($0,19)} /^(locked|prunable)/{l=1} /^$/{if(p!=""&&b!=""&&l=="")print b "\t" p;p=""}' |
+  while IFS="$(printf '\t')" read -r b p; do
+    [ "$p" = "$main" ] && continue
+    how=$(merged "$p" "$b" </dev/null) || { printf 'kept\t%s\tnot merged\n' "$b"; continue; }
+    [ "$p" = "$here" ] && { printf 'kept\t%s\t%s, but you are in it\n' "$b" "$how"; continue; }
+    [ -n "$dry" ] && { printf 'would remove\t%s\t%s\n' "$b" "$how"; continue; }
+    r=$(req worktree-clean "$p" </dev/null)
+    if [ "$r" = ok ]; then printf 'removed\t%s\t%s\n' "$b" "$how"; else printf 'kept\t%s\t%s, but %s\n' "$b" "$how" "${r#error: }"; fi
+  done
+}
+
 cmd=$1; [ $# -gt 0 ] && shift
 case "$cmd" in
   notify)  # jmux notify [title] <body>
@@ -54,8 +83,9 @@ case "$cmd" in
       esac
     done
     if [ -n "$wt" ]; then req worktree "$wt" "${dir:-$PWD}" "$run"; else req new "${dir:-$PWD}" "$name" "$run"; fi ;;
-  worktree) # jmux worktree <branch> [--cmd "..."] | jmux worktree remove [ws]
+  worktree) # jmux worktree <branch> [--cmd "..."] | jmux worktree remove [ws] | jmux worktree clean [-n]
     if [ "$1" = remove ]; then req worktree-remove "${2:-$JMUX_WORKSPACE_ID}"; exit; fi
+    if [ "$1" = clean ]; then shift; worktree_clean "$@"; exit; fi
     b=${1:?usage: jmux worktree <branch> [dir] [--cmd "..."] | jmux worktree remove [ws]}; shift; run=""; wdir=$PWD
     if [ -n "$1" ] && [ "$1" != --cmd ]; then wdir=$1; shift; fi
     [ "$1" = --cmd ] && run=$2
@@ -690,6 +720,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux hosts                   saved hosts: your ssh config plus the ones you've opened
   jmux issue 12                a worktree with an agent on that GitHub issue (jmux issues lists them)
   jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
+  jmux worktree clean [-n]     remove the worktrees whose branch is merged (-n only lists them)
   jmux list [--json]           list workspaces (--json: panes, agents, status too)
   jmux read [pane|ws] [--lines N]  print a pane's last lines, scrollback included
   jmux status <text>           this pane's line in the sidebar ("" clears)
