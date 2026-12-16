@@ -15,6 +15,8 @@ BJ rename "docs agent" >/dev/null
 BJ new /tmp "api tests" >/dev/null; BJ new /tmp "plain shell" >/dev/null; sleep 1
 BW=$(BJ list --json | python3 -c "import json,sys; print(json.load(sys.stdin)[1]['panes'][0]['id'])")
 BJ send "clear; printf 'Do you want to proceed?\\n 1. Yes\\n 2. No\\n'\\n" "$BA" >/dev/null
+# The prompt coming back means "the agent left" and clears its state, so let that happen before setting one.
+i=0; until BJ read "$BA" | grep -q '^ 2. No' || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done; sleep 1
 BJ agent blocked "$BA" >/dev/null; BJ status "Run ./publish.sh --prod?" "$BA" >/dev/null
 BJ agent working "$BW" >/dev/null; BJ status "Running the auth suite" "$BW" >/dev/null
 LINK=$(BJ remote | cut -f2 | sed 's/n=[^&]*/n=M4%20mini/; s/h=[^&]*/h=127.0.0.1/')

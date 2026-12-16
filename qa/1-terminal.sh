@@ -525,12 +525,15 @@ echo more > "$CW/cl-dirty/notes.txt"
 printf '#!/bin/sh\ncase "$*" in *"--head cl-squash "*) echo "%s 7" ;; *"--head cl-open "*) echo "0000000 8" ;; esac\n' "$(git -C "$CR" rev-parse cl-squash)" > "$DIR/gh-merged"; chmod +x "$DIR/gh-merged"
 clean() { (cd "$CR" && JMUX_GH="$DIR/gh-merged" "$HERE/$CLI" worktree clean "$@"); }
 check "worktree clean -n only lists the merged ones" "$(clean -n | grep '^would' | cut -f2 | sort | tr '\n' ' ')|$(test -d "$CW/cl-merged" && echo there)" "^cl-dirty cl-merged cl-squash |there$"
-$CLI agent working "$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w.get('branch')=='cl-merged'][0])")" >/dev/null
-check "...an agent at work keeps its worktree" "$(clean | grep cl-merged)" "^kept.*something is running there$"
+CP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w.get('branch')=='cl-merged'][0])")
+$CLI send 'sleep 120\n' "$CP" >/dev/null; sleep 1
+check "...a command still running keeps its worktree" "$(clean | grep cl-merged)" "^kept.*something is running there$"
 check "...the squash-merged one went, by its pull request" "$(test -d "$CW/cl-squash" && echo still || echo gone)|$($CLI list | grep -c cl-squash)" "^gone|0$"
-$CLI agent idle "$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w.get('branch')=='cl-merged'][0])")" >/dev/null
+$CLI agent working "$CP" >/dev/null
+check "...so does an agent at work" "$(clean | grep cl-merged)" "^kept.*something is running there$"
+$CLI agent idle "$CP" >/dev/null  # finished, and sitting at its prompt
 CO=$(clean)
-check "worktree clean removes a merged one and closes its workspace" "$(printf '%s' "$CO" | grep cl-merged | cut -f1)|$(test -d "$CW/cl-merged" && echo still || echo gone)|$($CLI list | grep -c cl-merged)" "^removed|gone|0$"
+check "worktree clean removes a merged one whose agent is done, and closes its workspace" "$(printf '%s' "$CO" | grep cl-merged | cut -f1)|$(test -d "$CW/cl-merged" && echo still || echo gone)|$($CLI list | grep -c cl-merged)" "^removed|gone|0$"
 check "...keeps uncommitted changes" "$(printf '%s' "$CO" | grep cl-dirty)|$(cat "$CW/cl-dirty/notes.txt")" "^kept.*uncommitted changes|more$"
 check "...keeps unmerged and brand new ones" "$(printf '%s' "$CO" | grep 'not merged' | cut -f2 | sort | tr '\n' ' ')" "^cl-new cl-open $"
 check "...and keeps every branch" "$(git -C "$CR" branch --list 'cl-*' | wc -l | tr -d ' ')" "^5$"

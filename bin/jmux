@@ -38,14 +38,14 @@ while True:
   fi
 }
 
-merged() { # merged <worktree> <branch>: did this branch's work land? Says how.
-  # A branch with no commits of its own is new, not merged: its log has only the line that created it.
-  [ "$(git -C "$1" reflog show --format=%H "refs/heads/$2" -- 2>/dev/null | wc -l)" -gt 1 ] || return 1
-  for base in $(git -C "$1" symbolic-ref -q refs/remotes/origin/HEAD) ${mainbranch:+"refs/heads/$mainbranch"}; do
-    [ "$base" = "refs/heads/$2" ] && continue
-    git -C "$1" merge-base --is-ancestor "refs/heads/$2" "$base" 2>/dev/null && { echo "merged into ${base#refs/*/}"; return 0; }
-  done
+merged() { # merged <worktree> <branch>: did this branch's work land on the default branch? Says how.
   # A squash or rebase merge leaves other commits behind, so ask GitHub, and only trust a pull request that ended on this very commit.
+  # Plain git can only vouch for a branch that was committed to: a new or just-synced one sits on the default branch without being merged.
+  if git -C "$1" reflog show --format=%gs "refs/heads/$2" -- 2>/dev/null | grep -qE '^(commit|cherry-pick)'; then
+    for base in "refs/remotes/origin/$trunk" "refs/heads/$trunk"; do
+      [ "$2" != "$trunk" ] && git -C "$1" merge-base --is-ancestor "refs/heads/$2" "$base" 2>/dev/null && { echo "merged into ${base#refs/*/}"; return 0; }
+    done
+  fi
   tip=$(git -C "$1" rev-parse "refs/heads/$2")
   pr=$(cd "$1" && "${JMUX_GH:-gh}" pr list --state merged --head "$2" --json number,headRefOid --jq '.[] | "\(.headRefOid) \(.number)"' 2>/dev/null | awk -v t="$tip" '$1 == t { print $2; exit }')
   [ -n "$pr" ] && echo "merged in #$pr"
@@ -54,7 +54,10 @@ worktree_clean() { # removes the worktrees whose branch is merged; -n only says 
   dry=""; case "${1:-}" in -n|--dry-run) dry=1 ;; "") ;; *) echo "usage: jmux worktree clean [-n]" >&2; return 1 ;; esac
   list=$(git worktree list --porcelain 2>/dev/null) || { echo "jmux: not in a git repo" >&2; return 1; }
   main=$(printf '%s\n' "$list" | sed -n '1s/^worktree //p')
-  mainbranch=$(git -C "$main" symbolic-ref -q --short HEAD)
+  # The default branch, not whatever the main folder has checked out: a branch merged into another feature hasn't landed.
+  trunk=$(git -C "$main" symbolic-ref -q --short refs/remotes/origin/HEAD); trunk=${trunk#origin/}
+  [ -n "$trunk" ] || for t in main master; do git -C "$main" show-ref -q --verify "refs/heads/$t" && { trunk=$t; break; }; done
+  [ -n "$trunk" ] || trunk=$(git -C "$main" symbolic-ref -q --short HEAD)
   here=$(git rev-parse --show-toplevel 2>/dev/null)
   printf '%s\n\n' "$list" | awk '/^worktree /{p=substr($0,10);b="";l=""} /^branch /{b=substr($0,19)} /^(locked|prunable)/{l=1} /^$/{if(p!=""&&b!=""&&l=="")print b "\t" p;p=""}' |
   while IFS="$(printf '\t')" read -r b p; do
