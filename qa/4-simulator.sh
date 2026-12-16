@@ -241,8 +241,8 @@ check "flow run replays each step" "$($CLI flow run "$DIR/qaflows/ok.flow" | tr 
 check "...really sending them" "$(hid 2)|$(ax)" '^key 18 0,key 40 0,|set 502:2 Ada L,$'
 printf 'sim tap Later\n' > "$DIR/qaflows/later.flow"; (sleep 1; uij '{"role":"Button","label":"Later","value":"","id":"","frame":[24,400,345,44],"depth":1},' '') &
 check "a step waits a moment for its element (a sheet still sliding in)" "$($CLI flow run "$DIR/qaflows/later.flow" | tr '\n' '~')|$(hid)" '^✓ 1 sim tap Later~PASS 1/1 steps in [1-4]\.[0-9]s~|tap 0\.5000 0\.4953,$'
-(for y in 700 640 580 520 460 400; do uij "{\"role\":\"Button\",\"label\":\"Later\",\"value\":\"\",\"id\":\"\",\"frame\":[24,$y,345,44],\"depth\":1}," ''; sleep 0.08; done) & MV=$!
-sleep 0.05; check "a tap by name waits for its element to stop moving (iOS drops taps mid-animation)" "$($CLI sim tap Later)|$(hid)" '^tapped Button "Later" at 197,422|tap 0\.5000 0\.4953,$'
+(for y in 700 640 580 520 460 400; do uij "{\"role\":\"Button\",\"label\":\"Later\",\"value\":\"\",\"id\":\"\",\"frame\":[24,$y,345,44],\"depth\":1}," ''; command sleep 0.08; done) & MV=$!
+command sleep 0.05; check "a tap by name waits for its element to stop moving (iOS drops taps mid-animation)" "$($CLI sim tap Later)|$(hid)" '^tapped Button "Later" at 197,422|tap 0\.5000 0\.4953,$'
 wait $MV; uij '' ''
 printf 'sim tap Scan Code\nsim wait Nope --timeout 1\nsim tap Email\n' > "$DIR/qaflows/bad.flow"
 HL=$(wc -l < "$DIR/hid.log")

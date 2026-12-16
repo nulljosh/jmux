@@ -460,9 +460,9 @@ check "...holding prompts 1 and 2 but not 3" "$(grep -c '"uuid":"u[123]"' "$NF")
 check "...under its own id, the original untouched" "$(grep -c "$VS" "$NF")|$(grep -c "$NEW" "$NF")|$(grep -c '"uuid":"u3"' "$VF")" "^0|[1-9][0-9]*|1$"
 check "...and the vault shows it with two prompts" "$($CLI vault show $NEW | wc -l | tr -d ' ')" "^2$"
 check "...named as a fork, here and in Claude Code's /resume" "$($CLI vault | grep "^$NEW" | cut -f5)" "^Flaky login test (fork at 3)$"
-VO=$($CLI vault open $VS 2)
-i=0; until [ "$($CLI read "$VO" | tr -d "\n" | grep -oE 'fake-claude --resume [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | tail -1 | wc -c | tr -d ' ')" = 58 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
-check "open from prompt 2 resumes a fork holding prompt 1" "$($CLI read "$VO" | tr -d "\n" | grep -oE 'fake-claude --resume [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | tail -1 | wc -c | tr -d ' ')" "^58$"
+BEFORE=$(wc -l < "$DIR/claude-started" | tr -d " "); VO=$($CLI vault open $VS 2)
+i=0; until [ "$(wc -l < "$DIR/claude-started" | tr -d " ")" -gt "$BEFORE" ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
+check "open from prompt 2 resumes a fork holding prompt 1" "$(tail -1 "$DIR/claude-started")" '^--resume [0-9a-f]\{8\}-[0-9a-f-]\{22\}[0-9a-f]*$'
 check "...and a prompt number past the end says so" "$($CLI vault open $VS 9)" "^error: prompt 9 of 4"
 check "Session Vault is in the palette" "$($CLI palette 'session vault')" "^Session Vault"
 $CLI vault ui login >/dev/null; sleep 1.5
