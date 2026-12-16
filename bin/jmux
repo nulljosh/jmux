@@ -86,9 +86,17 @@ case "$cmd" in
       esac
     done
     if [ -n "$wt" ]; then req worktree "$wt" "${dir:-$PWD}" "$run"; else req new "${dir:-$PWD}" "$name" "$run"; fi ;;
-  worktree) # jmux worktree <branch> [--cmd "..."] | jmux worktree remove [ws] | jmux worktree clean [-n]
+  worktree) # jmux worktree <branch> [--cmd "..."] | jmux worktree remove [ws] | jmux worktree clean [-n] | jmux worktree setup ["uv sync" | off]
     if [ "$1" = remove ]; then req worktree-remove "${2:-$JMUX_WORKSPACE_ID}"; exit; fi
     if [ "$1" = clean ]; then shift; worktree_clean "$@"; exit; fi
+    if [ "$1" = setup ]; then  # kept in this repo's git config, so it never arrives with someone else's clone
+      git rev-parse --git-dir >/dev/null 2>&1 || { echo "jmux: not in a git repo" >&2; exit 1; }
+      case "${2:-}" in
+        "") git config --get jmux.worktreeSetup || echo "no setup command (jmux worktree setup \"uv sync\")" ;;
+        off) git config --local --unset-all jmux.worktreeSetup; echo "off" ;;
+        *) git config --local jmux.worktreeSetup "$2" && echo "new worktrees here run: $2" ;;
+      esac; exit
+    fi
     b=${1:?usage: jmux worktree <branch> [dir] [--cmd "..."] | jmux worktree remove [ws]}; shift; run=""; wdir=$PWD
     if [ -n "$1" ] && [ "$1" != --cmd ]; then wdir=$1; shift; fi
     [ "$1" = --cmd ] && run=$2
@@ -744,6 +752,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux issue 12                a worktree with an agent on that GitHub issue (jmux issues lists them)
   jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
   jmux layout save <name>      keep this workspace's splits, tabs and folders; open <name> [folder], list, remove
+  jmux worktree setup "uv sync"  what each new worktree of this repo runs first (off: nothing)
   jmux worktree clean [-n]     remove the worktrees whose branch is merged (-n only lists them)
   jmux list [--json]           list workspaces (--json: panes, agents, status too)
   jmux read [pane|ws] [--lines N]  print a pane's last lines, scrollback included

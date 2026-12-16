@@ -41,6 +41,14 @@ extension AppState {
         }
     }
 
+    /// What a fresh worktree of this repo runs first, like `uv sync`: `jmux worktree setup "uv sync"`.
+    /// It lives in git's own config, which a clone never brings along, so a stranger's repo can't add one.
+    static func worktreeSetup(_ top: String) -> String? {
+        let s = (run("/usr/bin/git", ["-C", top, "config", "--get", "jmux.worktreeSetup"]) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
+        return s.isEmpty ? nil : s
+    }
+
     func newWorktree(branch: String, from dir: String, command: String? = nil) -> Result<Workspace, Failure> {
         let b = branch.trimmingCharacters(in: .whitespaces)
         guard !b.isEmpty else { return .failure(Failure(message: "give a branch name")) }
@@ -50,6 +58,7 @@ extension AppState {
         let base = ConfigFile.value("worktree-dir").map { ($0 as NSString).expandingTildeInPath }
             ?? ((top as NSString).deletingLastPathComponent as NSString).appendingPathComponent("\(repo)-worktrees")
         let path = (base as NSString).appendingPathComponent(b.replacingOccurrences(of: "/", with: "-"))
+        var first = command
         if !FileManager.default.fileExists(atPath: path) {
             try? FileManager.default.createDirectory(atPath: base, withIntermediateDirectories: true)
             let exists = Self.status("/usr/bin/git", ["-C", top, "show-ref", "--verify", "--quiet", "refs/heads/\(b)"]) == 0
@@ -57,8 +66,10 @@ extension AppState {
             let (code, err) = Self.runWithError("/usr/bin/git", args)
             guard code == 0 else { return .failure(Failure(message: err.trimmingCharacters(in: .whitespacesAndNewlines))) }
             Self.cloneIgnored(from: top, to: path)
+            // In the pane, where you can see it. The agent starts after it either way: a failed setup is something it can fix.
+            if let s = Self.worktreeSetup(top) { first = command.map { "\(s); \($0)" } ?? s }
         }
-        let ws = newWorkspace(cwd: path, name: b, command: command)
+        let ws = newWorkspace(cwd: path, name: b, command: first)
         ws.group = repo
         arrange()
         return .success(ws)

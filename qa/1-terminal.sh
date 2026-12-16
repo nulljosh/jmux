@@ -512,6 +512,18 @@ mkdir -p "$DIR/cfg/jmux"; [ -f "$DIR/cfg/jmux/config" ] && cp "$DIR/cfg/jmux/con
 echo k=v > "$DIR/repo/.env"; echo .env >> "$DIR/repo/.git/info/exclude"; echo l > "$DIR/repo/loose.txt"; sleep 0.5
 $CLI worktree feat-cp "$DIR/repo" >/dev/null; sleep 1.5
 check "worktree-copy picks the files, and only ignored ones" "$(command ls -A "$DIR/repo-worktrees/feat-cp" | grep -E 'env|loose|node' | tr '\n' ' ')" "^.env $"
+# A setup command, before the pane's own (46.0)
+HERE=$PWD; inrepo() { (cd "$DIR/repo" && "$HERE/$CLI" worktree "$@"); }
+check "worktree setup: none to start with" "$(inrepo setup)" "^no setup command"
+check "...set for this repo" "$(inrepo setup 'echo made-$((40+6)) > .setup-ran')|$(inrepo setup)" "^new worktrees here run: echo.*|echo made"
+SU=$($CLI worktree feat-su "$DIR/repo" --cmd 'echo then-$(cat .setup-ran)'); sleep 2
+SP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['id']=='$SU'][0])")
+check "...runs in a new worktree, before its command" "$($CLI read "$SP" --lines 10)" "^then-made-46"
+rm -f "$DIR/repo-worktrees/feat-su/.setup-ran"; $CLI close --workspace "$SU" --force >/dev/null
+SU=$($CLI worktree feat-su "$DIR/repo"); sleep 1.5
+check "...only when it's new, not when it's opened again" "$(test -e "$DIR/repo-worktrees/feat-su/.setup-ran" && echo ran || echo not)" "^not$"
+$CLI close --workspace "$SU" --force >/dev/null; git -C "$DIR/repo" worktree remove --force "$DIR/repo-worktrees/feat-su"
+check "...and off again" "$(inrepo setup off)|$(inrepo setup)" "^off|no setup command"
 $CLI select "$($CLI list | grep -n feat-cp | cut -d: -f1)" >/dev/null; $CLI worktree-remove >/dev/null
 rm -rf "$DIR/repo/node_modules" "$DIR/repo/.env" "$DIR/repo/loose.txt" "$DIR/cfg/jmux/config"; [ -f "$DIR/cfg.keep" ] && mv "$DIR/cfg.keep" "$DIR/cfg/jmux/config"
 check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$WN"

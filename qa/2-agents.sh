@@ -66,11 +66,11 @@ ASK2=$($PROBE "$RL" open-alert "$(sealed)" | sed -n 5p)
 check "...and the right one goes through" "$($PROBE "$RL" decide allow "$PHP" "" "$ASK2")|$($CLI agent "" "$PHP")" "^ok|working$"
 # A reply to Claude's permission menu: Escape, then the words, then Return (the menu ignores words typed straight at it).
 $CLI send '\003' "$PHP" >/dev/null; sleep 0.3  # the 1 that Allow typed
-$CLI resume-cmd "claude --resume qa" "$PHP" >/dev/null; $CLI send 'cat -v\n' "$PHP" >/dev/null; sleep 0.8; $CLI agent blocked "$PHP" >/dev/null
+JMUX_PANE_ID=$PHP $CLI resume "claude --resume qa" >/dev/null; $CLI send 'cat -v\n' "$PHP" >/dev/null; sleep 0.8; $CLI agent blocked "$PHP" >/dev/null
 check "a reply with nothing in it isn't sent" "$($PROBE "$RL" decide reply "$PHP" "  ")|$($CLI agent "" "$PHP")" "^error: nothing to send|blocked$"
 $PROBE "$RL" decide reply "$PHP" "use staging" >/dev/null; sleep 1.6
 check "a reply to Claude says no to the menu, then types it" "$($CLI read "$PHP" --lines 6)" '^^\[use staging'
-$CLI send '\003' "$PHP" >/dev/null; $CLI resume-cmd "" "$PHP" >/dev/null; sleep 0.4
+$CLI send '\003' "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI resume "" >/dev/null; sleep 0.4
 N=$(sent); $CLI agent blocked "$PHP" >/dev/null; $CLI agent working "$PHP" >/dev/null; sleep 2
 check "answered at the Mac first: the phone stays quiet" "$(sent)" "^$N$"
 $PROBE "$RL" alerts-off "$TOK" >/dev/null; $PROBE "$RL" alerts-on "$DEAD" production >/dev/null
