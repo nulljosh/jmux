@@ -66,6 +66,8 @@ notify-after = 30            # a command that runs this many seconds rings when 
 - **How long, and on what.** The sidebar shows how long an agent has been working, idle or waiting on you. `jmux agents` lists every agent with its last event, the ones that need you first and the longest wait on top. `jmux list --json` has the same as `agentSeconds` and `event`.
 - **Worktrees that start ready.** A new worktree gets a copy of the repo's `node_modules`. The copies share disk space until a file changes, and each agent can change its own without touching the rest. `worktree-copy = node_modules, .env` adds other files git ignores; `worktree-copy = off` turns it off.
 - **From issue to agent.** `jmux issue 12` makes a branch and worktree named after the GitHub issue and starts an agent that reads it, fixes it and commits. It does not push. `jmux issues` lists the open ones. It needs the `gh` command, and `tasks-agent` or `--agent` picks the agent.
+- **Wait for words.** `jmux wait api --text "ready on"` returns when that text shows up in a pane, and prints the line. An agent can start a server in one pane and carry on the moment it is up. `--timeout` gives up.
+- **Saved layouts.** `jmux layout save web` keeps a workspace's splits, sizes, tabs, folders and web pages. `jmux layout open web ~/code/shop` opens the same shape over another folder. They are JSON files in `~/.config/jmux/layouts`.
 - **Tabs in any pane.** ⌘T opens one, ⇧⌘T renames it, ⌃⇥ cycles.
 - **Command palette** (⇧⌘P), **notifications panel** (⇧⌘I), **jump to unread** (⇧⌘U), **find** (⌘F), **search every pane** (⌥⌘F).
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
@@ -105,6 +107,8 @@ jmux notify "Build" "Tests passed"            # ring this pane
 jmux agents                                   # every agent: state, for how long, and its last event
 jmux agent working                            # mark this pane's agent: working, blocked, idle or off
 jmux wait 2 && jmux send 'review it\n'        # wait until workspace 2's agent stops working, then act
+jmux wait api --text 'ready on' && jmux browse 3000   # wait until a pane prints something
+jmux layout save web; jmux layout open web ~/code/shop   # the same splits over another folder
 jmux read 2 --lines 40                        # what workspace 2's agent last printed
 jmux status "running migrations"; jmux progress 40%   # a line and a bar in the sidebar
 jmux list --json                              # workspaces, panes, agents and status for scripts

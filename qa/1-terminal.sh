@@ -554,6 +554,34 @@ check "picking a match opens its workspace" "$($CLI list | grep '^ *[0-9]* \*')"
 check "...scrolled to it" "$($CLI screen)" "needle-in-haystack-42"
 $CLI key w cmd,shift >/dev/null
 
+# Wait for text in a pane (44.0)
+$CLI new /tmp waits >/dev/null; sleep 0.8; WP=$(field 1); $CLI select 1 >/dev/null
+$CLI send 'sleep 1; echo "server ready on $((4000+242))"\n' "$WP" >/dev/null
+check "wait --text returns the line once it shows up" "$($CLI wait "$WP" --text "ready on 4242" --timeout 10; echo "rc=$?")" "^server ready on 4242$"
+check "...takes a workspace's name, and what's there already counts" "$($CLI wait waits --text "ready on 4242" --timeout 3)" "^server ready on 4242$"
+check "...gives up after --timeout, saying so" "$($CLI wait "$WP" --text "never printed" --timeout 1 2>&1; echo "rc=$?")" "^rc=124$"
+check "...and a pane that isn't there is an error" "$($CLI wait nowhere --text x --timeout 1 2>&1; echo "rc=$?")" "^jmux: error: no pane$"
+$CLI close --workspace waits --force >/dev/null
+
+# Saved layouts (45.0)
+mkdir -p "$DIR/la/src" "$DIR/lb/src" "$DIR/lc"
+$CLI new "$DIR/la" lay >/dev/null; sleep 0.8; $CLI split right >/dev/null; sleep 0.5
+$CLI send "cd '$DIR/la/src'\n" >/dev/null; sleep 1; $CLI split down >/dev/null; sleep 0.5
+lcwds() { $CLI list --json | python3 -c "import json,os,sys; b=os.path.realpath(sys.argv[2]); print(' '.join(os.path.relpath(os.path.realpath(p['cwd']), b) for w in json.load(sys.stdin) if w['id']==sys.argv[1] for p in w['panes']))" "$1" "$2"; }
+check "layout save keeps a workspace" "$($CLI layout save trio)" "^saved trio: 3 panes$"
+check "...without its sessions, and with folders it can move" "$(grep -c 'session\|scrollback\|agent' "$DIR/cfg/jmux/layouts/trio.json")|$(grep -c '"cwd" : "[.]' "$DIR/cfg/jmux/layouts/trio.json")" "^0|3$"
+check "layout list names it" "$($CLI layout list)" "^trio$"
+LO=$($CLI layout open trio "$DIR/lb"); sleep 1
+check "layout open brings back the splits over another folder" "$(lcwds "$LO" "$DIR/lb")|$($CLI fractions)" "^. src src|0.500,0.500$"
+$CLI close --workspace "$LO" --force >/dev/null
+LO=$($CLI layout open trio "$DIR/lc"); sleep 1
+check "...a folder that isn't there starts at the top" "$(lcwds "$LO" "$DIR/lc")" "^. . .$"
+$CLI close --workspace "$LO" --force >/dev/null
+check "an unknown layout says which are saved" "$($CLI layout open duo 2>&1; echo "rc=$?")" "^error: no layout called duo (saved: trio)$"
+check "a name can't leave the layouts folder" "$($CLI layout save ../evil 2>&1)" "^error: a layout name can't"
+check "layout remove forgets it" "$($CLI layout remove trio)|$($CLI layout list)" "^removed trio|$"
+$CLI close --workspace lay --force >/dev/null
+
 # Answering blocked agents from anywhere (5.3)
 $CLI new /tmp decide >/dev/null; sleep 0.8; DP=$(field 1); $CLI select 1 >/dev/null
 $CLI agent blocked "$DP" >/dev/null

@@ -482,6 +482,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.workspaces.enumerated().map { i, ws in
                 "\(i + 1)\t\(state.selected === ws ? "*" : " ")\t\(ws.displayName)\t\(ws.shortCwd)\t\(ws.unreadCount)\t\(ws.id.uuidString)\t\(ws.agentPanes.first?.agent?.rawValue ?? "")"
             }.joined(separator: "\n")
+        case "layout": // layout save <name> [ws] | open <name> [dir] | remove <name> | list (45.0)
+            let name = arg(2) ?? ""
+            switch arg(1) ?? "" {
+            case "save":
+                let id = arg(3) ?? ""
+                guard let ws = id.isEmpty ? state.selected : state.workspaces.first(where: { $0.id.uuidString == id }) ?? targetPane(id)?.workspace else { return "error: no workspace" }
+                return Layouts.save(name, ws)
+            case "open": return Layouts.open(name, over: arg(3).flatMap { $0.isEmpty ? nil : $0 }, in: state)
+            case "remove": return Layouts.remove(name)
+            default: return Layouts.names().joined(separator: "\n")
+            }
         case "select":
             guard let a = arg(1) else { return "error: select <n|id>" }
             if let i = Int(a) { state.selectIndex(i - 1) } else if let ws = state.workspaces.first(where: { $0.id.uuidString == a }) { state.select(ws) }

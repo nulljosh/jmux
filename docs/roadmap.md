@@ -100,6 +100,8 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 41.0.0 | Every agent shows how long it has been in its state, in the sidebar and in `jmux agents`, with its last event; the longest wait comes first | done |
 | 42.0.0 | New worktrees start with the repo's `node_modules` as APFS clones, so nothing reinstalls and the copies share disk space; `worktree-copy` names other ignored files | done |
 | 43.0.0 | `jmux issue 12` opens a worktree with an agent on that GitHub issue; `jmux issues` lists them | done |
+| 44.0.0 | `jmux wait <pane> --text "ready on"` waits until those words show up in a pane and prints the line | done |
+| 45.0.0 | Saved layouts: `jmux layout save web` keeps a workspace's splits, sizes, tabs and folders; `jmux layout open web ~/code/shop` opens them over another folder | done |
 
 ## Toward v100 (big bets)
 
