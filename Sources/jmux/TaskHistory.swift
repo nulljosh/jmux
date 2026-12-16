@@ -149,6 +149,8 @@ extension AppState {
         }
         let left = r.items.filter { ![.merged, .discarded].contains($0.state) && !$0.note.isEmpty }
         if !left.isEmpty { out += ["", "Still open:", ""] + left.map { "- \($0.text): \($0.note)" } }
+        let said = r.items.filter { !$0.notes.isEmpty }
+        if !said.isEmpty { out += ["", "Notes:", ""] + said.flatMap { it in it.notes.map { "- \(it.text): \($0)" } } }
         return out.joined(separator: "\n")
     }
 }

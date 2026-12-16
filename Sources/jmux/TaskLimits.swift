@@ -18,8 +18,9 @@ struct TaskLimits: Codable {
             let kv = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             if kv.count == 2 { given[kv[0]] = kv[1] }
         }
+        let team = AppState.repoTaskSettings(repo)  // 66: the numbers in the repo's jmux.json, if yours say nothing
         func value(_ k: String) -> String? {
-            let v = given[k] ?? ConfigFile.value("tasks-\(k)")
+            let v = given[k] ?? ConfigFile.value("tasks-\(k)") ?? team[k]
             return v.flatMap { $0.isEmpty || $0 == "off" ? nil : $0 }
         }
         var l = TaskLimits()
@@ -32,7 +33,7 @@ struct TaskLimits: Codable {
         l.then = value("then")
         l.merge = given["merge"] == "1"
         if l.merge, l.check == nil { return .failure(SimError("--merge needs a check to pass first: --check \"npm test\", or jmux tasks check")) }
-        if let v = given["retries"] ?? ConfigFile.value("tasks-retries"), !v.isEmpty {
+        if let v = given["retries"] ?? ConfigFile.value("tasks-retries") ?? team["retries"], !v.isEmpty {
             guard let n = Int(v), (0...20).contains(n) else { return .failure(SimError("retries is a number from 0 to 20, not \(v)")) }
             l.retries = n
         }

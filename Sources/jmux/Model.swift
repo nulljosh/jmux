@@ -296,6 +296,11 @@ final class Workspace: ObservableObject, Identifiable {
     @Published var dirty = false
     /// The folder is a linked git worktree (not the main checkout).
     @Published var worktree = false
+    /// The repo's own git folder, the same for all its worktrees, and the top of this checkout.
+    var repo: String?
+    var repoTop: String?
+    /// Files another worktree of the repo changes too (Overlaps.swift): "a.js, also in fix-login".
+    @Published var overlaps: [String] = []
     @Published var pr: PullRequest?
     @Published var lastNote: Note?
     @Published var unreadCount = 0

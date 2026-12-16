@@ -24,7 +24,7 @@ struct Sidebar: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 8).padding(.top, i == 0 ? 2 : 10).padding(.bottom, 2)
                         }
-                        Row(ws: ws, index: i, selected: state.selected === ws, renaming: renaming === ws, draft: $draft,
+                        Row(ws: ws, index: i, selected: state.selected === ws, shared: state.shares.share(of: ws), renaming: renaming === ws, draft: $draft,
                             openPort: { state.openPort($0, in: ws) }) {
                             ws.customName = draft.trimmingCharacters(in: .whitespaces).isEmpty ? nil : draft
                             renaming = nil
@@ -70,6 +70,18 @@ struct Sidebar: View {
                             }
                             Button("Split Right") { state.select(ws); state.split(vertical: false) }
                             Button("Split Down") { state.select(ws); state.split(vertical: true) }
+                            if let s = state.shares.share(of: ws) {
+                                Button("Stop Sharing") { state.shares.stop(s) }
+                            } else {
+                                Menu("Share") {
+                                    Button("Let Someone Look…") { state.shareFromMenu(ws, control: false) }
+                                    Button("Let Someone Type…") { state.shareFromMenu(ws, control: true) }
+                                    if state.workspaces.contains(where: { $0 !== ws && $0.repo != nil && $0.repo == ws.repo }) {
+                                        Divider()
+                                        Button("Let Someone Look at the Whole Project…") { state.shareFromMenu(ws, project: true, control: false) }
+                                    }
+                                }
+                            }
                             Divider()
                             Button("Close Workspace") { state.closeWorkspace(ws) }
                         }
@@ -146,6 +158,7 @@ private struct Row: View {
     @ObservedObject var ws: Workspace
     let index: Int
     let selected: Bool
+    let shared: Share?
     let renaming: Bool
     @Binding var draft: String
     let openPort: (Int) -> Void
@@ -200,6 +213,21 @@ private struct Row: View {
                         if ws.panes.contains(where: { $0.recorder != nil }) {
                             Image(systemName: "record.circle").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(selected ? Color.white : Color.red).help("Recording")
+                        }
+                        if !ws.overlaps.isEmpty {
+                            HStack(spacing: 2) { Image(systemName: "doc.on.doc.fill"); Text("\(ws.overlaps.count)") }
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(selected ? Color.white : Color.orange)
+                                .help("Changed in another worktree too:\n" + ws.overlaps.prefix(12).joined(separator: "\n"))
+                        }
+                        if let s = shared {
+                            HStack(spacing: 2) {
+                                Image(systemName: "person.2.fill")
+                                if !s.names.isEmpty { Text("\(s.names.count)") }
+                            }
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(selected ? Color.white : Color.accentColor)
+                            .help(s.names.isEmpty ? "Shared; nobody is here yet" : "Shared with \(s.names.joined(separator: ", "))")
                         }
                         if ws.inWindow && !ws.quick {
                             Image(systemName: "macwindow").font(.system(size: 9, weight: .semibold))

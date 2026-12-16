@@ -13,14 +13,16 @@ extension AppState {
             let out = Self.run("/usr/bin/git", ["-C", dir, "status", "--porcelain", "-b"]) ?? ""
             let (branch, dirty) = Self.parseStatus(out)
             // A linked worktree has its own git dir, separate from the shared one.
-            let dirs = branch == nil ? [] : (Self.run("/usr/bin/git", ["-C", dir, "rev-parse", "--git-dir", "--git-common-dir"]) ?? "")
-                .split(separator: "\n").map { URL(fileURLWithPath: String($0), relativeTo: URL(fileURLWithPath: dir)).standardizedFileURL.path }
-            let linked = dirs.count == 2 && dirs[0] != dirs[1]
+            let dirs = branch == nil ? [] : (Self.run("/usr/bin/git", ["-C", dir, "rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel"]) ?? "")
+                .split(separator: "\n").map { URL(fileURLWithPath: String($0), relativeTo: URL(fileURLWithPath: dir)).resolvingSymlinksInPath().path }
+            let linked = dirs.count > 1 && dirs[0] != dirs[1]
             DispatchQueue.main.async {
                 guard let self else { return }
+                ws.repo = dirs.count > 2 ? dirs[1] : nil; ws.repoTop = dirs.count > 2 ? dirs[2] : nil
                 if ws.branch != branch || ws.dirty != dirty || ws.worktree != linked {
                     ws.branch = branch; ws.dirty = dirty; ws.worktree = linked; self.objectWillChange.send()
                 }
+                self.overlapsSoon(ws)
                 if let b = branch { self.refreshPR(ws, dir: dir, branch: b) } else { ws.pr = nil }
             }
         }

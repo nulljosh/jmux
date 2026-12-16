@@ -37,6 +37,7 @@ final class TaskRun {
         var costBefore = 0.0
         var passed = false
         var changed = ""     // "+12 −3", kept for the report once the worktree is gone
+        var notes: [String] = []  // what people said about it (68)
         var landed: String?  // bench: the merge this task went in with the first time
         init(n: Int, text: String, line: Int, branch: String) { self.n = n; self.text = text; self.line = line; self.branch = branch; firstBranch = branch }
     }

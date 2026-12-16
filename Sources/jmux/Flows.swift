@@ -61,6 +61,18 @@ enum Flow {
             }
             return .success(out + rest)
         }
+        /// 67: `include signin` is flows/shared/signin.flow of the repo the flow is in.
+        func shared(_ name: String, from: String) -> String? {
+            guard !name.contains("/"), !FileManager.default.fileExists(atPath: (from as NSString).appendingPathComponent(name)) else { return nil }
+            var dir = from
+            for _ in 0..<12 where dir.count > 1 {
+                let f = (dir as NSString).appendingPathComponent("flows/shared/\(name.hasSuffix(".flow") ? name : name + ".flow")")
+                if FileManager.default.fileExists(atPath: f) { return f }
+                if FileManager.default.fileExists(atPath: (dir as NSString).appendingPathComponent(".git")) { return nil }
+                dir = (dir as NSString).deletingLastPathComponent
+            }
+            return nil
+        }
         func read(_ file: String, top: Int?, depth: Int) -> SimError? {
             guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return SimError("can't read \(file)") }
             let base = (file as NSString).deletingLastPathComponent, name = (file as NSString).lastPathComponent
@@ -84,12 +96,20 @@ enum Flow {
                     case .success(let v): vars[w[1]] = v; if !v.isEmpty { script.secrets.append(v) }
                     }
                 case "include":
-                    guard w.count == 2 else { return fail("include <file.flow>") }
+                    guard w.count > 1 else { return fail("include <file.flow, or a name in flows/shared> [NAME=value ...]") }
                     guard depth < 8 else { return fail("includes go more than 8 deep") }
                     let f: String
-                    switch fill(w[1]) { case .failure(let e): return fail(e.message); case .success(let v): f = v.hasPrefix("/") ? v : (base as NSString).appendingPathComponent(v) }
+                    switch fill(w[1]) { case .failure(let e): return fail(e.message); case .success(let v): f = shared(v, from: base) ?? (v.hasPrefix("/") ? v : (base as NSString).appendingPathComponent(v)) }
                     guard FileManager.default.fileExists(atPath: f) else { return fail("no flow at \(w[1])") }
+                    // Values given here are for the included flow alone.
+                    var before: [(String, String?)] = []
+                    for a in w.dropFirst(2) {
+                        let kv = a.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+                        guard kv.count == 2, kv[0].range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return fail("include \(w[1]): \(a) isn't NAME=value") }
+                        switch fill(kv[1]) { case .failure(let e): return fail(e.message); case .success(let v): before.append((kv[0], vars[kv[0]])); vars[kv[0]] = v }
+                    }
                     if let e = read(f, top: at, depth: depth + 1) { return top == nil ? e : fail(e.message) }
+                    for (k, v) in before.reversed() { vars[k] = v }
                 case "repeat":
                     guard w.count == 2, let n = Int(w[1]), (1...100).contains(n) else { return fail("repeat <1 to 100>, then the steps, then end") }
                     open.append((n, script.steps.count, at))

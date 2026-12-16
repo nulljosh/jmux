@@ -33,6 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let self else { return reply("error") }
             if f.first == "browser" { self.browserCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
             else if f.first == "vault" { self.vaultCommand(f, reply: reply) }
+            else if f.first == "share" { self.state.shareCommand(f, ws: f.count > 2 && !f[2].isEmpty ? self.targetPane(f[2])?.workspace : self.state.selected, reply: reply) }
+            else if f.first == "standup" { self.state.standup(days: f.count > 1 ? Int(f[1]) : nil, then: reply) }
+            else if f.first == "overlaps" { self.state.findOverlaps { reply($0.map { "\($0.file)\t\($0.names.joined(separator: ", "))" }.joined(separator: "\n")) } }
             else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
             else if f.first == "plugins" { self.pluginsCommand(f, reply: reply) }
             else if f.first == "sim" { self.simCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
@@ -59,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let self else { return reply("error") }
             reply(self.handle(f))
         }
+        state.command = { [weak self] f in self?.handle(f) ?? "error" }
         RemoteServer.shared.onReset = { [weak self] in self?.state.phoneAlerts.removeAll() }
         RemoteServer.shared.apply()
         state.fleet.onBlocked = { [weak self] m, w in self?.state.fleetBlocked(m, w) }
@@ -114,6 +118,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let r = RemoteServer.shared
             return r.port == 0 ? "off" : "\(r.port)\t\(r.pairingLink)"
         case "side": return sideCommand(f)
+        case "comment": // comment <pane> <text>
+            guard let p = targetPane(arg(1)) else { return "error: no pane" }
+            return state.comment(arg(2) ?? "", on: p, from: "")
+        case "comments": return state.commentsCommand(arg(1) ?? "", arg(2) ?? "")
         case "notify": // notify <title> <body> [pane]
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
             state.notify(pane: p, title: arg(1) ?? "", body: arg(2) ?? "")
@@ -197,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "stop": return state.stopTasks()
             case "resume": return state.resumeTasks()
             case "report": return state.taskReport
+            case "note": return state.noteTask(Int(arg(2) ?? "") ?? 0, arg(3) ?? "") // note N [text]: read them, or add one
             case "window": showTasks(nil); return "ok"
             case "scores": // scores [bench] [repo folder] [days]
                 return state.taskHistory.scores(kind: arg(2).flatMap { $0.isEmpty ? nil : $0 }, repo: arg(3).flatMap { $0.isEmpty ? nil : $0 }, days: Int(arg(4) ?? ""))

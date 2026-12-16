@@ -7,7 +7,7 @@ private struct SavedRun: Codable {
     struct Item: Codable {
         var n: Int, text: String, line: Int, branch: String, firstBranch: String, state: String, note: String, path: String
         var cost: Double, budget: Double?, stopped: Bool, tries: Int, failure: String, agent: String?, attempt: Int, after: [Int]
-        var began: Date?, finished: Date?, seconds: Double, costBefore: Double, passed: Bool, changed: String, landed: String?
+        var began: Date?, finished: Date?, seconds: Double, costBefore: Double, passed: Bool, changed: String, landed: String?, notes: [String]?
     }
     var plan: String, repo: String, base: String, agent: String, max: Int, label: String?, race: Bool, bench: Bool, tests: [String]
     var limits: TaskLimits
@@ -26,7 +26,7 @@ extension AppState {
             .init(n: $0.n, text: $0.text, line: $0.line, branch: $0.branch, firstBranch: $0.firstBranch, state: $0.state.rawValue, note: $0.note,
                   path: $0.path, cost: $0.cost, budget: $0.budget.map { $0.isFinite ? $0 : 0 }, stopped: $0.stopped, tries: $0.tries,
                   failure: $0.failure, agent: $0.agent, attempt: $0.attempt, after: $0.after,
-                  began: $0.began, finished: $0.finished, seconds: $0.seconds, costBefore: $0.costBefore, passed: $0.passed, changed: $0.changed, landed: $0.landed)
+                  began: $0.began, finished: $0.finished, seconds: $0.seconds, costBefore: $0.costBefore, passed: $0.passed, changed: $0.changed, landed: $0.landed, notes: $0.notes)
         })
         guard let d = try? JSONEncoder().encode(s) else { return }
         try? d.write(to: tasksFile, options: .atomic)
@@ -44,7 +44,7 @@ extension AppState {
             it.branch = i.branch; it.state = TaskRun.State(rawValue: i.state) ?? .discarded; it.note = i.note; it.path = i.path
             it.cost = i.cost; it.budget = i.budget.map { $0 == 0 ? .infinity : $0 }; it.stopped = i.stopped; it.tries = i.tries
             it.failure = i.failure; it.agent = i.agent; it.attempt = i.attempt; it.after = i.after
-            it.began = i.began; it.finished = i.finished; it.seconds = i.seconds; it.costBefore = i.costBefore; it.passed = i.passed; it.changed = i.changed; it.landed = i.landed
+            it.began = i.began; it.finished = i.finished; it.seconds = i.seconds; it.costBefore = i.costBefore; it.passed = i.passed; it.changed = i.changed; it.landed = i.landed; it.notes = i.notes ?? []
             if !i.path.isEmpty {
                 let root = real(i.path)
                 it.ws = workspaces.first { $0.panes.contains { real($0.cwd) == root || real($0.cwd).hasPrefix(root + "/") } }

@@ -129,3 +129,18 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 58 | Scores for each agent: merged, right first time, cost and time |
 | 59 | A report of a run for the pull request |
 | 60 | A window with every task and its buttons; looking at a repo no longer locks it |
+
+## Working with other people (61 on, 16 December on)
+
+| Version | What it added |
+|---|---|
+| 61 | Share one workspace with a link, for someone to watch |
+| 62 | Let them type in it and answer the agent, if you say so |
+| 63 | Comments on a shared workspace, which wait for you and never reach the agent by themselves |
+| 64 | Hand over a branch as one file: commits, uncommitted changes and a note |
+| 65 | A warning when two worktrees change the same file |
+| 66 | Task limits in the repo's `jmux.json`, and `jmux trust` for the commands it suggests |
+| 67 | Shared flows with values, and a list of every flow |
+| 68 | Notes on tasks, which end up in the report |
+| 69 | `jmux standup`: done, under way and waiting, in Markdown |
+| 70 | Share a whole project at once |

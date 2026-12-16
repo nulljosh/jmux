@@ -117,6 +117,16 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 58.0.0 | `jmux tasks scores`: merged, passed first time, cost and time for each agent | done |
 | 59.0.0 | `jmux tasks report`: the run in Markdown | done |
 | 60.0.0 | Window → All Tasks; jmux's own `git status` no longer takes the index lock, which could fail an agent's commit | done |
+| 61.0.0 | `jmux share`: a link with a key of its own lets someone else's jmux watch one workspace, for a while | done |
+| 62.0.0 | `--control`: they can type in it and answer its agent too | done |
+| 63.0.0 | Comments on a shared pane; `jmux comments give 2` hands one to the agent | done |
+| 64.0.0 | `jmux handoff "what's left"`: a branch, its uncommitted changes and a note in one file; `jmux handoff take` carries on | done |
+| 65.0.0 | Two worktrees changing the same file show it on their rows; `jmux overlaps` | done |
+| 66.0.0 | `"tasks"` in `jmux.json`: limits for everyone who runs tasks there; `jmux trust` for its commands | done |
+| 67.0.0 | `include signin USER=ada` runs `flows/shared/signin.flow`; `jmux flow list` | done |
+| 68.0.0 | `jmux tasks note 3 "ask Bo"`, and comments on a task's pane, go into the report | done |
+| 69.0.0 | `jmux standup`: what got done since the last working day, what's under way, what waits | done |
+| 70.0.0 | `jmux share --project`: every workspace of the repo, the ones opened later too | done |
 
 ## Toward v100 (big bets)
 
@@ -158,7 +168,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 
 - **41 to 50, the editor:** a code pane with syntax colours and language servers, jump from a failing step or compiler error to the line, inline edits that become review comments for the agent.
 - ~~**51 to 60, supervisor 2:** agents you can leave alone: spending limits, checks, retries, order, races, a bench, scores, a report and a window.~~ Shipped in 60.0.0.
-- **61 to 70, teams:** share a workspace live as read-only, hand a pane to a teammate, a shared flows library per repo, comments on panes and runs.
+- ~~**61 to 70, teams:** share a workspace or a project, comment, hand a branch over, hear about two agents in one file, settings and flows that live in the repo, a standup.~~ Shipped in 70.0.0.
 - **71 to 80, runs in the cloud:** `jmux test --cloud` on hosted Mac and Linux machines, a run history with video of every flow, flaky step detection, run only the flows a diff touches.
 - **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.
 - **91 to 100, issue to App Store:** an agent takes an issue, reproduces it with a flow, fixes it, passes the device matrix, refreshes screenshots and opens the pull request, with a person approving three gates (plan, diff, release). That loop working end to end on a real app is v100.

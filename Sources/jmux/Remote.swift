@@ -40,9 +40,11 @@ final class RemoteServer {
         return newKey()
     }
 
+    static func randomKey() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
+
     @discardableResult
     static func newKey() -> Data {
-        let d = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        let d = randomKey()
         try? FileManager.default.createDirectory(at: keyURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: keyURL.path, contents: Data(d.base64EncodedString().utf8), attributes: [.posixPermissions: 0o600])
         return d
@@ -52,13 +54,15 @@ final class RemoteServer {
 
     /// jmux://pair?k=<key>&n=<bonjour name>&h=<host>&p=<port>: what the QR code holds.
     var pairingLink: String {
+        Self.link(key: Self.key, name: Self.serviceName, host: ProcessInfo.processInfo.hostName, port: port == 0 ? Self.configuredPort : port)
+    }
+
+    static func link(key: Data, name: String, host: String, port: UInt16) -> String {
         var c = URLComponents()
         c.scheme = "jmux"; c.host = "pair"
-        let k = Self.key.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+        let k = key.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
-        let host = ProcessInfo.processInfo.hostName
-        c.queryItems = [.init(name: "k", value: k), .init(name: "n", value: Self.serviceName),
-                        .init(name: "h", value: host), .init(name: "p", value: String(port == 0 ? Self.configuredPort : port))]
+        c.queryItems = [.init(name: "k", value: k), .init(name: "n", value: name), .init(name: "h", value: host), .init(name: "p", value: String(port))]
         return c.string ?? ""
     }
 
@@ -164,34 +168,32 @@ final class RemoteServer {
             }
         }
         c.start(queue: queue)
-        receive(c, buffer: Data())
+        Self.lines(on: c) { [weak self] args, send in self?.handle(args, send) }
     }
 
     /// One JSON object per line each way: {"id": 1, "args": ["list-json"]} → {"id": 1, "reply": "…"}.
-    private func receive(_ c: NWConnection, buffer: Data) {
-        c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, err in
-            guard let self else { return }
+    static func lines(on c: NWConnection, buffer: Data = Data(), answer: @escaping ([String], @escaping (String) -> Void) -> Void) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, done, err in
             var buf = buffer
             if let data { buf.append(data) }
             if buf.count > 1_000_000 { c.cancel(); return }
             while let nl = buf.firstIndex(of: 10) {
                 let line = buf[buf.startIndex..<nl]
                 buf = Data(buf[buf.index(after: nl)...])
-                self.handle(line: Data(line), on: c)
+                guard let o = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any], let args = o["args"] as? [String], !args.isEmpty else { continue }
+                let id = o["id"] ?? 0
+                answer(args) { reply in
+                    let out = (try? JSONSerialization.data(withJSONObject: ["id": id, "reply": reply], options: [.sortedKeys])) ?? Data()
+                    c.send(content: out + Data([10]), completion: .contentProcessed { _ in })
+                }
             }
             if done || err != nil { c.cancel(); return }
-            self.receive(c, buffer: buf)
+            lines(on: c, buffer: buf, answer: answer)
         }
     }
 
-    private func handle(line: Data, on c: NWConnection) {
-        guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-              let args = o["args"] as? [String], let cmd = args.first else { return }
-        let id = o["id"] ?? 0
-        let send: (String) -> Void = { reply in
-            let out = (try? JSONSerialization.data(withJSONObject: ["id": id, "reply": reply], options: [.sortedKeys])) ?? Data()
-            c.send(content: out + Data([10]), completion: .contentProcessed { _ in })
-        }
+    private func handle(_ args: [String], _ send: @escaping (String) -> Void) {
+        let cmd = args[0]
         guard Self.allowed.contains(cmd) else { return send("error: not allowed from a phone: \(cmd)") }
         if cmd == "hello" { return send("jmux \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")\t\(Self.serviceName)") }
         DispatchQueue.main.async { [weak self] in

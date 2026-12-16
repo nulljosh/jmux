@@ -81,6 +81,9 @@ struct TasksView: View {
                 Text(note.isEmpty ? "\(name) · \(r.agentName(it))" : note).font(.caption).foregroundStyle(tint == .secondary ? Color.secondary : tint).lineLimit(1).help(note)
             }
             Spacer(minLength: 12)
+            if !it.notes.isEmpty {
+                Label("\(it.notes.count)", systemImage: "text.bubble").font(.caption).foregroundStyle(.secondary).help(it.notes.joined(separator: "\n"))
+            }
             if !it.changed.isEmpty { Text(it.changed).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
             Text(it.cost >= 0.005 ? TaskLimits.money(it.cost) : "").font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .trailing)
             HStack(spacing: 6) {

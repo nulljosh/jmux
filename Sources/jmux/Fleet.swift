@@ -54,6 +54,8 @@ struct FleetWorkspace: Identifiable, Equatable {
     let agent: AgentState
     let pane: String
     let status: String?
+    /// Set when it's one workspace someone shared: "look" or "control".
+    var share: String?
 
     var line: String {
         let s = status.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
@@ -72,7 +74,7 @@ struct FleetWorkspace: Identifiable, Equatable {
             let note = w["note"] as? String
             return FleetWorkspace(id: w["id"] as? String ?? "", name: w["name"] as? String ?? "", branch: w["branch"] as? String,
                                   agent: a, pane: p["id"] as? String ?? "",
-                                  status: (p["status"] as? String) ?? (a == .blocked ? note : nil))
+                                  status: (p["status"] as? String) ?? (a == .blocked ? note : nil), share: w["share"] as? String)
         }
         return list.enumerated().sorted { l, r in
             let a = order.firstIndex(of: l.element.agent)!, b = order.firstIndex(of: r.element.agent)!
@@ -180,7 +182,7 @@ final class Fleet: ObservableObject {
             let c = RemoteClient(pairing: m.pairing)
             do {
                 try await c.connect(r)
-                let hello = try await c.call(["hello"], timeout: 5)
+                let hello = try await c.call(["hello", RemoteServer.serviceName], timeout: 5)
                 c.onClose = { [weak m, weak c] _ in DispatchQueue.main.async { if let m, m.client === c { m.client = nil } } }
                 await MainActor.run {
                     m.client = c
@@ -243,11 +245,12 @@ extension AppDelegate {
         case "read": fleet.call(m, ["read", a(3), a(4).isEmpty ? "60" : a(4)], done: reply)
         case "decide": fleet.call(m, ["decide", a(3), a(4), a(5)], done: reply)
         case "send": fleet.call(m, ["send", a(4), a(3)], done: reply)
+        case "comment": fleet.call(m, ["comment", a(3), a(4)], done: reply)
         case "show":
             guard let w = m.workspaces.first(where: { $0.pane == a(3) || $0.name.caseInsensitiveCompare(a(3)) == .orderedSame })
             else { return reply("error: no agent \(a(3)) on \(m.name)") }
             showFleetPane(m, w); reply("ok")
-        default: reply("error: fleet [list|machines|add|remove|read|decide|send|show|tick]")
+        default: reply("error: fleet [list|machines|add|remove|read|decide|send|comment|show|tick]")
         }
     }
 
@@ -318,7 +321,7 @@ private struct FleetMachineView: View {
                     .onTapGesture { open(machine, w) }
                     .contextMenu {
                         Button("Open") { open(machine, w) }
-                        if w.agent == .blocked {
+                        if w.agent == .blocked, w.share != "look" {
                             Button("Allow") { fleet.call(machine, ["decide", "allow", w.pane]) { _ in } }
                             Button("Deny") { fleet.call(machine, ["decide", "deny", w.pane]) { _ in } }
                         }
@@ -412,17 +415,18 @@ struct FleetPaneView: View {
                     }
                 }
                 Spacer()
-                if w.agent == .blocked, !gone {
+                if w.agent == .blocked, !gone, w.share != "look" {
                     Button("Deny") { act(["decide", "deny", w.pane]) }
                     Button("Allow") { act(["decide", "allow", w.pane]) }.keyboardShortcut(.defaultAction)
                 }
             }
             .padding(.horizontal, 14).padding(.top, 10)
             HStack(spacing: 8) {
-                TextField(w.agent == .blocked ? "Tell it what to do instead" : "Type to \(w.name)", text: $draft)
+                TextField(w.share == "look" ? "Comment on \(w.name)" : w.agent == .blocked ? "Tell it what to do instead" : "Type to \(w.name)", text: $draft)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit(send)
-                Button("Send", action: send).disabled(draft.isEmpty)
+                    .onSubmit { if w.share == "look" { comment() } else { send() } }
+                if w.share != nil { Button("Comment", action: comment).disabled(draft.isEmpty).help("Goes to them, not into the terminal") }
+                if w.share != "look" { Button("Send", action: send).disabled(draft.isEmpty) }
             }
             .padding(14)
             if !error.isEmpty {
@@ -446,6 +450,13 @@ struct FleetPaneView: View {
 
     private func act(_ args: [String]) {
         fleet.call(machine, args) { out in error = out.hasPrefix("error: ") ? String(out.dropFirst(7)) : "" ; read() }
+    }
+
+    private func comment() {
+        let t = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        draft = ""
+        act(["comment", w.pane, t])
     }
 
     /// A blocked agent gets it as its answer; a working or idle one gets it typed, with Return.

@@ -46,6 +46,44 @@ sleep 0.8
 check "...and it runs there" "$(BJ read "$BW" | grep -c '^fleet-42$')" "^1$"
 BJ agent blocked "$BA" >/dev/null; $CLI fleet tick >/dev/null; sleep 0.5
 $CLI snapshot "$SHOTS/fleet.png" >/dev/null
+
+# 61 to 63: the other Mac shares one workspace: to look at and comment on, or to type in
+shlink() { BJ share "$@" --host 127.0.0.1 2>/dev/null | sed 's/n=[^&]*/n=Robin/'; }
+wait_for() { i=0; until eval "$1" || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done; }
+SL=$(shlink "$BA")
+check "a workspace shares as a link of its own" "$SL" "^jmux://pair?k=.*&n=Robin&h=127.0.0.1&p=[1-9][0-9]*$"
+check "...its key isn't this Mac's pairing key" "$([ "$(echo "$SL" | sed 's/.*k=//; s/&.*//')" != "$(echo "$LINK" | sed 's/.*k=//; s/&.*//')" ] && echo different)" "^different$"
+BEH=$(BJ events head)
+check "...and joins a sidebar like another Mac" "$($CLI fleet add "$SL")" "^added	Robin$"
+wait_for '[ "$($CLI fleet | grep -c ^Robin)" = 1 ]'
+check "only that workspace comes with it" "$($CLI fleet | grep ^Robin | cut -f1-3)" "^Robin	docs agent	blocked$"
+check "...and they can see who's there" "$(BJ events --once --since $BEH | grep -c share-joined)|$(BJ share list | cut -f2,3,5)" "^1|docs agent	can look	[^n]"
+check "its screen reads here" "$($CLI fleet read Robin "$BA")" "use staging"
+check "...another workspace's doesn't" "$($CLI fleet read Robin "$BW")" "^error: no such pane in what's shared"
+check "...nor does whatever is in front, with no pane named" "$($CLI fleet read Robin "")" "^error: no such pane in what's shared"
+check "a guest who can look can't type" "$($CLI fleet send Robin "$BA" 'echo intruder\r')" "^error: you can look at this"
+check "...or answer the agent" "$($CLI fleet decide Robin allow "$BA")|$(bagent "$BA")" "^error: you can look at this.*|blocked$"
+(export JMUX_PANE_ID="$BA"; BJ notify "Docs" "Run ./deploy.sh?" >/dev/null)
+check "a comment lands on the pane, with who said it" "$($CLI fleet comment Robin "$BA" "$(printf 'try the\033[31m staging key')")|$(BJ comments | cut -f1,2,5)" "^ok|1	docs agent	try the \[31m staging key$"
+$CLI fleet tick >/dev/null
+check "...and doesn't stand where the agent's question does" "$($CLI fleet | grep ^Robin | cut -f5)" "^Run ./deploy.sh?$"
+check "...and isn't typed into anything" "$(BJ read "$BA" | grep -c 'staging key')" "^0$"
+BJ snapshot "$SHOTS/shared-row.png" >/dev/null; $CLI fleet show Robin 'docs agent' >/dev/null; sleep 1.5; $CLI snapshot "$SHOTS/shared-pane.png" fleet >/dev/null
+BJ agent working "$BA" >/dev/null
+check "a comment goes to the agent when you say so" "$(BJ comments give 1)|$(BJ comments | grep -c .)|$(BJ inbox "$BA" | grep -c 'staging key')" "^queued|0|1$"
+BJ share stop >/dev/null
+wait_for '[ "$($CLI fleet machines | grep ^Robin | cut -f2)" = offline ]'
+check "stopping it cuts them off" "$($CLI fleet machines | grep ^Robin | cut -f2)|$($CLI fleet | grep -c ^Robin)" "^offline|0$"
+$CLI fleet remove Robin >/dev/null
+$CLI fleet add "$(shlink "$BA" --control --for 30m)" >/dev/null
+wait_for '[ "$($CLI fleet | grep -c ^Robin)" = 1 ]'
+check "with --control they can type in it" "$($CLI fleet send Robin "$BA" '\003\r')|$($CLI fleet send Robin "$BA" 'echo guest-$((6*7))\r')" "^ok|ok$"
+wait_for 'BJ read "$BA" | grep -q "^guest-42"'
+check "...and it runs there" "$(BJ read "$BA" | grep -c '^guest-42$')" "^1$"
+check "...for as long as you said" "$(BJ share list | cut -f3,4)" "^can type	\(29\|30\) min left$"
+check "...and still not in the next workspace" "$($CLI fleet send Robin "$BW" 'echo intruder\r')|$(BJ read "$BW" | grep -c intruder)" "^error: no such pane in what's shared|0$"
+check "a time that isn't one is refused" "$(BJ share "$BA" --for soon 2>&1)" "^error: --for is a time"
+$CLI fleet remove Robin >/dev/null
 kill $FBPID 2>/dev/null; wait $FBPID 2>/dev/null
 i=0; until [ "$($CLI fleet machines | cut -f2)" = offline ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
 check "a Mac that goes away shows offline, and its agents leave" "$($CLI fleet machines | cut -f2,4)|$($CLI fleet | grep -c .)" "^offline	0|0$"

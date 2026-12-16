@@ -25,6 +25,8 @@ extension AppState {
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
         if s == .working { addMark(p) }
         if let ws = p.workspace { ws.objectWillChange.send(); refreshRings(ws) }
+        // A turn just ended: the branch star and the files it shares with another worktree may have changed.
+        if s == .idle || s == .blocked, let ws = p.workspace { refreshBranch(ws) }
         objectWillChange.send()
     }
 

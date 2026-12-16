@@ -49,6 +49,13 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// The Claude plan meter (Usage.swift).
     let meter = PlanMeter()
     lazy var schedule = Schedule(file: supportDir.appendingPathComponent("schedule.json"))
+    lazy var shares = Shares(self)
+    var overlaps: [Overlap] = []
+    var overlapJobs: [String: DispatchWorkItem] = [:]
+    /// Runs a socket command, for code that isn't the app delegate.
+    var command: (([String]) -> String)?
+    var comments: [PaneComment] = []
+    var commentCount = 0
     lazy var taskHistory = TaskHistory(file: supportDir.appendingPathComponent("task-history.json"))
     lazy var costs = Costs(file: supportDir.appendingPathComponent("costs.json"))
     /// Every Claude Code session on this Mac (Vault.swift).
@@ -121,6 +128,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
 
     func closeWorkspace(_ ws: Workspace, record: Bool = true) {
         emit("workspace-close", pane: ws.focused, workspace: ws)
+        shares.closed(ws)
         taskWorkspaceClosed(ws)
         closeWindow(of: ws)
         if record { remember(ws.focused, workspace: ws) }
