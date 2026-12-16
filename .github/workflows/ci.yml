@@ -4,8 +4,20 @@ on:
   pull_request:
 concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.ref != 'refs/heads/main' }}"}
 defaults: {run: {shell: bash}}  # bash with pipefail: a script that dies behind a pipe is a failure
+permissions: {contents: read, actions: read}
 jobs:
+  seen:  # a version is tested on its own branch, then the same commit lands on main: no need for six more Macs
+    runs-on: ubuntu-latest
+    outputs: {passed: "${{ steps.look.outputs.passed }}"}
+    steps:
+      - id: look
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
+          echo "this commit has passed $n times"; [ "$n" -gt 0 ] && echo "passed=yes" >> "$GITHUB_OUTPUT" || true
   build:
+    needs: seen
+    if: needs.seen.outputs.passed != 'yes'
     runs-on: macos-15-intel  # the Apple Silicon ones are often all taken
     outputs: {files: "${{ steps.files.outputs.files }}"}
     steps:

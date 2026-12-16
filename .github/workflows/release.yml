@@ -8,7 +8,16 @@ on:
       tag: {description: "Existing tag, e.g. v4.1.0", required: true}
 permissions: {contents: write}
 jobs:
+  files:  # scripts/release.sh attaches its own, notarized: then there is nothing to build
+    runs-on: ubuntu-latest
+    outputs: {there: "${{ steps.look.outputs.there }}"}
+    steps:
+      - id: look
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag || github.ref_name }}"}
+        run: if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx jmux.zip; then echo "there=yes" >> "$GITHUB_OUTPUT"; fi
   release:
+    needs: files
+    if: needs.files.outputs.there != 'yes' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
