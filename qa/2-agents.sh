@@ -33,17 +33,19 @@ check "...and read it back" "$($PROBE "$RL" read "$PHP" 6)" "from-the-phone"
 
 # Alerts on the phone (46): sealed here, carried by a relay (a stand-in, which keeps what it was sent), opened there.
 cat > "$DIR/relay.py" <<'PY'
-import http.server, sys
+import http.server, socketserver, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         b = self.rfile.read(int(self.headers["Content-Length"])).decode()
         open(sys.argv[2], "a").write(b + "\n")
         self.send_response(410 if "dead" in b else 200); self.send_header("Content-Length", "0"); self.end_headers()
     def log_message(self, *a): pass
-http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+socketserver.TCPServer.allow_reuse_address = True
+socketserver.TCPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()  # HTTPServer looks its own name up first, which can take seconds
 PY
 APORT=$((RPORT + 1)); ALOG="$DIR/relay.log"; : > "$ALOG"
 python3 "$DIR/relay.py" $APORT "$ALOG" & RELAY=$!
+answers $APORT
 printf 'remote = true\nremote-port = %s\nphone-alert-after = 1\nphone-alert-relay = http://127.0.0.1:%s/push\n' "$RPORT" "$APORT" > "$DIR/cfg/jmux/config"
 TOK=$(printf 'ab%.0s' $(seq 32)); DEAD=$(printf 'dead%.0s' $(seq 16))
 sent() { wc -l < "$ALOG" | tr -d ' '; }
@@ -53,14 +55,16 @@ check "no phone asked for alerts: nothing is sent" "$(sent)" "^0$"
 check "a phone with a bad token is turned down" "$($PROBE "$RL" alerts-on '../x' production)" "^error: bad token"
 check "a phone turns alerts on over the link" "$($PROBE "$RL" alerts-on "$TOK" development)" "^ok$"
 check "...and is kept in a file only you can read" "$(stat -f %Lp "$DIR/phones.json")" "^600$"
-$CLI agent working "$PHP" >/dev/null; $CLI agent blocked "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI notify "Claude Code" "Run ./secret-deploy.sh?" >/dev/null; sleep 2.5
+$CLI agent working "$PHP" >/dev/null; $CLI agent blocked "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI notify "Claude Code" "Run ./secret-deploy.sh?" >/dev/null
+i=0; until [ "$(sent)" != 0 ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done; sleep 1.5
 check "a blocked agent alerts the phone, once" "$(sent)" "^1$"
 check "...without the relay seeing the question" "$(grep -c 'secret-deploy\|phone"' "$ALOG")" "^0$"
 A1=$($PROBE "$RL" open-alert "$(sealed)")
 check "...which the phone opens with its code" "$(printf '%s\n' "$A1" | sed -n 1,3p | tr '\n' '|')" "^phone|Run ./secret-deploy.sh?|$PHP|$"
 check "...and another phone can't" "$($PROBE "$BADL" open-alert "$(sealed)")" "^sealed$"
 ASK1=$(printf '%s\n' "$A1" | sed -n 5p)
-$CLI agent blocked "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI notify "Claude Code" "Delete the database?" >/dev/null; sleep 2.5
+$CLI agent blocked "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI notify "Claude Code" "Delete the database?" >/dev/null
+i=0; until [ "$(sent)" -gt 1 ] || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
 check "a late Allow never answers a newer question" "$($PROBE "$RL" decide allow "$PHP" "" "$ASK1")|$($CLI agent "" "$PHP")" "^error: already answered|blocked$"
 ASK2=$($PROBE "$RL" open-alert "$(sealed)" | sed -n 5p)
 check "...and the right one goes through" "$($PROBE "$RL" decide allow "$PHP" "" "$ASK2")|$($CLI agent "" "$PHP")" "^ok|working$"
@@ -74,7 +78,7 @@ $CLI send '\003' "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI resume "" >/dev/null;
 N=$(sent); $CLI agent blocked "$PHP" >/dev/null; $CLI agent working "$PHP" >/dev/null; sleep 2
 check "answered at the Mac first: the phone stays quiet" "$(sent)" "^$N$"
 $PROBE "$RL" alerts-off "$TOK" >/dev/null; $PROBE "$RL" alerts-on "$DEAD" production >/dev/null
-$CLI agent blocked "$PHP" >/dev/null; sleep 2.5; $CLI agent working "$PHP" >/dev/null
+$CLI agent blocked "$PHP" >/dev/null; i=0; while [ -e "$DIR/phones.json" ] && [ $i -lt 60 ]; do sleep 0.25; i=$((i+1)); done; $CLI agent working "$PHP" >/dev/null
 check "a phone Apple no longer knows is forgotten" "$(tail -1 "$ALOG" | grep -c dead)|$(test -e "$DIR/phones.json" && echo kept || echo gone)" "^1|gone$"
 $PROBE "$RL" alerts-on "$TOK" development >/dev/null
 OLDL=$RL; $CLI remote new-key >/dev/null
@@ -457,8 +461,8 @@ check "...under its own id, the original untouched" "$(grep -c "$VS" "$NF")|$(gr
 check "...and the vault shows it with two prompts" "$($CLI vault show $NEW | wc -l | tr -d ' ')" "^2$"
 check "...named as a fork, here and in Claude Code's /resume" "$($CLI vault | grep "^$NEW" | cut -f5)" "^Flaky login test (fork at 3)$"
 VO=$($CLI vault open $VS 2)
-i=0; until [ "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" = 58 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
-check "open from prompt 2 resumes a fork holding prompt 1" "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" "^58$"
+i=0; until [ "$($CLI read "$VO" | tr -d "\n" | grep -oE 'fake-claude --resume [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | tail -1 | wc -c | tr -d ' ')" = 58 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "open from prompt 2 resumes a fork holding prompt 1" "$($CLI read "$VO" | tr -d "\n" | grep -oE 'fake-claude --resume [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | tail -1 | wc -c | tr -d ' ')" "^58$"
 check "...and a prompt number past the end says so" "$($CLI vault open $VS 9)" "^error: prompt 9 of 4"
 check "Session Vault is in the palette" "$($CLI palette 'session vault')" "^Session Vault"
 $CLI vault ui login >/dev/null; sleep 1.5

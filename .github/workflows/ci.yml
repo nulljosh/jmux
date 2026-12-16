@@ -6,7 +6,7 @@ concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.ref
 defaults: {run: {shell: bash}}  # bash with pipefail: a script that dies behind a pipe is a failure
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # the Apple Silicon ones are often all taken
     outputs: {files: "${{ steps.files.outputs.files }}"}
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
         run: echo "files=$(ls qa/[0-9]*.sh | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
   qa:
     needs: build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix: {file: "${{ fromJSON(needs.build.outputs.files) }}"}
@@ -31,7 +31,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: app}
       - run: tar -xzf app.tgz
-      - run: ./qa.sh "$RUNNER_TEMP/shots" "${{ matrix.file }}"  # the runner's $SHELL is bash: this covers bash
+      - env: {JMUX_SLOW: "2"}
+        run: ./qa.sh "$RUNNER_TEMP/shots" "${{ matrix.file }}"  # the runner's $SHELL is bash: this covers bash
       - if: failure()
         run: echo "name=qa-shots-$(basename "${{ matrix.file }}" .sh)" >> "$GITHUB_ENV"
       - if: failure()
