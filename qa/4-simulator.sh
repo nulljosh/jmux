@@ -392,7 +392,7 @@ JMUX_PANE_ID=$AQ $CLI browser expect text clicked >/dev/null; JMUX_PANE_ID=$AQ $
 check "an agent's checks save into its flow too" "$(JMUX_PANE_ID=$AQ $CLI flow steps | tr '\n' '~')" '^browser expect text clicked~$'
 
 # 50.0: jmux test --video: what each flow did, as a video
-uij '' ''; VO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/ok.flow t/bad.flow t0/web.flow --video --out vid)
+printf 'browser reload\n' > "$DIR/t0/web.flow"; uij '' ''; VO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/ok.flow t/bad.flow t0/web.flow --video --out vid)
 check "jmux test --video records each simulator flow" "$(ls "$DIR/vid/videos" | tr '\n' ' ')|$(printf '%s\n' "$VO" | grep -c '^    video: .*/vid/videos/0[12]-[a-z]*.mp4$')" "^01-ok.mp4 02-bad.mp4 |2$"
 check "...with simctl told to finish the file, not killed" "$(cmp -s "$DIR/vid/videos/01-ok.mp4" "$DIR/frame.png" && echo whole)|$(pgrep -f 'io .* recordVideo' | wc -l | tr -d ' ')" "^whole|0$"
 VO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/ok.flow t/bad.flow --video failed --out vid2)

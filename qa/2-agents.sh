@@ -254,10 +254,11 @@ try:
     else:
         os.write(1, b'\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\')   # does the terminal speak kitty graphics?
         os.write(1, b'\x1b_Gf=100,a=T,c=12,r=4;' + base64.b64encode(png(96, 32, (10, 132, 255))) + b'\x1b\\\r\n')
-    buf = b''; end = time.time() + 4
-    while time.time() < end:
+    buf = b''; end = time.time() + (15 if mode == 'keys' else 4)
+    while time.time() < end and not (mode == 'keys' and b'[27u' in buf):
         r, _, _ = select.select([0], [], [], 0.2)
         if r: buf += os.read(0, 256)
+        if b'[?1u' in buf: open(out + '.ready', 'w').close()   # the mode is on: keys can come now
     open(out, 'w').write(repr(buf))
 finally:
     if mode == 'keys': os.write(1, b'\x1b[<u')
@@ -274,9 +275,9 @@ printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
 check "...and switches back without a relaunch" "$($CLI renderer)" "^coretext$"
 check "a covered window stops drawing" "$($CLI drawing covered)" "^off$"
 check "...and draws again when it shows" "$($CLI drawing shown)" "^on$"
-$CLI type "python3 $DIR/kitty.py $DIR/keys.out keys\r" >/dev/null; sleep 1.2
+$CLI type "python3 $DIR/kitty.py $DIR/keys.out keys\r" >/dev/null; i=0; until [ -e "$DIR/keys.out.ready" ] || [ $i -gt 60 ]; do sleep 0.2; i=$((i+1)); done
 $CLI press return shift >/dev/null; sleep 0.3; $CLI press escape >/dev/null
-i=0; until [ -s "$DIR/keys.out" ] || [ $i -gt 40 ]; do sleep 0.2; i=$((i+1)); done
+i=0; until [ -s "$DIR/keys.out" ] || [ $i -gt 80 ]; do sleep 0.2; i=$((i+1)); done
 check "kitty keyboard: an app can turn it on and ask" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[?1u'
 check "...Shift+Return arrives as its own key (CSI 13;2u)" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[13;2u'
 check "...and Escape is no longer a bare ESC (CSI 27u)" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[27u'
@@ -290,11 +291,11 @@ $CLI key w cmd,shift >/dev/null; sleep 0.3
 mkdir -p "$DIR/doc" "$DIR/claude"; printf '#!/bin/sh\n' > "$DIR/doc/claude"; printf '#!/bin/sh\n[ "$1 $2" = "auth token" ] && [ -e "%s/doc/in" ]\n' "$DIR" > "$DIR/doc/gh"; echo old > "$DIR/doc/jmux"; chmod +x "$DIR/doc/"*
 doc() { PATH="$DIR/doc:/usr/bin:/bin" JMUX_GH="$DIR/doc/gh" JMUX_XCRUN=/usr/bin/true "$CLI" doctor; }
 DO=$(doc; echo "rc=$?")
-check "doctor finds what isn't set up" "$(printf '%s' "$DO" | grep FIX | sed 's/:.*//;s/ *FIX *//' | tr '\n' '|')|$(printf '%s' "$DO" | tail -2 | tr '\n' '|')" "^the jmux command is from another version|claude doesn't report to jmux (not installed)|Claude's status line doesn't reach jmux, so no plan meter or costs|gh isn't signed in|4 to fix.|rc=1|$"
+check "doctor finds what isn't set up" "$(printf '%s' "$DO" | grep FIX | sed 's/:.*//;s/ *FIX *//' | tr '\n' '|')|$(printf '%s' "$DO" | tail -2 | tr '\n' '|')" "^the jmux command is from another version|claude doesn't report to jmux (not installed)|Claude's status line doesn't reach jmux, so no plan meter or costs|gh isn't signed in||4 to fix.|rc=1$"
 check "...with the command that fixes each" "$(printf '%s' "$DO" | grep -A1 'FIX' | grep -c 'ln -sf\|jmux hooks setup\|gh auth login')" "^4$"
 $CLI hooks setup --claude "$DIR/claude/settings.json" --codex "$DIR/doc/codex.toml" >/dev/null; touch "$DIR/doc/in"; rm "$DIR/doc/jmux"; ln -s "$PWD/build/jmux.app/Contents/Resources/bin/jmux" "$DIR/doc/jmux"
 DO=$(doc; echo "rc=$?")
-check "...and says when it's all there" "$(printf '%s' "$DO" | grep -c FIX)|$(printf '%s' "$DO" | tail -2 | tr '\n' '|')" "^0|Everything jmux needs is set up.|rc=0|$"
+check "...and says when it's all there" "$(printf '%s' "$DO" | grep -c FIX)|$(printf '%s' "$DO" | tail -2 | tr '\n' '|')" "^0|Everything jmux needs is set up.|rc=0$"
 check "doctor works with jmux closed, and says that too" "$(JMUX_SOCKET="$DIR/none.sock" doc | grep FIX)" "jmux isn't running"
 $CLI hooks remove --claude "$DIR/claude/settings.json" --codex "$DIR/doc/codex.toml" >/dev/null; rm -f "$DIR/claude/settings.json"
 # The first launch says hello, once
