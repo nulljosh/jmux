@@ -13,7 +13,8 @@ A=AAAAAAAA-0000-4000-8000-000000000001; B=BBBBBBBB-0000-4000-8000-000000000002; 
 case "$1 $2" in
   "simctl list") printf '{"devices":{"com.apple.CoreSimulator.SimRuntime.watchOS-10-2":[{"udid":"W","name":"Apple Watch","state":"Shutdown","isAvailable":true}],"com.apple.CoreSimulator.SimRuntime.iOS-17-2":[{"udid":"%s","name":"iPad Air (5th generation)","state":"%s","isAvailable":true},{"udid":"%s","name":"iPhone 15 Pro","state":"%s","isAvailable":true},{"udid":"%s","name":"iPhone 15","state":"%s","isAvailable":true}]}}\n' $C "$(st $C)" $B "$(st $B)" $A "$(st $A)" ;;
   "simctl bootstatus") sleep 0.5; echo Booted > "$Q/sim-$3" ;;
-  "simctl io") [ "$(st $3)" = Booted ] || { echo "Unable to take screenshot: Invalid device state: Shutdown" >&2; exit 1; }; eval "f=\${$#}"; cp "$Q/frame.png" "$f" ;;
+  "simctl io") [ "$4" = recordVideo ] && { eval "f=\${$#}"; echo "Recording started" >&2; trap 'cp "$Q/frame.png" "$f"; echo "Recording completed" >&2; exit 0' INT; while :; do sleep 0.1; done; }
+    [ "$(st $3)" = Booted ] || { echo "Unable to take screenshot: Invalid device state: Shutdown" >&2; exit 1; }; eval "f=\${$#}"; cp "$Q/frame.png" "$f" ;;
   "simctl ui") case "$4" in
       content_size) if [ -n "$5" ]; then echo "$5" > "$Q/textsize"; else cat "$Q/textsize" 2>/dev/null || echo large; fi ;;
       *) if [ -n "$5" ]; then echo "$5" > "$Q/appearance"; else cat "$Q/appearance" 2>/dev/null || echo light; fi ;;
@@ -389,6 +390,13 @@ check "browser expect works from the command line too, and exits 1 when it doesn
 AQ=$(rpane '▶ hello.c')
 JMUX_PANE_ID=$AQ $CLI browser expect text clicked >/dev/null; JMUX_PANE_ID=$AQ $CLI browser expect value Email 'not it' >/dev/null
 check "an agent's checks save into its flow too" "$(JMUX_PANE_ID=$AQ $CLI flow steps | tr '\n' '~')" '^browser expect text clicked~$'
+
+# 50.0: jmux test --video: what each flow did, as a video
+uij '' ''; VO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/ok.flow t/bad.flow t0/web.flow --video --out vid)
+check "jmux test --video records each simulator flow" "$(ls "$DIR/vid/videos" | tr '\n' ' ')|$(printf '%s\n' "$VO" | grep -c '^    video: .*/vid/videos/0[12]-[a-z]*.mp4$')" "^01-ok.mp4 02-bad.mp4 |2$"
+check "...with simctl told to finish the file, not killed" "$(cmp -s "$DIR/vid/videos/01-ok.mp4" "$DIR/frame.png" && echo whole)|$(pgrep -f 'io .* recordVideo' | wc -l | tr -d ' ')" "^whole|0$"
+VO=$(cd "$DIR" && GITHUB_ACTIONS= "$OLDPWD/$CLI" test t/ok.flow t/bad.flow --video failed --out vid2)
+check "...or only the ones that failed" "$(ls "$DIR/vid2/videos" | tr '\n' ' ')" "^02-bad.mp4 $"
 
 # 29.0: the device matrix: jmux test on several devices, light and dark, at large text, then a contact sheet of the screens
 check "sim textsize sets the device's text size, and says what it is" "$($CLI sim textsize huge)|$($CLI sim textsize)|$($CLI sim textsize default >/dev/null; $CLI sim textsize)|$($CLI sim textsize tiny)" '^ok|accessibility-extra-extra-extra-large|large|error: sim textsize default|large|huge (or a size like accessibility-large)$'

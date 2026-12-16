@@ -13,7 +13,7 @@ final class EventLog {
         var line: String { "\(seq)\t\(type)\t\(workspace)\t\(pane)\t\(detail)" }
     }
 
-    static let types = ["working", "blocked", "idle", "off", "notify", "workspace-new", "workspace-close", "exit", "run"]
+    static let types = ["working", "blocked", "idle", "off", "notify", "workspace-new", "workspace-close", "exit", "run", "schedule-run", "schedule-skipped", "schedule-missed"]
     private(set) var events: [Event] = []
     private(set) var head = 0
     private var waiters: [Int: (since: Int, reply: (String) -> Void)] = [:]

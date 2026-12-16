@@ -133,6 +133,7 @@ extension AppState {
         guard let d = Data(base64Encoded: b64), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
         let wasOver = meter.over(PlanMeter.holdAt) != nil
         meter.report(j, workspace: p?.workspace?.id)
+        costs.report(j, workspace: p?.workspace)
         afterUsageChange(wasOver: wasOver)
     }
 

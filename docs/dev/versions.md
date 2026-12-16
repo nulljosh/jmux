@@ -1,0 +1,116 @@
+# Every version of jmux
+
+What each release added, in plain words, oldest first. The git log has the details; `docs/roadmap.md` has what comes next.
+
+The first commit was on 29 November 2026, when jmux was still called vmux.
+
+## A good terminal (0.3 to 4.2, 29 November to 10 December)
+
+| Version | Day | What it added |
+|---|---|---|
+| 0.3 | 29 Nov | Buttons in the title bar: sidebar, notifications, new workspace |
+| 0.4 | 29 Nov | A clear selected row, and a status line under each workspace |
+| 0.5 | 29 Nov | A star on the branch when there are uncommitted changes |
+| 0.6 | 29 Nov | A header on each split pane: what's running, with split and close buttons |
+| 0.7 | 29 Nov | The command palette |
+| 0.8 | 29 Nov | Workspaces that start by running a command, or by connecting to another machine |
+| 0.9 | 29 Nov | The pull request's number and state beside the branch |
+| 1.0 | 29 Nov | The first full list of gaps, closed |
+| 2.0 | 30 Nov | A look of its own, and Download for Mac |
+| 3.0 | 30 Nov | Tabs inside a pane, and a Settings window |
+| 4.0 | 30 Nov | A browser pane beside the terminal |
+| 4.1 | 1 Dec | Tabs you can rename, and the Apache 2.0 license |
+| 4.2 | 10 Dec | Faster workspace renaming |
+
+## It knows about agents (4.3 to 5.3, 10 December)
+
+| Version | What it added |
+|---|---|
+| 4.3 | Each pane shows whether its agent is working, done or needs you |
+| 4.4 | One agent can wait for another: `jmux wait` |
+| 4.5 | Read any pane from a script; status and progress in the sidebar |
+| 4.6 | Agents can message each other |
+| 4.7 | One command connects Claude Code and Codex: `jmux hooks setup` |
+| 4.8 | Keys to move between and resize panes; a busy agent takes two presses to close |
+| 4.9 | Paste an image as a file, and click a file name to open it at the line |
+| 4.10 | Jump between prompts and agent turns |
+| 4.11 | Everything works in bash too |
+| 5.0 | A disk image and a Homebrew cask; your own key bindings |
+| 5.1 | Agents pick their session back up after a restart |
+| 5.2 | Workspaces name themselves from the first prompt |
+| 5.3 | Allow, deny or reply to an agent without going to its pane |
+
+## It keeps running (6.0 to 10.0, 10 December)
+
+| Version | What it added |
+|---|---|
+| 6.0 | Shells outlive the app, through a quit, a crash or an update |
+| 6.1 | Search the text of every pane |
+| 6.2 | Pins, colours and groups for workspaces |
+| 6.3 | A workspace per branch, on its own git worktree |
+| 7.0 | Review the changes and send comments on lines to the agent |
+| 7.1 | Previews of Markdown, images and text |
+| 7.2 | Claude Code's teammates open as splits |
+| 8.0 | Agents can use the browser pane |
+| 8.1 | The iPhone app: see every agent and answer it |
+| 8.2 | Your own commands run when something happens |
+| 8.3 | Type into several panes at once; more than one window |
+| 9.0 | Agents on other machines report here over ssh |
+| 9.1 | Themes, automatic light and dark, and a terminal on a hotkey |
+| 9.2 | The Mac stays awake while agents work; record a pane |
+| 10.0 | Drawn by the graphics chip, and nothing drawn that you can't see |
+
+## A crew of agents (11 to 17, 11 and 12 December)
+
+| Version | What it added |
+|---|---|
+| 11 | The Claude plan meter, with prompts held near the limit and sent after the reset |
+| 12 | Search every past Claude session, then resume it or branch off |
+| 13 | A checklist becomes a crew: an agent per line, each on its own branch |
+| 14 | Your other Macs' agents in the same sidebar |
+| 15 | Plugins: badges and actions from your own scripts |
+| 16 | A side panel that stays across workspaces |
+| 17 | An agent writes the checklist from a goal |
+
+## Agents that use what they build (18 to 35, 12 and 13 December)
+
+| Version | What it added |
+|---|---|
+| 18 | An iPhone simulator beside the agent |
+| 19 | Tap, swipe and type in it |
+| 20 | Tap things by their name instead of by position |
+| 21 | The same for Mac apps |
+| 22 | Flows: steps saved in a text file and played back |
+| 23 | Compare a screen with a saved picture |
+| 24 | Flows run in CI |
+| 25 | Run a file in about 50 languages |
+| 26 | Flows cover web pages too |
+| 27 | Variables, secrets and loops in flows |
+| 28 | A flow that breaks on a renamed button repairs itself |
+| 29 | One flow on every device, in light, dark and large text |
+| 30 | An accessibility check, as a step |
+| 31 | App Store screenshots from flows |
+| 32 | The app's log, and crashes with the line that caused them |
+| 33 | Watch the app's network requests, or answer them from files |
+| 34 | Speed and memory budgets that fail the build |
+| 35 | Write a flow by describing it |
+
+## Every day (36 to 50, 13 December on)
+
+| Version | What it added |
+|---|---|
+| 36 | `jmux .` opens a folder; review a whole branch; see what uses the processor |
+| 37 | Undo everything an agent did in its last turn |
+| 38 | Put an idle agent to sleep to free its memory |
+| 39 | Gemini CLI, and agents that don't report anything themselves |
+| 40 | A files pane |
+| 41 | How long each agent has waited, longest first |
+| 42 | New worktrees start with `node_modules` |
+| 43 | `jmux issue 12` puts an agent on a GitHub issue |
+| 44 | Wait until some words show up in a pane |
+| 45 | Saved layouts, and `jmux worktree clean` for branches that have merged |
+| 46 | A setup command for new worktrees; replies reach Claude's permission questions |
+| 47 | `jmux cost`: what each session cost |
+| 48 | Prompts on a schedule |
+| 49 | `jmux doctor`, and a hello on the first launch |
+| 50 | Video of every simulator flow |

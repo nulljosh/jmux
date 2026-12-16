@@ -18,7 +18,7 @@ case "${1:-}" in
     else echo "jmux: no such folder: $1" >&2; exit 1; fi ;;
 esac
 # The status line is the exception: it has to print something with or without the app.
-[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
+[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || [ "${1:-}" = doctor ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
 flowenv() { # this shell's variables for a flow's ${NAME}: NAME=value, one per \037, none with a tab
   env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -v "$(printf '\t')" | tr '\n' '\037'
@@ -458,7 +458,7 @@ error"*) exit 1 ;; esac ;;
     c=$(printf '%s' "$*" | tr '\t\n' '\036\037')
     out=$(req repl "$l" "$PATH" "${JMUX_PANE_ID:-}" "$c")
     case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" | cut -f1 ;; esac ;;
-  test)    # jmux test [dir|file.flow ...] [--device NAME | --devices "A, B"] [--appearance light,dark] [--text default,large] [--junit FILE] [--out DIR] [--headless]
+  test)    # jmux test [dir|file.flow ...] [--device NAME | --devices "A, B"] [--appearance light,dark] [--text default,large] [--junit FILE] [--out DIR] [--video [failed]] [--headless]
     # Runs every flow (default: ./flows) and exits 1 if any fails. Without a running jmux (CI), it starts a
     # hidden one of its own and quits it after; failure screenshots then go to --out (default ./jmux-results).
     dev=""; junit=""; out=""; headless=""; files=""; n=0; needsim=""; devs=""; looks=""; texts=""
@@ -482,6 +482,7 @@ error"*) exit 1 ;; esac ;;
         --junit) junit=${2:?usage: --junit FILE}; case "$junit" in /*) ;; *) junit="$PWD/$junit" ;; esac; shift 2 ;;
         --out) out=${2:?usage: --out DIR}; case "$out" in /*) ;; *) out="$PWD/$out" ;; esac; shift 2 ;;
         --headless) headless=1; shift ;;
+        --video) JMUX_VIDEO=all; shift; [ "${1:-}" = failed ] && { JMUX_VIDEO=failed; shift; }; export JMUX_VIDEO ;;
         *) targets="$targets
 $1"; shift ;;
       esac
@@ -502,6 +503,7 @@ EOF_F
 $targets
 EOF_T
     [ "$n" -gt 0 ] || { echo "error: no .flow files to run (looked in:$(printf '%s' "$targets" | tr '\n' ' '))" >&2; exit 2; }
+    [ -n "${JMUX_VIDEO:-}" ] && [ -z "$out" ] && out="$PWD/jmux-results"
     T=""; HP=""
     if [ -n "$headless" ] || ! { [ -S "$SOCK" ] && [ "$(req ping 2>/dev/null)" = pong ]; }; then
       self=$(readlink -f "$0" 2>/dev/null || echo "$0"); here=$(dirname "$self")
@@ -717,6 +719,76 @@ EOF_T
     esac ;;
   vault)   # jmux vault [search <words> | show <id> | open <id> [fork|N] | fork <id> N | status]: every Claude Code session
     if [ "${1:-}" = search ]; then shift; req vault search "$*"; else req vault "${1:-}" "${2:-}" "${3:-}"; fi ;;
+  welcome) req welcome ;;
+  doctor)  # jmux doctor: is everything jmux works with set up? Exits 1 when something needs fixing.
+    bad=0
+    ok() { printf '  ok    %s\n' "$1"; }
+    fix() { printf '  FIX   %s\n        %s\n' "$1" "$2"; bad=$((bad + 1)); }
+    note() { printf '  -     %s\n        %s\n' "$1" "$2"; }
+    d=""; [ -S "$SOCK" ] && d=$(req doctor 2>/dev/null)
+    get() { printf '%s\n' "$d" | sed -n "s/^$1	//p"; }
+    if [ -n "$d" ]; then
+      ok "jmux $(get version) is running"
+      mine=$(get cli); onpath=$(command -v jmux 2>/dev/null)
+      if [ -z "$onpath" ]; then note "no jmux command outside jmux's own panes" "mkdir -p ~/.local/bin && ln -sf \"$mine\" ~/.local/bin/jmux"
+      elif cmp -s "$onpath" "$mine"; then ok "the jmux command matches the app"
+      else fix "the jmux command is from another version: $onpath" "ln -sf \"$mine\" \"$onpath\""; fi
+    else fix "jmux isn't running" "open -b com.jaybulb.jmux"; fi
+    hooks=""; [ -n "$d" ] && hooks=$(req hooks)
+    agents=""
+    for a in claude codex gemini opencode aider amp; do
+      command -v $a >/dev/null 2>&1 || continue
+      agents=1
+      h=$(printf '%s\n' "$hooks" | awk -F'\t' -v a=$a '$1==a { print $2 }')
+      case "$h" in
+        installed) ok "$a reports to jmux" ;;
+        "") [ -n "$d" ] && ok "$a is watched by its output" || ok "$a is installed" ;;
+        *) fix "$a doesn't report to jmux ($h)" "jmux hooks setup" ;;
+      esac
+    done
+    [ -n "$agents" ] || fix "no coding agent found" "install one, like Claude Code: https://claude.com/claude-code"
+    if [ -n "$d" ] && command -v claude >/dev/null 2>&1; then
+      case "$(printf '%s\n' "$hooks" | awk -F'\t' '$1=="statusline" { print $2 }')" in
+        installed) ok "Claude's plan meter and costs" ;; *) fix "Claude's status line doesn't reach jmux, so no plan meter or costs" "jmux hooks setup" ;;
+      esac
+    fi
+    if command -v git >/dev/null 2>&1 && git --version >/dev/null 2>&1; then ok "git"; else fix "git is missing: no worktrees, branches or review" "xcode-select --install"; fi
+    gh=${JMUX_GH:-gh}
+    if ! command -v "$gh" >/dev/null 2>&1; then note "no gh: jmux issue and pull request numbers need it" "https://cli.github.com"
+    elif "$gh" auth token >/dev/null 2>&1; then ok "gh is signed in"
+    else fix "gh isn't signed in" "gh auth login"; fi
+    if "${JMUX_XCRUN:-xcrun}" --find simctl >/dev/null 2>&1; then ok "Xcode's simulators"
+    else note "no Xcode: jmux sim needs it" "install Xcode from the App Store, then sudo xcode-select -s /Applications/Xcode.app"; fi
+    [ "$(get access)" = no ] && note "no Accessibility access: jmux mac needs it to use your apps" "jmux mac allow"
+    [ "$(get phone)" = off ] && note "the iPhone link is off" "Settings > iPhone, when you want it"
+    if [ $bad -eq 0 ]; then echo "Everything jmux needs is set up."; else echo "$bad to fix."; exit 1; fi ;;
+  schedule) # jmux schedule "<when>" "<prompt>" [--agent "codex"] [--worktree] | jmux schedule [list] | run <n> | remove <n>
+    case "${1:-list}" in
+      list) o=$(req schedule list)
+        if [ -z "$o" ]; then echo 'nothing scheduled (jmux schedule "every weekday 9:00" "update the dependencies")'
+        else printf '%s\n' "$o" | awk -F'\t' '{ printf "%s  %s  (%s, %s)\n   %s\n", $1, ($2=="-" ? "not again" : $2), $3, $4, $5; if ($6!="") printf "   %s\n", $6 }'; fi ;;
+      run|remove) o=$(req schedule "$1" "${2:-}"); case "$o" in error*) echo "$o" >&2; exit 1 ;; *) echo "$o" ;; esac ;;
+      *) w=$1; p=${2:-}; ag=""; wt=""; shift; [ $# -gt 0 ] && shift
+        while [ $# -gt 0 ]; do case "$1" in
+          --agent) ag=${2:-}; shift; [ $# -gt 0 ] && shift ;;
+          --worktree) wt=1; shift ;;
+          *) echo 'usage: jmux schedule "<when>" "<prompt>" [--agent "..."] [--worktree]' >&2; exit 2 ;;
+        esac; done
+        o=$(req schedule add "$w" "$PWD" "$ag" "$wt" "$(printf '%s' "$p" | tr '\t\n' '  ')")
+        case "$o" in error*) echo "$o" >&2; exit 1 ;; esac
+        printf '%s\n' "$o" | awk -F'\t' '{ print "schedule " $1 ": first run " $2 ", while jmux is open" }' ;;
+    esac ;;
+  cost)    # jmux cost [today|week|month|all] [--by session|project|day]: what Claude sessions cost, at API prices
+    w=1; by=session; say="today"
+    while [ $# -gt 0 ]; do case "$1" in
+      today) w=1; say="today"; shift ;; week) w=7; say="in the last 7 days"; shift ;; month) w=30; say="in the last 30 days"; shift ;;
+      all) w=all; say="in all"; shift ;;
+      --by) by=${2:-}; shift; [ $# -gt 0 ] && shift ;;
+      *) echo "usage: jmux cost [today|week|month|all] [--by session|project|day]" >&2; exit 2 ;;
+    esac; done
+    o=$(req cost "$w" "$by") || exit 1
+    case "$o" in error*) echo "$o" >&2; exit 1 ;; esac
+    printf '%s\n' "$o" | awk -F'\t' -v say="$say" 'NR==1 { printf "$%s %s, at API prices. On a Claude plan this is not a bill.\n", $1, say; next } { printf "%9s  %-28s %s\n", "$" $1, $2, $3 }' ;;
   usage)   req usage "${1:-}" "${2:-}" ;;   # jmux usage [hold N|off|default] | release | workspaces: the Claude plan meter
   broadcast) req broadcast "${1:-toggle}" "${2:-$JMUX_PANE_ID}" ;;   # jmux broadcast [on|off|toggle|status] [ws]
   swap)    req swap-pane "$JMUX_PANE_ID" "${1:-next}" ;;              # jmux swap [prev]: trade places with the next pane
@@ -834,6 +906,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim perf launch --budget 2s; jmux sim perf memory --budget 300MB   time to first screen and memory, failing over budget
   jmux flow gen "sign up and open settings"   explores the app by name, saves a flow that gets there and passes
   jmux shots flows --upload --app 123 --version 2.0   App Store screenshots per device, framed and captioned, sent with asc
+  jmux test flows --video [failed]   keep a video of each simulator flow (or only the failed ones) in jmux-results/videos
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps
@@ -846,6 +919,10 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux vault open <id> [fork|N]  resume it in a new workspace, fork it, or fork it from prompt N
   jmux usage                   the plan meter: 5-hour and weekly use, the hold line, held prompts
   jmux usage hold <N|off>      hold new prompts once the plan reaches N% (default 95)
+  jmux doctor                  is everything set up? what isn't, and the command that fixes it (jmux welcome: the first-launch notes)
+  jmux schedule "every weekday 9:00" "update the dependencies"  an agent with that prompt, on time (--worktree, --agent)
+  jmux schedule [list] | run <n> | remove <n>
+  jmux cost [today|week|month|all] [--by session|project|day]  what Claude sessions cost, at API prices
   jmux usage release           send held prompts now
   jmux usage workspaces        how much of this 5-hour window each workspace used
 H

@@ -40,6 +40,18 @@ extension AppState {
         DispatchQueue.global().async { _ = Self.run(d, ["kill", id]) }
     }
 
+    static let welcome = """
+    \u{1b}[1mWelcome to jmux.\u{1b}[0m
+
+      claude            start an agent here. codex, gemini and others work too
+      jmux hooks setup  lets jmux show when an agent works, waits on you or is done
+      jmux doctor       checks your setup and says how to fix it
+
+      ⌘N  new workspace     ⌘D  split     ⇧⌘P  find any command
+
+
+    """
+
     func restore() {
         if Self.detach { Self.liveSessions = Self.jmuxdList() }
         var sel = 0
@@ -65,7 +77,13 @@ extension AppState {
                 newWorkspace(cwd: cwd, name: n.isEmpty ? nil : n, select: false)
             }
         }
-        if workspaces.isEmpty { newWorkspace(cwd: Home.path, select: false) }
+        if workspaces.isEmpty {
+            // The very first launch: a few lines above the prompt, once.
+            let first = !FileManager.default.fileExists(atPath: sessionURL.path) && (!Self.qa || ProcessInfo.processInfo.environment["JMUX_WELCOME"] != nil)
+            let p = Pane(cwd: Home.path)
+            p.welcome = first
+            newWorkspace(cwd: Home.path, root: Node(pane: p), select: false)
+        }
         select(workspaces[min(max(sel, 0), workspaces.count - 1)])
     }
 }

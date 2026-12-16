@@ -286,6 +286,77 @@ check "kitty graphics: the query is answered OK" "$(cat "$DIR/gfx.out" 2>/dev/nu
 $CLI snapshot "$SHOTS/kitty-image.png" >/dev/null
 $CLI key w cmd,shift >/dev/null; sleep 0.3
 
+# jmux doctor (46.0), with a PATH and tools of its own
+mkdir -p "$DIR/doc" "$DIR/claude"; printf '#!/bin/sh\n' > "$DIR/doc/claude"; printf '#!/bin/sh\n[ "$1 $2" = "auth token" ] && [ -e "%s/doc/in" ]\n' "$DIR" > "$DIR/doc/gh"; echo old > "$DIR/doc/jmux"; chmod +x "$DIR/doc/"*
+doc() { PATH="$DIR/doc:/usr/bin:/bin" JMUX_GH="$DIR/doc/gh" JMUX_XCRUN=/usr/bin/true "$CLI" doctor; }
+DO=$(doc; echo "rc=$?")
+check "doctor finds what isn't set up" "$(printf '%s' "$DO" | grep FIX | sed 's/:.*//;s/ *FIX *//' | tr '\n' '|')|$(printf '%s' "$DO" | tail -2 | tr '\n' '|')" "^the jmux command is from another version|claude doesn't report to jmux (not installed)|Claude's status line doesn't reach jmux, so no plan meter or costs|gh isn't signed in|4 to fix.|rc=1|$"
+check "...with the command that fixes each" "$(printf '%s' "$DO" | grep -A1 'FIX' | grep -c 'ln -sf\|jmux hooks setup\|gh auth login')" "^4$"
+$CLI hooks setup --claude "$DIR/claude/settings.json" --codex "$DIR/doc/codex.toml" >/dev/null; touch "$DIR/doc/in"; rm "$DIR/doc/jmux"; ln -s "$PWD/build/jmux.app/Contents/Resources/bin/jmux" "$DIR/doc/jmux"
+DO=$(doc; echo "rc=$?")
+check "...and says when it's all there" "$(printf '%s' "$DO" | grep -c FIX)|$(printf '%s' "$DO" | tail -2 | tr '\n' '|')" "^0|Everything jmux needs is set up.|rc=0|$"
+check "doctor works with jmux closed, and says that too" "$(JMUX_SOCKET="$DIR/none.sock" doc | grep FIX)" "jmux isn't running"
+$CLI hooks remove --claude "$DIR/claude/settings.json" --codex "$DIR/doc/codex.toml" >/dev/null; rm -f "$DIR/claude/settings.json"
+# The first launch says hello, once
+WD="$DIR/first"; mkdir -p "$WD/qa" "$WD/cfg"
+first() { JMUX_WELCOME=1 JMUX_QA_DIR="$WD/qa" JMUX_SOCKET="$WD/qa/jmux.sock" XDG_CONFIG_HOME="$WD/cfg" "$APP" >>"$WD/log" 2>&1 & i=0; until JMUX_SOCKET="$WD/qa/jmux.sock" $CLI ping 2>/dev/null | grep -q pong || [ $i -gt 60 ]; do sleep 0.1; i=$((i+1)); done; sleep 1.5; JMUX_SOCKET="$WD/qa/jmux.sock" $CLI read --lines 40 | grep -c 'Welcome to jmux'; JMUX_SOCKET="$WD/qa/jmux.sock" $CLI quit >/dev/null 2>&1; sleep 1; }
+check "the first launch says hello above the prompt" "$(first)" "^1$"
+check "...and later ones don't add another" "$(first)" "^[01]$"
+check "jmux welcome prints it again, plain" "$($CLI welcome | head -1)" "^Welcome to jmux.$"
+
+# Prompts on a schedule: times are read against a fixed moment, Wed 16 Dec 2026 10:00 here
+WED=$(python3 -c 'import datetime; print(int(datetime.datetime(2026, 12, 16, 10, 0).timestamp()))'); sr() { printf 'schedule\t%s\t%s\t%s\n' "$1" "$2" "${3:-}" | nc -U "$JMUX_SOCKET"; }
+nx() { for w in "$@"; do sr next "$w" $WED | tr '\n' ','; done; }
+check "schedule: once, later today or tomorrow" "$(nx 'in 90m' 18:30 9am 'tomorrow 11:00' 'tomorrow at 7:15pm')" "^Wed 16 Dec 11:30,Wed 16 Dec 18:30,Thu 17 Dec 09:00,Thu 17 Dec 11:00,Thu 17 Dec 19:15,$"
+check "...and again and again" "$(nx 'every 2h' 'every day 9:00' 'every weekend 8:00' 'every mon,thu 9:00' 'every wednesday 10:00' 'daily 12am')" "^Wed 16 Dec 12:00,Thu 17 Dec 09:00,Sat 19 Dec 08:00,Thu 17 Dec 09:00,Wed 23 Dec 10:00,Thu 17 Dec 00:00,$"
+check "...Friday's weekday run is followed by Monday's" "$(sr next 'every weekday 9:00' $((WED + 2 * 86400)))" "^Mon 21 Dec 09:00$"
+check "...and nonsense is refused" "$(nx whenever 25:00 13pm 9 'every 1m' 'every blursday 9:00' 'in 2x' '')" "^\(error,\)\{8\}$"
+mkdir -p "$DIR/sched"; insched() { (cd "$DIR/sched" && "$OLDPWD/$CLI" schedule "$@" 2>&1); }
+check "jmux schedule explains itself when it can't read the time" "$(insched 'now and then' 'hi'; echo "rc=$?")" "^error: .*isn't a time jmux knows"
+check "jmux schedule takes a time and a prompt" "$(insched 'every day 9:00' "say it's done" --agent 'echo ran:')" "^schedule 1: first run .* 09:00, while jmux is open$"
+NXT=$(python3 -c 'import json, sys; print(int(json.load(open(sys.argv[1]))[0]["next"]) + 978307200)' "$DIR/schedule.json"); CUR=$(field 1)
+sr tick $((NXT - 60)) >/dev/null
+check "...nothing runs early" "$($CLI list | grep -c "say it's done")" "^0$"
+sr tick $((NXT + 5)) >/dev/null; sleep 1.5
+SW=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name'].startswith('say it')][0])")
+check "...on time it starts the agent with the prompt, in its folder" "$($CLI read "$SW" --lines 8)" "^ran: say it's done"
+check "...without taking you away from where you are" "$(field 1)" "^$CUR$"
+check "...and says so" "$(insched | tail -1)" "ran .* 09:00$"
+$CLI agent working "$SW" >/dev/null
+sr tick $((NXT + 86400 + 5)) >/dev/null
+check "...the next one waits its turn while that agent works" "$(insched | tail -1)|$($CLI list | grep -c "say it's done")" "skipped .*still going|1$"
+$CLI agent idle "$SW" >/dev/null; sr run 1 >/dev/null; sleep 0.6
+check "...and goes to the same agent once it's free" "$($CLI list | grep -c "say it's done")|$($CLI agent "" "$SW")" "^1|working$"
+sr tick $((NXT + 5 * 86400 + 7200)) >/dev/null
+check "...one missed by hours is skipped, not started late" "$(insched | tail -1)" "missed .*closed or the Mac was asleep$"
+check "jmux schedule remove" "$(insched remove 1)|$(insched)" "^ok|nothing scheduled"
+$CLI agent off "$SW" >/dev/null; $CLI close --workspace "say it's done" --force >/dev/null
+
+# What sessions cost (46.0): Claude's running totals, kept per session and day
+python3 - "$DIR/costs.json" <<'PY'
+import datetime, json, sys, time  # one session from 40 days ago, as an earlier run of jmux would have left it
+day = (datetime.date.today() - datetime.timedelta(days=40)).isoformat()
+json.dump({"c-0": {"name": "old", "project": "old", "model": "Opus 5.5", "counter": 9.5, "ran": 1000, "days": {day: 9.5}, "last": time.time() - 978307200 - 40 * 86400}}, open(sys.argv[1], "w"))
+PY
+check "cost: nothing yet today, or this month" "$($CLI cost | head -1)|$($CLI cost month | head -1)" "^\$0.00 today, at API prices.*|\$0.00 in the last 30 days"
+check "...and older sessions are still there" "$($CLI cost all | tail -1 | tr -s ' ')" "^ \$9.50 old Opus 5.5$"
+check "...and an unknown window is refused" "$($CLI cost yesterday 2>&1; echo "rc=$?")" "rc=2"
+git init -q -b main "$DIR/shop"; git -C "$DIR/shop" -c user.name=qa -c user.email=qa@localhost commit -q --allow-empty -m init
+$CLI new "$DIR/shop" till >/dev/null; sleep 1.2; CA=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='till'][0])")
+cs() { printf '{"session_id":"%s","model":{"display_name":"Opus 5.5"},"workspace":{"project_dir":"%s"},"cost":{"total_cost_usd":%s,"total_duration_ms":%s}}' "$1" "$2" "$3" "$4" | JMUX_PANE_ID=$5 $CLI statusline >/dev/null; sleep 0.4; }
+cs c-1 "$DIR/shop" 1.50 60000 "$CA"; cs c-1 "$DIR/shop" 2.25 90000 "$CA"; cs c-1 "$DIR/shop" 2.20 89000 "$CA"
+check "cost follows a session's running total, and a late report adds nothing" "$($CLI cost | tail -1 | tr -s ' ')" "^ \$2.25 till main · Opus 5.5$"
+cs c-1 "$DIR/shop" 0.50 1000 "$CA"
+check "...a resumed session starts its counter again and keeps what it spent" "$($CLI cost | head -1)" "^\$2.75 today"
+cs c-2 "$DIR/elsewhere" 4.00 5000 ""
+check "...one outside jmux goes by its folder, biggest first" "$($CLI cost | awk 'NR>1{print $1, $2}' | tr '\n' ' ')" "^\$4.00 elsewhere \$2.75 till $"
+WO=$($CLI worktree feat-cost "$DIR/shop"); sleep 1.2; CW=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['id']=='$WO'][0])")
+cs c-3 "$DIR/shop-worktrees/feat-cost" 1.00 5000 "$CW"
+check "...a worktree counts under its repo" "$($CLI cost week --by project | tail -2 | tr -s ' ' | tr '\n' '|')" "^ \$4.00 elsewhere 1 session| \$3.75 shop 2 sessions|$"
+check "...and days add up" "$($CLI cost month --by day | tail -1 | tr -s ' ')" "^ \$7.75 $(date +%Y-%m-%d) 3 sessions$"
+sleep 2; check "...kept in a file only you can read" "$(stat -f %Lp "$DIR/costs.json")" "^600$"
+$CLI close --workspace "$WO" --force >/dev/null; $CLI close --workspace till --force >/dev/null
+
 # 11.0: the Claude plan meter: the status line reports it, the sidebar shows it, rises split by workspace, prompts held near the limit
 $CLI usage hold default >/dev/null
 $CLI new "$DIR" plan-a >/dev/null; sleep 0.6

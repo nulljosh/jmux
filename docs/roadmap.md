@@ -102,12 +102,17 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 43.0.0 | `jmux issue 12` opens a worktree with an agent on that GitHub issue; `jmux issues` lists them | done |
 | 44.0.0 | `jmux wait <pane> --text "ready on"` waits until those words show up in a pane and prints the line | done |
 | 45.0.0 | Saved layouts: `jmux layout save web` keeps a workspace's splits, sizes, tabs and folders; `jmux layout open web ~/code/shop` opens them over another folder | done |
+| 46.0.0 | `jmux worktree setup "uv sync"` runs a command in each new worktree before its agent starts; a reply to Claude's permission question now arrives (Escape, then the words) | done |
+| 47.0.0 | `jmux cost` shows what each Claude session cost today, this week or this month, by session, project or day, at API prices | done |
+| 48.0.0 | `jmux schedule "every weekday 9:00" "update the dependencies"` starts an agent with that prompt on time, reuses it next time, and skips a run that was missed by hours | done |
+| 49.0.0 | `jmux doctor` checks the app, its command, agents, hooks, git, `gh`, Xcode and permissions, with the command that fixes each; the first launch says hello | done |
+| 50.0.0 | `jmux test --video` saves an mp4 of each simulator flow, or only of the failed ones; `docs/dev/versions.md` lists every version | done |
 
 ## Toward v100 (big bets)
 
 - ~~Orchestrator: a supervisor agent that plans, spawns, waits on, reviews and merges other agents, built on wait, messages and events.~~ Shipped in 13.0.0 as tasks, and in 17.0.0 a planner writes the checklist from a goal.
 - ~~One window for a fleet: this Mac, the M4 mini and the Pi as remote owners, with one combined agent list.~~ Shipped in 14.0.0 for Macs; the Pi needs a jmux that runs on Linux first.
-- iPhone companion: push, inline replies and approvals.
+- iPhone companion: push, inline replies and approvals. Alerts are built and tested (sealed on the Mac, carried by `site/push.js`, opened on the phone); they need an Apple push key on the relay, then TestFlight.
 - ~~Session vault: searchable history of every agent session; fork from any turn.~~ Shipped in 12.0.0 for Claude Code; Codex sessions next.
 - ~~Scriptable sidebars, a right-side dock for TUIs, plugins.~~ Plugins shipped in 15.0.0, the dock as the side panel in 16.0.0.
 - Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0), ~~flows: record, save and replay~~ (22.0.0), ~~visual checks~~ (23.0.0), ~~flows in CI~~ (24.0.0), ~~any language~~ (25.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.

@@ -48,6 +48,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var awakeAssertion: IOPMAssertionID = 0
     /// The Claude plan meter (Usage.swift).
     let meter = PlanMeter()
+    lazy var schedule = Schedule(file: supportDir.appendingPathComponent("schedule.json"))
+    lazy var costs = Costs(file: supportDir.appendingPathComponent("costs.json"))
     /// Every Claude Code session on this Mac (Vault.swift).
     lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))
     /// Other Macs' agents in this sidebar (Fleet.swift).
@@ -449,6 +451,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             env.removeAll { $0.hasPrefix("HOME=") }
             env.append("HOME=\(Home.path)")
         }
+        if p.welcome { p.welcome = false; p.view.term.feed(text: Self.welcome.replacingOccurrences(of: "\n", with: "\r\n")) }
         if let s = p.savedScrollback {
             // Old text first, dimmed, under a rule, then the new shell starts below it.
             let body = s.replacingOccurrences(of: "\n", with: "\r\n")

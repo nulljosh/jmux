@@ -65,13 +65,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         state.fleet.pollAll()
         state.startPlugins()
         state.startPortScan()
+        state.startSchedule()
         let c = UNUserNotificationCenter.current()
         c.delegate = self
         if !AppState.qa { c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } }
         if ProcessInfo.processInfo.environment["JMUX_QA"] == nil { NSApp.activate(ignoringOtherApps: true) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { state.save(full: true); server.stop() }
+    func applicationWillTerminate(_ n: Notification) { state.save(full: true); state.costs.save(); server.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
@@ -204,6 +205,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "usage-gate": // usage-gate <pane> <base64 hook JSON>: the UserPromptSubmit hook's reply ("" lets it through)
             guard let p = targetPane(arg(1)), !(arg(1) ?? "").isEmpty else { return "" }
             return state.usageGate(arg(2) ?? "", pane: p)
+        case "welcome": return AppState.welcome.replacingOccurrences(of: "\u{1b}\\[[0-9;]*m", with: "", options: .regularExpression)
+        case "doctor": // what `jmux doctor` asks the app: version, this app's own CLI, Accessibility, the phone link
+            return ["version\t\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")",
+                    "cli\t\(Bundle.main.resourceURL?.appendingPathComponent("bin/jmux").path ?? "")",
+                    "access\t\(AXIsProcessTrusted() ? "yes" : "no")",
+                    "phone\t\(RemoteServer.enabled ? "on" : "off")"].joined(separator: "\n")
+        case "schedule": // schedule add <when> <folder> <agent> <1 for a worktree> <prompt> | list | run <n> | remove <n>
+            switch arg(1) ?? "list" {
+            case "add": return state.scheduleAdd(arg(2) ?? "", arg(6) ?? "", folder: arg(3) ?? "", agent: arg(4) ?? "", worktree: arg(5) == "1")
+            case "run": return state.scheduleRun(Int(arg(2) ?? "") ?? 0)
+            case "remove":
+                guard let i = state.schedule.plans.firstIndex(where: { String($0.n) == arg(2) }) else { return "error: no schedule \(arg(2) ?? "")" }
+                state.schedule.plans.remove(at: i); return "ok"
+            case "next": // QA: when a phrase would run next, after this time
+                guard let w = Schedule.parse(arg(2) ?? ""), let d = Schedule.next(w, after: Date(timeIntervalSince1970: Double(arg(3) ?? "") ?? 0)) else { return "error" }
+                return Schedule.say(d)
+            case "tick": state.scheduleTick(now: Date(timeIntervalSince1970: Double(arg(2) ?? "") ?? 0)); return state.scheduleList // QA: as if it were this time
+            default: return state.scheduleList
+            }
+        case "cost": // cost [days, or all] [session|project|day]: what Claude sessions cost, the total first
+            let by = arg(2) ?? "session"
+            guard ["session", "project", "day"].contains(by) else { return "error: cost by session, project or day" }
+            return state.costs.table(days: arg(1) == "all" ? nil : max(1, Int(arg(1) ?? "") ?? 1), by: by)
         case "usage": // usage [hold N|off] | usage release | usage workspaces | usage tick
             switch arg(1) ?? "" {
             case "hold":

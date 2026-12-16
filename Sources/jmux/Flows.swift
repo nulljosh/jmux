@@ -569,9 +569,31 @@ extension AppDelegate {
         }
         func next(_ i: Int) {
             guard i < paths.count else { return finish() }
+            record(i) { video in run(i, video) }
+        }
+        // --video: only flows that use the simulator have a screen to record.
+        let filming = env["JMUX_VIDEO"] ?? ""
+        func record(_ i: Int, then: @escaping (FlowVideo?) -> Void) {
+            let text = (try? String(contentsOfFile: paths[i], encoding: .utf8)) ?? ""
+            guard !filming.isEmpty, !out.isEmpty, text.range(of: #"(?m)^\s*(jmux\s+)?(sim|include)\s"#, options: .regularExpression) != nil else { return then(nil) }
+            simCommand(["sim", "device", "", pane]) { r in
+                guard !r.hasPrefix("error"), let u = r.split(separator: "\t").first.map(String.init) else { return then(nil) }
+                let slug = label.lowercased().split { !($0.isLetter || $0.isNumber) }.joined(separator: "-")
+                let dir = ((out as NSString).appendingPathComponent("videos") as NSString).appendingPathComponent(slug)
+                let file = String(format: "%02d-", i + 1) + ((paths[i] as NSString).lastPathComponent as NSString).deletingPathExtension + ".mp4"
+                var video: FlowVideo?
+                video = FlowVideo(device: u, to: (dir as NSString).appendingPathComponent(file)) { then(video) }
+                if video == nil { then(nil) }
+            }
+        }
+        func run(_ i: Int, _ video: FlowVideo?) {
             let t0 = Date(), name = rel(paths[i])
             flowRun(paths[i], pane: pane, env: env) { [weak self] r in
                 guard self != nil else { return }
+                let onward = {
+                    guard let video else { return next(i + 1) }
+                    video.stop(keep: filming != "failed" || cases.last?.failure != nil) { if let v = $0 { lines.append("    video: " + v) }; next(i + 1) }
+                }
                 var r = r
                 let rows = r.components(separatedBy: "\n")
                 let last = rows.last ?? ""
@@ -608,10 +630,10 @@ extension AppDelegate {
                     cases.append(c)
                 }
                 // For the device matrix's contact sheet: the screen each flow ended on.
-                guard !shots.isEmpty, let self else { return next(i + 1) }
+                guard !shots.isEmpty, let self else { return onward() }
                 try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
                 let png = (shots as NSString).appendingPathComponent(String(format: "%02d-", i + 1) + ((name as NSString).lastPathComponent as NSString).deletingPathExtension + ".png")
-                self.simCommand(["sim", "shot", png, pane]) { _ in next(i + 1) }
+                self.simCommand(["sim", "shot", png, pane]) { _ in onward() }
             }
         }
         next(0)

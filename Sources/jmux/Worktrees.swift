@@ -49,7 +49,7 @@ extension AppState {
         return s.isEmpty ? nil : s
     }
 
-    func newWorktree(branch: String, from dir: String, command: String? = nil) -> Result<Workspace, Failure> {
+    func newWorktree(branch: String, from dir: String, command: String? = nil, select: Bool = true) -> Result<Workspace, Failure> {
         let b = branch.trimmingCharacters(in: .whitespaces)
         guard !b.isEmpty else { return .failure(Failure(message: "give a branch name")) }
         guard let top = Self.run("/usr/bin/git", ["-C", dir, "rev-parse", "--show-toplevel"])?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -69,7 +69,7 @@ extension AppState {
             // In the pane, where you can see it. The agent starts after it either way: a failed setup is something it can fix.
             if let s = Self.worktreeSetup(top) { first = command.map { "\(s); \($0)" } ?? s }
         }
-        let ws = newWorkspace(cwd: path, name: b, command: first)
+        let ws = newWorkspace(cwd: path, name: b, command: first, select: select)
         ws.group = repo
         arrange()
         return .success(ws)

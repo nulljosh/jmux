@@ -22,7 +22,7 @@ jobs:
           xcodebuild -project ios/jmux-ios.xcodeproj -target jmux -sdk iphonesimulator -configuration Debug SYMROOT="$PWD/build/ios-sym" CODE_SIGNING_ALLOWED=NO build -quiet
           xcrun simctl install "$UDID" build/ios-sym/Debug-iphonesimulator/jmux.app
           xcrun simctl launch "$UDID" com.jaybulb.jmux.ios
-      - run: bin/jmux test ios/flows --junit flows.xml
+      - run: bin/jmux test ios/flows --junit flows.xml --video
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: flows, path: "flows.xml\njmux-results\nios/flows", if-no-files-found: ignore}
