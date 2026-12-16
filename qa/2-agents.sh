@@ -508,7 +508,7 @@ check "merging a task that isn't done is refused" "$($CLI tasks merge 3)" "^erro
 check "the run's events reach automations" "$($CLI events --once --since $EH | cut -f2 | grep -E '^task-' | sort -u | tr '\n' ' ')" "^task-conflict task-discarded task-done task-merged task-started $"
 $CLI tasks merge 4 >/dev/null
 printf -- '- [ ] write the notes\n- [ ] tidy up\n' > "$TR/NEXT.md"
-check "a supervisor gets told how to run the rest" "$($CLI tasks start "$TR/NEXT.md" --agent "sleep 3; echo" --max 1 --supervisor | cut -f2 | tr '\n' ' ')" "^running queued $"
+check "a supervisor gets told how to run the rest" "$($CLI tasks start "$TR/NEXT.md" --agent "sleep 600; echo" --max 1 --supervisor | cut -f2 | tr '\n' ' ')" "^running queued $"
 check "stop drops what hasn't started" "$($CLI tasks stop)" "^stopped	1 queued dropped$"
 SV=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='Supervisor'][0])")
 i=0; until $CLI read "$SV" | tr -d '\n' | grep -q "You are supervising" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
