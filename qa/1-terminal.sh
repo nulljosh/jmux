@@ -516,6 +516,27 @@ $CLI select "$($CLI list | grep -n feat-cp | cut -d: -f1)" >/dev/null; $CLI work
 rm -rf "$DIR/repo/node_modules" "$DIR/repo/.env" "$DIR/repo/loose.txt" "$DIR/cfg/jmux/config"; [ -f "$DIR/cfg.keep" ] && mv "$DIR/cfg.keep" "$DIR/cfg/jmux/config"
 check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$WN"
 
+# Worktrees whose branch is merged: one merge commit, one squash merge, one still going, one brand new, one with changes
+CR="$DIR/repo"; CW="$DIR/repo-worktrees"; HERE=$PWD; CG="git -c user.name=qa -c user.email=qa@localhost"
+for b in cl-merged cl-squash cl-open cl-new cl-dirty; do $CLI worktree $b "$CR" >/dev/null; done; sleep 2
+for b in cl-merged cl-squash cl-open cl-dirty; do echo $b > "$CW/$b/$b.txt"; git -C "$CW/$b" add $b.txt; (cd "$CW/$b" && $CG commit -qm $b); done
+for b in cl-merged cl-dirty; do (cd "$CR" && $CG merge -q --no-ff -m "merge $b" $b); done
+echo more > "$CW/cl-dirty/notes.txt"
+printf '#!/bin/sh\ncase "$*" in *"--head cl-squash "*) echo "%s 7" ;; *"--head cl-open "*) echo "0000000 8" ;; esac\n' "$(git -C "$CR" rev-parse cl-squash)" > "$DIR/gh-merged"; chmod +x "$DIR/gh-merged"
+clean() { (cd "$CR" && JMUX_GH="$DIR/gh-merged" "$HERE/$CLI" worktree clean "$@"); }
+check "worktree clean -n only lists the merged ones" "$(clean -n | grep '^would' | cut -f2 | sort | tr '\n' ' ')|$(test -d "$CW/cl-merged" && echo there)" "^cl-dirty cl-merged cl-squash |there$"
+$CLI agent working "$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w.get('branch')=='cl-merged'][0])")" >/dev/null
+check "...an agent at work keeps its worktree" "$(clean | grep cl-merged)" "^kept.*something is running there$"
+check "...the squash-merged one went, by its pull request" "$(test -d "$CW/cl-squash" && echo still || echo gone)|$($CLI list | grep -c cl-squash)" "^gone|0$"
+$CLI agent idle "$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w.get('branch')=='cl-merged'][0])")" >/dev/null
+CO=$(clean)
+check "worktree clean removes a merged one and closes its workspace" "$(printf '%s' "$CO" | grep cl-merged | cut -f1)|$(test -d "$CW/cl-merged" && echo still || echo gone)|$($CLI list | grep -c cl-merged)" "^removed|gone|0$"
+check "...keeps uncommitted changes" "$(printf '%s' "$CO" | grep cl-dirty)|$(cat "$CW/cl-dirty/notes.txt")" "^kept.*uncommitted changes|more$"
+check "...keeps unmerged and brand new ones" "$(printf '%s' "$CO" | grep 'not merged' | cut -f2 | sort | tr '\n' ' ')" "^cl-new cl-open $"
+check "...and keeps every branch" "$(git -C "$CR" branch --list 'cl-*' | wc -l | tr -d ' ')" "^5$"
+for b in cl-open cl-new cl-dirty; do $CLI close --workspace $b --force >/dev/null; git -C "$CR" worktree remove --force "$CW/$b"; done
+check "back to where we were after the clean" "$($CLI list | wc -l | tr -d ' ')" "$WN"
+
 # From a GitHub issue to an agent (43.0)
 printf '#!/bin/sh\ncase "$*" in "issue view 12 "*) echo "Crash on launch; \\$(touch %s/pwned) '"'"'x'"'"' é" ;; "issue list"*) echo "12 OPEN Crash" ;; *) echo "no such issue" >&2; exit 1 ;; esac\n' "$DIR" > "$DIR/gh-issue"; chmod +x "$DIR/gh-issue"
 printf '#!/bin/sh\necho "AGENT[$1]"; sleep 60\n' > "$DIR/issue-agent"; chmod +x "$DIR/issue-agent"

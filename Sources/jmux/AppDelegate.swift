@@ -367,6 +367,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ?? state.workspaces.first { $0.id.uuidString == id || $0.displayName == id })
             guard let ws else { return "error: no workspace" }
             return state.removeWorktree(ws)
+        case "worktree-clean": // worktree-clean <path>: for `jmux worktree clean`, which decides what's merged
+            return state.cleanWorktree(at: arg(1) ?? "")
         case "pin", "color", "group": // pin on|off|toggle [ws] · color <name|none> [ws] · group <name|""> [ws]
             let id = arg(2) ?? ""
             let ws = id.isEmpty ? state.selected : (Int(id).flatMap { state.workspaces.indices.contains($0 - 1) ? state.workspaces[$0 - 1] : nil }

@@ -65,6 +65,7 @@ notify-after = 30            # a command that runs this many seconds rings when 
 - **Browse files.** `jmux files`, or ⌥⌘O, opens the folder in a pane: folders first, git state beside each name, and a filter at the top. Click a folder to go in, or a file to preview it.
 - **How long, and on what.** The sidebar shows how long an agent has been working, idle or waiting on you. `jmux agents` lists every agent with its last event, the ones that need you first and the longest wait on top. `jmux list --json` has the same as `agentSeconds` and `event`.
 - **Worktrees that start ready.** A new worktree gets a copy of the repo's `node_modules`. The copies share disk space until a file changes, and each agent can change its own without touching the rest. `worktree-copy = node_modules, .env` adds other files git ignores; `worktree-copy = off` turns it off.
+- **Worktrees that clean up.** Merging or discarding a task removes its worktree. For branches you merged yourself, `jmux worktree clean` removes the worktrees, squash-merged pull requests included (that part needs `gh`), and closes their workspaces. It keeps the branch, and keeps any worktree with uncommitted changes or something still running. Files git ignores go with the folder. `jmux worktree clean -n` only lists them. Thanks to u/dawedev on r/SideProject, who asked where the old ones go.
 - **From issue to agent.** `jmux issue 12` makes a branch and worktree named after the GitHub issue and starts an agent that reads it, fixes it and commits. It does not push. `jmux issues` lists the open ones. It needs the `gh` command, and `tasks-agent` or `--agent` picks the agent.
 - **Wait for words.** `jmux wait api --text "ready on"` returns when that text shows up in a pane, and prints the line. An agent can start a server in one pane and carry on the moment it is up. `--timeout` gives up.
 - **Saved layouts.** `jmux layout save web` keeps a workspace's splits, sizes, tabs, folders and web pages. `jmux layout open web ~/code/shop` opens the same shape over another folder. They are JSON files in `~/.config/jmux/layouts`.
@@ -118,6 +119,7 @@ jmux review                                   # the uncommitted diff beside the 
 jmux preview README.md                        # markdown, images or any text file, refreshed on save
 jmux issue 12                                # a worktree with an agent on that GitHub issue (jmux issues lists them)
 jmux worktree feature-x --cmd claude          # a workspace on its own git worktree (jmux worktree remove)
+jmux worktree clean                          # remove the worktrees whose branch is merged (-n only lists them)
 jmux pin; jmux color teal; jmux group api     # keep it on top, colour its badge, group it
 jmux unpin; jmux colour none                   # and undo it (color and colour both work)
 jmux select 2; jmux rename "auth refactor"    # switch to workspace 2; rename the current one
