@@ -498,9 +498,9 @@ $CLI agent idle "$RVW" >/dev/null; $CLI resume-cmd "echo hello-again" "$RVW" >/d
 $CLI send "sleep 300\n" "$RVW" >/dev/null; $CLI select 1 >/dev/null
 printf 'hibernate-after = 0.02\n' >> "$DIR/cfg/jmux/config"; sleep 6.5
 check "hibernate-after puts an agent out of sight to sleep" "$(pjson)" "True Asleep"
-sed -i '' '/^hibernate-after/d' "$DIR/cfg/jmux/config"; $CLI wake "$RVW" >/dev/null; $CLI select rvb >/dev/null
+sed -i '' '/^hibernate-after/d' "$DIR/cfg/jmux/config"; $CLI wake "$RVW" >/dev/null; $CLI select rvb >/dev/null; sleep 0.8  # the woken command ends, and takes its agent with it
 # How long, and the last event (41.0)
-$CLI agent working "$RVW" >/dev/null; $CLI notify Claude "Run make deploy?" "$RVW" >/dev/null; $CLI agent blocked "$RVW" >/dev/null; sleep 2.2
+$CLI agent working "$RVW" >/dev/null; JMUX_PANE_ID=$RVW $CLI notify Claude "Run make deploy?" >/dev/null; $CLI agent blocked "$RVW" >/dev/null; sleep 2.2
 since() { $CLI list --json | python3 -c "import json,sys; p=[p for w in json.load(sys.stdin) for p in w['panes'] if p['id']=='$RVW'][0]; print(p.get('agent'), p.get('agentSeconds',-1)>=2, p.get('event'))"; }
 check "list --json says how long an agent has waited, and on what" "$(since)" "^blocked True Run make deploy?$"
 check "jmux agents puts the one that needs you first" "$($CLI agents | head -1)" "^Needs you  *now .*Run make deploy?$"
