@@ -182,6 +182,7 @@ enum Runner {
             let lang = languages[ext].map { "\($0) files need " } ?? ".\(ext) files need "
             return .failure(SimError(lang + tools.joined(separator: " or ") + hint))
         }
+        if let t = Pack.runner(ext) ?? Pack.runner(rawExt) { return .success(.shell(fill(t))) }
         // A shebang says what to run it with.
         if let h = try? FileHandle(forReadingFrom: URL(fileURLWithPath: file)), let d = try? h.read(upToCount: 256),
            let s = String(data: d, encoding: .utf8), s.hasPrefix("#!") {

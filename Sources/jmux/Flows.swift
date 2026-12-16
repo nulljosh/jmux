@@ -50,13 +50,16 @@ enum Flow {
 
     static func expand(_ path: String, env: [String: String], keychain: (String) -> Result<String, SimError>) -> Result<Script, SimError> {
         var script = Script(), vars: [String: String] = [:]
+        var pack = Pack.owner(path)   // inside a pack's flow: no Keychain, no environment, no files outside the pack
         func fill(_ w: String) -> Result<String, SimError> {
             var out = "", rest = Substring(w)
             while let r = rest.range(of: "${") {
                 out += rest[..<r.lowerBound]
                 guard let close = rest[r.upperBound...].firstIndex(of: "}") else { return .failure(SimError("a ${ isn't closed")) }
                 let name = String(rest[r.upperBound..<close])
-                guard let v = vars[name] ?? env[name] else { return .failure(SimError("${\(name)} isn't set (set \(name) <value> in the flow, or export \(name))")) }
+                guard let v = vars[name] ?? (pack == nil ? env[name] : nil) else {
+                    return .failure(SimError(pack == nil ? "${\(name)} isn't set (set \(name) <value> in the flow, or export \(name))" : "${\(name)} isn't set: a pack's flow sees only what you give it, include … \(name)=<value>"))
+                }
                 out += v; rest = rest[rest.index(after: close)...]
             }
             return .success(out + rest)
@@ -90,16 +93,17 @@ enum Flow {
                     guard w.count == 3, w[1].range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return fail("set <NAME> <value>") }
                     switch fill(w[2]) { case .failure(let e): return fail(e.message); case .success(let v): vars[w[1]] = v }
                 case "secret":
+                    if pack != nil { return fail("a pack's flow can't read your Keychain: read it in your own flow and pass it on, NAME=${NAME}") }
                     guard w.count == 3, w[1].range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return fail("secret <NAME> <Keychain item>") }
                     switch keychain(w[2]) {
                     case .failure(let e): return fail(e.message)
                     case .success(let v): vars[w[1]] = v; if !v.isEmpty { script.secrets.append(v) }
                     }
                 case "include":
-                    guard w.count > 1 else { return fail("include <file.flow, or a name in flows/shared> [NAME=value ...]") }
+                    guard w.count > 1 else { return fail("include <file.flow, a name in flows/shared, or pack/flow> [NAME=value ...]") }
                     guard depth < 8 else { return fail("includes go more than 8 deep") }
                     let f: String
-                    switch fill(w[1]) { case .failure(let e): return fail(e.message); case .success(let v): f = shared(v, from: base) ?? (v.hasPrefix("/") ? v : (base as NSString).appendingPathComponent(v)) }
+                    switch fill(w[1]) { case .failure(let e): return fail(e.message); case .success(let v): f = shared(v, from: base) ?? (FileManager.default.fileExists(atPath: (base as NSString).appendingPathComponent(v)) ? nil : Pack.flow(v)) ?? (v.hasPrefix("/") ? v : (base as NSString).appendingPathComponent(v)) }
                     guard FileManager.default.fileExists(atPath: f) else { return fail("no flow at \(w[1])") }
                     // Values given here are for the included flow alone.
                     var before: [(String, String?)] = []
@@ -108,7 +112,11 @@ enum Flow {
                         guard kv.count == 2, kv[0].range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return fail("include \(w[1]): \(a) isn't NAME=value") }
                         switch fill(kv[1]) { case .failure(let e): return fail(e.message); case .success(let v): before.append((kv[0], vars[kv[0]])); vars[kv[0]] = v }
                     }
+                    let outside = pack, all = vars
+                    if let p = pack, Pack.owner(f) != p { return fail("include \(w[1]): a pack's flow includes its own flows only") }
+                    if outside == nil, let p = Pack.owner(f) { pack = p; vars = vars.filter { kv in before.contains { $0.0 == kv.key } } }
                     if let e = read(f, top: at, depth: depth + 1) { return top == nil ? e : fail(e.message) }
+                    if outside == nil, pack != nil { pack = nil; vars = all }
                     for (k, v) in before.reversed() { vars[k] = v }
                 case "repeat":
                     guard w.count == 2, let n = Int(w[1]), (1...100).contains(n) else { return fail("repeat <1 to 100>, then the steps, then end") }

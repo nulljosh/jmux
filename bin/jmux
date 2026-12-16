@@ -562,6 +562,46 @@ case "$cmd" in
     esac ;;
   plugins) # jmux plugins [show [ws] | run [name] [ws] | do <plugin> <n> [ws] | new <name> | dir]
     req plugins "$@" ;;
+  pack|packs) # jmux pack [list | search [words] | add <what> [--yes] | remove <name> | update [name] [--yes] | back <name> | show <what> | new|check|sign|submit <folder> | window]
+    sub=${1:-list}; [ $# -gt 0 ] && shift
+    yes=""; newkey=""; what=""
+    for x in "$@"; do case "$x" in --yes|-y) yes=1 ;; --new-key) newkey=new-key ;; -*) echo "error: jmux pack doesn't know $x" >&2; exit 2 ;; *) what="$what${what:+ }$x" ;; esac; done
+    where() { case "$1" in ''|*/*|.|..) ;; *) [ ! -d "$1" ] || { (cd "$1" && pwd); return; } ;; esac; if [ -d "${1:-.}" ]; then (cd "${1:-.}" && pwd); else echo "$1"; fi; }
+    say() { case "$1" in error*) echo "$1" >&2; exit 1 ;; *) echo "$1" ;; esac; }
+    take() { # <source>: what it would run, then your yes
+      r=$(req pack stage "$1"); case "$r" in error*|'') echo "${r:-error: jmux is not running}" >&2; return 1 ;; esac
+      id=$(printf '%s\n' "$r" | sed -n 1p | cut -f1); printf '%s\n' "$r" | sed 1d
+      [ "$(printf '%s\n' "$r" | sed -n 1p | cut -f4)" = new ] || return 0
+      echo
+      if [ -z "$yes" ]; then
+        if [ -t 0 ]; then printf 'Install it? [y/N] '; read -r a; case "$a" in y|Y|yes) ;; *) echo "Nothing installed."; return 0 ;; esac
+        else echo "Nothing installed yet. Install exactly this: jmux pack install $id"; return 0; fi
+      fi
+      r=$(req pack install "$id" "$newkey"); case "$r" in error*) echo "$r" >&2; return 1 ;; *) echo "$r" ;; esac
+    }
+    case "$sub" in
+      list) r=$(req pack list); [ -n "$r" ] || { echo "no packs yet (jmux pack search)"; exit 0; }
+        printf '%s\n' "$r" | awk -F'\t' '{ printf "%-18s %-8s %-34s %s%s\n", $1, $2, $3, $4, ($5 == "" ? "" : "  signed by " $5) }' ;;
+      search) r=$(req pack search "$what"); case "$r" in error*) say "$r" ;; '') echo "none: nothing in the catalog for \"$what\"" ;; *) printf '%s\n' "$r" | awk -F'\t' '{ printf "%-18s %-8s %s (%s)%s\n", $1, $2, $3, $4, ($5 == "" ? "" : "  " $5) }' ;; esac ;;
+      add) [ -n "$what" ] || { echo "usage: jmux pack add <name | owner/repo[@tag] | folder> [--yes]" >&2; exit 2; }; take "$(where "$what")" ;;
+      show) [ -n "$what" ] || { echo "usage: jmux pack show <name | owner/repo[@tag] | folder>" >&2; exit 2; }
+        r=$(req pack stage "$(where "$what")"); case "$r" in error*) say "$r" ;; *) printf '%s\n' "$r" | sed 1d ;; esac ;;
+      install) say "$(req pack install "$what" "$newkey")" ;;
+      remove|rm) say "$(req pack remove "$what")" ;;
+      back) say "$(req pack back "$what")" ;;
+      update|updates) r=$(req pack updates); case "$r" in error*) say "$r" ;; esac
+        [ -z "$what" ] || r=$(printf '%s\n' "$r" | awk -F'\t' -v n="$what" '$1 == n'); [ -n "$r" ] || { echo "nothing newer"; exit 0; }
+        printf '%s\n' "$r" | awk -F'\t' '{ print $1 ": " $2 " to " $3 }'; [ -n "$what$yes" ] || { echo "Update one: jmux pack update <name>, or all: --yes"; exit 0; }
+        bad=0; for s in $(printf '%s\n' "$r" | cut -f4 | tr ' ' '\001'); do echo; take "$(printf '%s' "$s" | tr '\001' ' ')" || bad=1; done; exit $bad ;;
+      new) case "$what" in ''|*/) echo "usage: jmux pack new <name>" >&2; exit 2 ;; /*) ;; *) what="$PWD/$what" ;; esac; say "$(req pack new "$what")" ;;
+      check|sign) say "$(req pack "$sub" "$(where "$what")")" ;;
+      submit) d=$(where "$what"); r=$(req pack check "$d"); case "$r" in error*) say "$r" ;; *", not signed") echo "error: sign it first: jmux pack sign" >&2; exit 1 ;; esac
+        u=$(git -C "$d" remote get-url origin 2>/dev/null | sed -E 's#^(git@github.com:|https://github.com/)##; s#\.git$##'); case "$u" in */*) ;; *) echo "error: the catalog takes packs from a public GitHub repo, and $d has none as its origin" >&2; exit 1 ;; esac
+        echo "Ask for it to be listed: https://github.com/nulljosh/jmux/issues/new?title=Pack:%20$(basename "$u")"; echo "with this:"
+        req pack entry "$d" "https://codeload.github.com/$u/tar.gz/$(git -C "$d" rev-parse HEAD)" ;;
+      window) say "$(req pack window)" ;;
+      *) echo "usage: jmux pack [list | search [words] | add <name | owner/repo[@tag] | folder> | show <what> | remove <name> | update [name] | back <name> | new | check | sign | submit | window]" >&2; exit 2 ;;
+    esac ;;
   cloud)   # jmux cloud setup [--macs 2] [--build "cmd"]: the workflow behind jmux test --cloud
     case "${1:-}" in setup) shift; cloud_setup "$@" ;; *) echo "usage: jmux cloud setup [--macs 2] [--build \"./build.sh\"] [--flows flows], then: jmux test --cloud" >&2; exit 2 ;; esac ;;
   runs)    # jmux runs [--all] | show [N] | flaky [--days 30] | compare [A B] | report [N] [--pr] | open [N] | window
@@ -1259,6 +1299,10 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux side add lazygit --follow  a TUI on the right, one per workspace in its folder (⌥⌘B shows and hides it)
   jmux side [list|select N|remove N]   what's in the side panel; switch; take one out
   jmux plugins new todo         a starter plugin: a script whose first line is a badge on each workspace's row
+  jmux pack search [words]      plugins, themes, runners and flows other people made, from the catalog
+  jmux pack add <what>          a pack by name, owner/repo[@tag] or folder: shows what it would run, then asks
+  jmux pack [list|update|back|remove|show|window]   the packs you have
+  jmux pack new <name>          start one of your own: then check, sign, submit
   jmux plugins [show|run|do]   what's installed; one row's badges and actions; run again now; do action N
   jmux fleet add <link>         another Mac's agents in this sidebar (its Settings → iPhone → Copy Link)
   jmux fleet [machines]        every agent on every Mac: machine, workspace, state, pane, status

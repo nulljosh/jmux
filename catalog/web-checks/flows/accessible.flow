@@ -1,0 +1,7 @@
+# The basics a screen reader needs: the language, one main heading, and words for every picture.
+#   include web-checks/accessible URL=http://localhost:3000
+browser open ${URL}
+browser expect count "html[lang]" 1
+browser expect count h1 1
+browser expect count "img:not([alt])" 0
+browser expect count "button:empty:not([aria-label])" 0

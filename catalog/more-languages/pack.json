@@ -1,0 +1,15 @@
+{
+  "name": "more-languages",
+  "version": "1.0.0",
+  "about": "Run Gleam, Odin, Janet, Fennel, Raku and Typst files with jmux run",
+  "by": "jmux",
+  "jmux": "90.0.0",
+  "runners": {
+    ".gleam": "gleam run -m $name",
+    ".odin": "odin run $file -file",
+    ".janet": "janet $file",
+    ".fnl": "fennel $file",
+    ".raku": "raku $file",
+    ".typ": "typst compile $file $out.pdf && open $out.pdf"
+  }
+}

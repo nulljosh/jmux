@@ -35,7 +35,7 @@ final class PluginHost {
 
     private(set) var plugins: [Plugin] = []
     var records: [String: Record] = [:]   // "plugin|workspace id"
-    private var dirStamp: Date?
+    private var dirStamp: [Date]?
     private var waiters: [(Set<String>, () -> Void)] = []
 
     static var dir: String { (ConfigFile.path as NSString).deletingLastPathComponent + "/plugins" }
@@ -55,18 +55,23 @@ final class PluginHost {
     /// Re-read the folder when it changes.
     func scan(force: Bool = false) -> Bool {
         let fm = FileManager.default
-        let stamp = (try? fm.attributesOfItem(atPath: Self.dir))?[.modificationDate] as? Date
+        // Yours, and the installed packs' (installing one changes the packs folder).
+        let stamp = [Self.dir, Pack.root].compactMap { (try? fm.attributesOfItem(atPath: $0))?[.modificationDate] as? Date }
         guard force || stamp != dirStamp else { return false }
         dirStamp = stamp
-        let files = ((try? fm.contentsOfDirectory(atPath: Self.dir)) ?? []).sorted()
-        let found: [Plugin] = files.compactMap { f in
+        let files = ([Self.dir] + Pack.folders("plugins")).flatMap { d in ((try? fm.contentsOfDirectory(atPath: d)) ?? []).sorted().map { (d, $0) } }
+        var taken = Set<String>()   // two with one name: yours is the one that runs
+        let found: [Plugin] = files.compactMap { d, f in
             guard !f.hasPrefix("."), !f.hasSuffix("~") else { return nil }
-            let path = Self.dir + "/" + f
+            let path = d + "/" + f
             var dir: ObjCBool = false
             guard fm.fileExists(atPath: path, isDirectory: &dir), !dir.boolValue else { return nil }
             let exec = fm.isExecutableFile(atPath: path)
             guard exec || f.hasSuffix(".sh") else { return nil }
-            return Plugin(name: String(f.split(separator: ".").first ?? Substring(f)), path: path, every: Self.every(f), shell: !exec)
+            let name = String(f.split(separator: ".").first ?? Substring(f))
+            guard d == Self.dir || !taken.contains(name) else { return nil }
+            taken.insert(name)
+            return Plugin(name: name, path: path, every: Self.every(f), shell: !exec)
         }
         guard found != plugins else { return false }
         plugins = found

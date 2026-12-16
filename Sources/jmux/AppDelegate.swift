@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var vaultWindow: VaultWindowController?
     var tasksWindow: NSWindow?
     var runsWindow: NSWindow?
+    var packsWindow: NSWindow?
     var fleetWindow: FleetPaneWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
@@ -39,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             else if f.first == "overlaps" { self.state.findOverlaps { reply($0.map { "\($0.file)\t\($0.names.joined(separator: ", "))" }.joined(separator: "\n")) } }
             else if f.first == "fleet" { self.fleetCommand(f, reply: reply) }
             else if f.first == "plugins" { self.pluginsCommand(f, reply: reply) }
+            else if f.first == "pack" { self.packCommand(f, reply: reply) }
             else if f.first == "sim" { self.simCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
             else if f.first == "mac" { self.macCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
             else if f.first == "flow" { self.flowCommand(f, reply: reply) }
@@ -59,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         server.start()
         // The iPhone app: same commands, through the remote allowlist.
         RemoteServer.shared.supportDir = state.supportDir
+        Pack.supportDir = state.supportDir.path
         RemoteServer.shared.handler = { [weak self] f, reply in
             guard let self else { return reply("error") }
             reply(self.handle(f))
@@ -588,6 +591,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             if arg(2) == "tasks", AppState.qa { showTasks(nil); target = tasksWindow }
             if arg(2) == "runs", AppState.qa { showRuns(nil); target = runsWindow }
+            if arg(2) == "packs", AppState.qa { showPacks(nil); target = packsWindow }
             guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
@@ -898,6 +902,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
         win.addItem(item("All Tasks", #selector(showTasks(_:)), "k", [.command, .option]))
         win.addItem(item("Test Runs", #selector(showRuns(_:)), "r", [.command, .option]))
+        win.addItem(item("Packs", #selector(showPacks(_:)), "p", [.command, .option]))
         win.addItem(item("Session Vault…", #selector(showVault(_:)), "j", [.command, .shift]))
         win.addItem(item("Record Pane", #selector(recordPane(_:))))
         win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))

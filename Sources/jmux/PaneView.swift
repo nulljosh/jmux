@@ -579,7 +579,7 @@ enum Theme {
         let home = Home.path
         let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? "\(home)/.config"
         return ["\(xdg)/ghostty/themes", "\(xdg)/jmux/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
-                "\(home)/Applications/Ghostty.app/Contents/Resources/ghostty/themes", Bundle.main.resourceURL?.appendingPathComponent("themes").path ?? ""]
+                "\(home)/Applications/Ghostty.app/Contents/Resources/ghostty/themes", Bundle.main.resourceURL?.appendingPathComponent("themes").path ?? ""] + Pack.folders("themes")
     }
 
     /// A theme's background, foreground and palette, for the gallery's swatches.

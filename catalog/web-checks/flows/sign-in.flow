@@ -1,0 +1,8 @@
+# Sign in and wait for what comes after. From your flow:
+#   secret PASSWORD my-site-password
+#   include web-checks/sign-in URL=http://localhost:3000/login EMAIL=me@example.com PASSWORD=${PASSWORD} BUTTON="Sign in" THEN=Dashboard
+browser open ${URL}
+browser fill Email ${EMAIL}
+browser fill Password ${PASSWORD}
+browser click ${BUTTON}
+browser wait text ${THEN}

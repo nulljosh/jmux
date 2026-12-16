@@ -137,6 +137,16 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 78.0.0 | `jmux runs compare`: what broke, what's fixed, what got slower | done |
 | 79.0.0 | Window → Test Runs | done |
 | 80.0.0 | `jmux runs report --pr`, and the same as the job summary on GitHub | done |
+| 81.0.0 | A pack is a folder with a `pack.json`: `jmux pack add ./my-pack` | done |
+| 82.0.0 | `jmux pack add owner/repo@tag` | done |
+| 83.0.0 | The review: what runs by itself, what runs when asked, then your yes | done |
+| 84.0.0 | Themes in packs, colours only | done |
+| 85.0.0 | Runners in packs | done |
+| 86.0.0 | `include web-checks/sign-in URL=…`, without your Keychain or environment | done |
+| 87.0.0 | `jmux pack sign`; an update needs the same signature | done |
+| 88.0.0 | `jmux pack search`, and five packs to start | done |
+| 89.0.0 | `jmux pack update` and `jmux pack back` | done |
+| 90.0.0 | Window → Packs; `jmux pack new`, `check` and `submit` | done |
 
 ## Toward v100 (big bets)
 
@@ -180,7 +190,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 - ~~**51 to 60, supervisor 2:** agents you can leave alone: spending limits, checks, retries, order, races, a bench, scores, a report and a window.~~ Shipped in 60.0.0.
 - ~~**61 to 70, teams:** share a workspace or a project, comment, hand a branch over, hear about two agents in one file, settings and flows that live in the repo, a standup.~~ Shipped in 70.0.0.
 - ~~**71 to 80, runs in the cloud:** flows on GitHub's Macs, a history with video, flaky flows, only what a diff touches.~~ Shipped in 80.0.0. Linux was left out: jmux is a Mac app.
-- **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.
+- ~~**81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs, installed with one command.~~ Shipped in 90.0.0.
 - **91 to 100, issue to App Store:** an agent takes an issue, reproduces it with a flow, fixes it, passes the device matrix, refreshes screenshots and opens the pull request, with a person approving three gates (plan, diff, release). That loop working end to end on a real app is v100.
 
 **At v100, the book.** Joshua asked for it on 2026-12-16: a book about jmux, built like Joshua Tree's (`docs/book/` there: a preface, a numbered chapter per part of the app, drawn figures, and a script that makes the finished book from the Markdown and fails when a major release has no chapter). `docs/dev/versions.md`, due at v50, is its source for what each version added.

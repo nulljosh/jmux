@@ -54,7 +54,7 @@ enum ConfigFile {
         let bundled: String = Bundle.main.resourceURL?.appendingPathComponent("themes").path ?? ""
         let dirs: [String] = [bundled, "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
                               Home.path + "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
-                              Home.path + "/.config/ghostty/themes"]
+                              Home.path + "/.config/ghostty/themes", (path as NSString).deletingLastPathComponent + "/themes"] + Pack.folders("themes")
         var names = Set<String>()
         for d in dirs where !d.isEmpty {
             for f in (try? FileManager.default.contentsOfDirectory(atPath: d)) ?? [] where !f.hasPrefix(".") { names.insert(f) }

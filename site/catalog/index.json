@@ -1,0 +1,54 @@
+{
+    "packs": [
+        {
+            "about": "Three themes in cool greys and clear colours: Harbour, Fir and Daylight",
+            "by": "jmux",
+            "has": "3 themes",
+            "hash": "816b49ba7b126556323cfcdeb7319b455718ad29285b872956ea62a3f1813a48",
+            "key": "fqhJijm4qKQa+6JIi9Bi+P1NU3xGUwZT/0ZFv+dU6Ug=",
+            "name": "cool-colors",
+            "url": "https://jmux.jaybulb.com/catalog/cool-colors-1.0.0.tar.gz",
+            "version": "1.0.0"
+        },
+        {
+            "about": "The last GitHub Actions run of the branch, with a button to run it again",
+            "by": "jmux",
+            "has": "1 plugin",
+            "hash": "57caa95c38cce9656af336855085e942bf5f8a6abf0f604165dee2700782fad1",
+            "key": "fqhJijm4qKQa+6JIi9Bi+P1NU3xGUwZT/0ZFv+dU6Ug=",
+            "name": "github-checks",
+            "url": "https://jmux.jaybulb.com/catalog/github-checks-1.0.0.tar.gz",
+            "version": "1.0.0"
+        },
+        {
+            "about": "Run Gleam, Odin, Janet, Fennel, Raku and Typst files with jmux run",
+            "by": "jmux",
+            "has": "6 runners",
+            "hash": "ff49f99853042c5e8b6230fcf5a5211cf25458a2fbde22767f231ecef09299ea",
+            "key": "fqhJijm4qKQa+6JIi9Bi+P1NU3xGUwZT/0ZFv+dU6Ug=",
+            "name": "more-languages",
+            "url": "https://jmux.jaybulb.com/catalog/more-languages-1.0.0.tar.gz",
+            "version": "1.0.0"
+        },
+        {
+            "about": "To-dos, stashes and how far behind main a branch is, on each row",
+            "by": "jmux",
+            "has": "3 plugins",
+            "hash": "ef3b1206f3fe63d1398ae45ccd6fa6857db039cb6b68e5d4e570f10f9c81340f",
+            "key": "fqhJijm4qKQa+6JIi9Bi+P1NU3xGUwZT/0ZFv+dU6Ug=",
+            "name": "repo-badges",
+            "url": "https://jmux.jaybulb.com/catalog/repo-badges-1.0.0.tar.gz",
+            "version": "1.0.0"
+        },
+        {
+            "about": "Flows most websites need: sign in, a share card, and the accessibility basics",
+            "by": "jmux",
+            "has": "3 flows",
+            "hash": "84e0ceafdc3bda388d940ff85add95730a4c48f4c7f086c8e5d864ba612c3617",
+            "key": "fqhJijm4qKQa+6JIi9Bi+P1NU3xGUwZT/0ZFv+dU6Ug=",
+            "name": "web-checks",
+            "url": "https://jmux.jaybulb.com/catalog/web-checks-1.0.0.tar.gz",
+            "version": "1.0.0"
+        }
+    ]
+}

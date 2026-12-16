@@ -159,3 +159,18 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 78 | Compare two runs: broke, fixed, slower |
 | 79 | A window with every run |
 | 80 | The write-up as a pull request comment and job summary |
+
+## Packs and the catalog (81 on, 16 December on)
+
+| Version | What it added |
+|---|---|
+| 81 | Packs: a folder of plugins, themes, runners and flows that installs as one |
+| 82 | Packs from GitHub, at a tag if you like |
+| 83 | What a pack would run, shown before anything is installed |
+| 84 | Themes from packs, colours only |
+| 85 | Runners from packs, for files jmux had no tool for |
+| 86 | Flows from packs, which see only the values you give them |
+| 87 | Signatures: an update has to come from the same author |
+| 88 | The catalog, with five packs to start |
+| 89 | Updates that say what changed, and the way back |
+| 90 | The Packs window, and everything to make one of your own |

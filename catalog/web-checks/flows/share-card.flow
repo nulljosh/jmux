@@ -1,0 +1,6 @@
+# What a link to the page shows in a message: a title, a description and a picture.
+#   include web-checks/share-card URL=http://localhost:3000
+browser open ${URL}
+browser expect count "meta[name=description]" 1
+browser expect count "meta[property='og:title']" 1
+browser expect count "meta[property='og:image']" 1

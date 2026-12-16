@@ -1,0 +1,7 @@
+{
+  "name": "github-checks",
+  "version": "1.0.0",
+  "about": "The last GitHub Actions run of the branch, with a button to run it again",
+  "by": "jmux",
+  "jmux": "90.0.0"
+}
