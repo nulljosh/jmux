@@ -1,0 +1,391 @@
+# Agents: the phone link, events, broadcast, themes, the plan meter, the vault and tasks.
+# Run by qa.sh, which sources qa/setup.sh and starts a fresh jmux first.
+
+$CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5; mkdir -p "$DIR/cfg/jmux"
+
+# jmux on iPhone: the remote link (8.1)
+PROBE=build/remote-probe
+[ "$PROBE" -nt ios/Shared/RemoteClient.swift ] || swiftc -O ios/Shared/RemoteClient.swift ios/Probe/main.swift -o "$PROBE" 2>/dev/null
+RPORT=$((20000 + $$ % 9000 + 11))
+check "remote is off until you turn it on" "$($CLI remote)" "^off$"
+mkdir -p "$DIR/cfg/jmux"; printf 'remote = true\nremote-port = %s\n' "$RPORT" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 1
+RL=$($CLI remote | cut -f2)
+check "turning it on listens on the configured port" "$($CLI remote | cut -f1)" "^$RPORT$"
+check "the pairing link carries the key and port" "$RL" "^jmux://pair?k=.*&p=$RPORT$"
+check "the key file is yours alone" "$(stat -f %Lp "$DIR/remote.key")" "^600$"
+export PROBE_HOST=127.0.0.1
+check "a paired phone connects and says hello" "$($PROBE "$RL" hello)" "^jmux [0-9]"
+check "...and sees the workspaces" "$($PROBE "$RL" list-json)" '"name":"tmp"'
+BADL=$(printf '%s' "$RL" | sed 's/k=[^&]*/k=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/')
+BADOUT=$($PROBE "$BADL" list-json); BADRC=$?
+check "a phone with the wrong key is refused" "$BADOUT rc=$BADRC" "error: .*rc=1"
+check "a phone can't quit jmux or run anything else" "$($PROBE "$RL" quit)" "^error: not allowed"
+check "...or reach the tmux and browser commands" "$($PROBE "$RL" browser snapshot)" "^error: not allowed"
+$CLI new /tmp phone >/dev/null; sleep 0.8; PHP=$(field 1); $CLI select 1 >/dev/null
+$CLI agent blocked "$PHP" >/dev/null
+check "the phone sees who's waiting" "$($PROBE "$RL" waiting)" "$PHP	phone"
+check "...and can allow it" "$($PROBE "$RL" decide allow "$PHP")" "^ok$"
+check "...which puts it back to work" "$($CLI agent "" "$PHP")" "^working$"
+$CLI send '\003' "$PHP" >/dev/null; sleep 0.4
+check "the phone can type into a pane" "$($PROBE "$RL" send 'echo from-the-phone\r' "$PHP" >/dev/null; sleep 0.8; $CLI read "$PHP" --lines 6)" "^from-the-phone"
+check "...and read it back" "$($PROBE "$RL" read "$PHP" 6)" "from-the-phone"
+OLDL=$RL; $CLI remote new-key >/dev/null
+i=0; until [ "$($CLI remote)" != off ] || [ $i -gt 50 ]; do sleep 0.1; i=$((i+1)); done; RL=$($CLI remote | cut -f2)
+check "a new code unpairs the old phone" "$($PROBE "$OLDL" ping; echo "rc=$?")" "rc=1"
+check "...and the new code works" "$($PROBE "$RL" ping)" "^pong$"
+check "...and no shell holds the phone's port (sockets are close-on-exec)" "[$(lsof -nP -a -c zsh -c bash -iTCP:$RPORT 2>/dev/null)]" "^\[\]$"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
+check "turning it off stops listening" "$($CLI remote)" "^off$"
+check "...and phones can't connect" "$($PROBE "$RL" ping; echo "rc=$?")" "rc=1"
+unset PROBE_HOST
+$CLI select "$($CLI list | grep -n ' phone ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+
+# Events, automations and project commands (8.2)
+mkdir -p "$DIR/ev/app/src" "$DIR/cfg/jmux"
+printf '{"commands": [{"name": "Hello", "command": "echo hi-from-$((40+2))"}, {"name": "Tests", "command": "echo t"}]}' > "$DIR/ev/app/jmux.json"
+printf 'on-blocked = echo "$JMUX_EVENT|$JMUX_WORKSPACE|$JMUX_DETAIL" >> %s/auto.log\n' "$DIR" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+EVH=$($CLI events head)
+check "events head is a sequence number" "$EVH" "^[0-9][0-9]*$"
+$CLI events --since "$EVH" > "$DIR/follow.txt" 2>/dev/null & EVF=$!
+$CLI new "$DIR/ev/app/src" evws >/dev/null; sleep 1
+EVP=$($CLI list --json | python3 -c "import json,sys; print([p['id'] for w in json.load(sys.stdin) if w['name']=='evws' for p in w['panes']][0])")
+JMUX_PANE_ID=$EVP $CLI agent working >/dev/null; JMUX_PANE_ID=$EVP $CLI notify Claude "needs permission" >/dev/null; JMUX_PANE_ID=$EVP $CLI agent blocked >/dev/null
+i=0; until grep -q blocked "$DIR/follow.txt" 2>/dev/null || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+EVS=$($CLI events --once --since "$EVH" | cut -f2,3 | tr '\t\n' ': ')
+check "events log new workspaces, agent states and notifications in order" "$EVS" "workspace-new:evws working:evws notify:evws blocked:evws"
+check "jmux events follows them live" "$(cut -f2 "$DIR/follow.txt" | tr '\n' ' ')" "workspace-new working notify blocked"
+kill $EVF 2>/dev/null; pkill -f "nc -U $DIR/jmux.sock" 2>/dev/null
+i=0; until [ -s "$DIR/auto.log" ] || [ $i -gt 25 ]; do sleep 0.2; i=$((i+1)); done
+check "on-blocked runs with the event in its environment" "$(cat "$DIR/auto.log" 2>/dev/null)" "^blocked|evws|needs permission$"
+check "jmux lists the project's jmux.json commands from a subfolder" "$($CLI run | cut -f1 | tr '\n' ' ')" "^Hello Tests $"
+check "...and runs one by prefix in a new pane" "$($CLI run hel)" "^ok$"
+i=0; until $CLI read 2>/dev/null | grep -q "hi-from-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...named after it, in the project folder" "$($CLI list --json | python3 -c "import json,sys; print([(p.get('name'),p['cwd']) for w in json.load(sys.stdin) if w['name']=='evws' for p in w['panes']])")" "'Hello', '[^']*/ev/app'"
+check "...that runs the command" "$($CLI read)" "hi-from-42"
+check "jmux survives a follower that hung up (no SIGPIPE)" "$($CLI ping)" "^pong$"
+check "an unknown command says so" "$($CLI run nope)" "^error: no command nope"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+$CLI select "$($CLI list | grep -n ' evws' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+
+# Broadcast input; swap, break and join panes; a workspace in its own window (8.3)
+bcj() { $CLI list --json | python3 -c "import json,sys; ws=json.load(sys.stdin); $1"; }
+$CLI new "$DIR" bc >/dev/null; sleep 0.8; $CLI split right >/dev/null; sleep 0.8
+P1=$(bcj "print([w['panes'] for w in ws if w['name']=='bc'][0][0]['id'])"); P2=$(bcj "print([w['panes'] for w in ws if w['name']=='bc'][0][1]['id'])")
+check "broadcast turns on" "$($CLI broadcast on)" "^on$"
+check "...and shows in list --json" "$(bcj "print([w.get('broadcast') for w in ws if w['name']=='bc'][0])")" "^True$"
+$CLI type 'echo bc-$((6*7))\r' >/dev/null
+i=0; until $CLI read "$P1" | grep -q "bc-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "typing in one pane types in every pane" "$($CLI read "$P1")" "bc-42"
+check "...including the one you're in" "$($CLI read "$P2")" "bc-42"
+$CLI snapshot "$SHOTS/broadcast.png" >/dev/null
+$CLI send 'echo sent-$((5*5))\n' "$P2" >/dev/null; sleep 1
+check "text jmux sends for you stays in its pane" "$($CLI read "$P1" | grep -c 'sent-25')/$($CLI read "$P2" | grep -c 'sent-25')" "^0/[12]$"
+$CLI broadcast off >/dev/null; $CLI type 'echo solo-$((3*3))\r' >/dev/null; sleep 1
+check "with broadcast off, typing stays put" "$($CLI read "$P1" | grep -c 'solo-9')/$($CLI read "$P2" | grep -c 'solo-9')" "^0/[12]$"
+$CLI swap >/dev/null; sleep 0.3
+check "swap trades places with the next pane" "$(bcj "print(' '.join(p['id'] for p in [w['panes'] for w in ws if w['name']=='bc'][0]))")" "^$P2 $P1$"
+NWS=$($CLI list | wc -l | tr -d ' ')
+check "break moves the pane into a workspace of its own" "$($CLI break)" "^ok$"
+sleep 0.5
+check "...one more workspace" "$($CLI list | wc -l | tr -d ' ')" "^$((NWS+1))$"
+check "...the old one keeps the other pane" "$(bcj "print(len([w['panes'] for w in ws if w['name']=='bc'][0]))")" "^1$"
+$CLI type 'echo still-$((2*4))\r' >/dev/null
+i=0; until $CLI read "$P2" | grep -q "still-8" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...and its shell carries on" "$($CLI read "$P2")" "still-8"
+check "join moves it back" "$($CLI join bc)" "^ok$"
+sleep 0.5
+check "...the emptied workspace goes away" "$($CLI list | wc -l | tr -d ' ')" "^$NWS$"
+check "...and bc has both panes again" "$(bcj "print(sorted(p['id'] for p in [w['panes'] for w in ws if w['name']=='bc'][0]) == sorted(['$P1','$P2']))")" "^True$"
+check "a workspace gets its own window" "$($CLI window)" "^ok$"
+sleep 0.5
+check "...marked in list --json" "$(bcj "print([w.get('window') for w in ws if w['name']=='bc'][0])")" "^True$"
+$CLI type 'echo win-$((7*7))\r' >/dev/null
+i=0; until $CLI read "$P2" | grep -q "win-49" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...where its panes still work" "$($CLI read "$P2")" "win-49"
+$CLI select 1 >/dev/null; sleep 0.3
+check "picking another workspace selects it" "$(bcj "print([w['name'] for w in ws if w['selected']][0] != 'bc')")" "^True$"
+$CLI select "$($CLI list | grep -n ' bc ' | cut -d: -f1)" >/dev/null; sleep 0.3
+check "picking it in the sidebar selects it again" "$(bcj "print([w['name'] for w in ws if w['selected']][0])")" "^bc$"
+check "window main puts it back" "$($CLI window main)" "^ok$"
+sleep 0.5
+check "...no longer in a window of its own" "$(bcj "print([w.get('window') for w in ws if w['name']=='bc'][0])")" "^None$"
+$CLI type 'echo back-$((8*8))\r' >/dev/null
+i=0; until $CLI read "$P2" | grep -q "back-64" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...and its panes still work in the main window" "$($CLI read "$P2")" "back-64"
+$CLI key w cmd,shift >/dev/null; sleep 0.3
+
+# Remote machines: jmux ssh relays agent hooks; saved hosts (9.0)
+check "hosts lists your ssh config, without wildcards" "$($CLI hosts | tr '\n' ' ')" "devbox a b $"
+SSHW=$($CLI ssh qa-box)
+check "jmux ssh opens a workspace named after the host" "$($CLI list | grep -c ' qa-box ')" "^1$"
+SSHP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='qa-box'][0])")
+i=0; until [ -x "$DIR/remote/.local/bin/jmux" ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...copies the jmux CLI to the host" "$(sed -n 2p "$DIR/remote/.local/bin/jmux")" "^# jmux CLI"
+i=0; until $CLI read "$SSHP" | grep -q "hooks setup" || [ $i -gt 30 ]; do sleep 0.25; i=$((i+1)); done
+check "...and says how to wire up its agents" "$($CLI read "$SSHP")" 'run "jmux hooks setup" here once'
+sleep 1; $CLI send 'jmux agent working\n' "$SSHP" >/dev/null
+i=0; until [ "$($CLI agent "" "$SSHP")" = working ] || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "an agent on the host sets this pane's state" "$($CLI agent "" "$SSHP")" "^working$"
+$CLI send 'jmux notify Remote "hello from qa-box"\n' "$SSHP" >/dev/null
+i=0; until $CLI notes | grep -q "hello from qa-box" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...and its notifications ring here" "$($CLI notes)" "hello from qa-box"
+check "the host joins the saved list, most recent first" "$($CLI hosts | head -1)" "^qa-box$"
+check "a host can't smuggle in options" "$($CLI ssh -oProxyCommand=x)" "^error: not a host"
+rm -f "/tmp/jmux-$(printf '%s' "$SSHP" | cut -c1-8 | tr 'A-Z' 'a-z').sock"
+$CLI select "$($CLI list | grep -n ' qa-box ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3
+
+# Theme gallery, light and dark, the quick terminal (9.1)
+check "a dark theme by default (jmux's, or your Ghostty one)" "$($CLI theme)" "	dark$"
+check "a light theme gives a light window" "$($CLI theme "Catppuccin Latte")" "^Catppuccin Latte	light$"
+sleep 0.5; $CLI snapshot "$SHOTS/theme-light.png" >/dev/null
+check "theme = light:A,dark:B follows the Mac" "$($CLI theme auto "Tokyo Night Day" "Tokyo Night")" "^Tokyo Night	dark$"
+check "...and is written to the config" "$(grep '^theme' "$DIR/cfg/jmux/config")" "light:Tokyo Night Day,dark:Tokyo Night"
+check "an unknown theme says so" "$($CLI theme "No Such Theme")" "^error: no theme"
+$CLI snapshot "$SHOTS/settings-themes.png" settings >/dev/null; sleep 0.8; $CLI snapshot "$SHOTS/settings-themes.png" settings >/dev/null
+check "the settings gallery renders" "$(test -s "$SHOTS/settings-themes.png" && echo yes)" "^yes$"
+check "back to the default" "$($CLI theme default)" "	dark$"
+check "no quick terminal until asked" "$($CLI quick status)" "^none$"
+NWQ=$($CLI list | wc -l | tr -d ' ')
+check "jmux quick shows it" "$($CLI quick)" "^shown$"
+sleep 0.8
+check "...as a workspace in its own panel" "$($CLI list --json | python3 -c "import json,sys; print([(w['name'], w.get('window')) for w in json.load(sys.stdin) if w['name']=='Quick'])")" "('Quick', True)"
+$CLI type 'echo quick-$((9*9))\r' >/dev/null
+QP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='Quick'][0])")
+i=0; until $CLI read "$QP" | grep -q "quick-81" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "...with a working shell" "$($CLI read "$QP")" "quick-81"
+$CLI snapshot "$SHOTS/quick.png" quick >/dev/null
+check "jmux quick again hides it" "$($CLI quick)" "^hidden$"
+check "...and selects a main-window workspace" "$($CLI list --json | python3 -c "import json,sys; print([w['name'] for w in json.load(sys.stdin) if w['selected']][0] != 'Quick')")" "^True$"
+check "...and brings back the same one" "$($CLI quick)/$($CLI list | wc -l | tr -d ' ')" "^shown/$((NWQ+1))$"
+printf 'quick-terminal = ctrl+opt+grave\n' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.3
+check "quick-terminal = <key> registers a global hotkey" "$($CLI quick hotkey)" "^ctrl+opt+grave$"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.3
+check "...and goes away when removed" "$($CLI quick hotkey)" "^off$"
+$CLI select "$($CLI list | grep -n ' Quick ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3
+check "closing it removes the quick terminal" "$($CLI quick status)" "^none$"
+
+# Keep the Mac awake while agents work; record a pane as an asciicast (9.2)
+$CLI new "$DIR" rec >/dev/null; sleep 0.8
+RP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='rec'][0])")
+AW0=$($CLI awake | cut -f2 | cut -d' ' -f1); AW0=${AW0:-0}; [ "$($CLI awake)" = off ] && AW0=0
+$CLI agent working "$RP" >/dev/null
+check "a working agent keeps the Mac awake" "$($CLI awake)" "^on	$((AW0+1)) working$"
+check "...with a power assertion macOS can see" "$(pmset -g assertions | grep -c 'jmux: agents are working')" "^[1-9]"
+$CLI agent idle "$RP" >/dev/null
+if [ "$AW0" = 0 ]; then check "...and lets it sleep once none are" "$($CLI awake)" "^off$"; else check "...and counts down as they stop" "$($CLI awake)" "	$AW0 working$"; fi
+check "record start writes where you say" "$($CLI record start "$DIR/rec.cast")" "rec.cast$"
+check "record status shows it" "$($CLI record status)" "^recording	"
+$CLI type 'echo rec-$((6*7)) héllo\r' >/dev/null
+i=0; until $CLI read "$RP" | grep -q "^rec-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+sleep 0.5
+check "record stop gives back the file" "$($CLI record stop)" "rec.cast$"
+check "...an asciicast v2 with the output, accents intact" "$(python3 -c "
+import json,sys
+lines=open('$DIR/rec.cast',encoding='utf-8').read().splitlines()
+h=json.loads(lines[0]); ev=[json.loads(l) for l in lines[1:]]
+out=''.join(e[2] for e in ev if e[1]=='o')
+ok=h['version']==2 and h['width']>0 and all(isinstance(e[0],float) or isinstance(e[0],int) for e in ev) and 'rec-42 héllo' in out
+print('ok' if ok else 'bad %r %r' % (h, out[-200:]))")" "^ok$"
+check "...and stops recording" "$($CLI record status)" "^off$"
+$CLI key w cmd,shift >/dev/null; sleep 0.3
+
+# 10.0: GPU renderer, covered windows stop drawing, kitty keyboard and graphics protocols
+cat > "$DIR/kitty.py" <<'PYK'
+import os, sys, time, select, termios, tty, base64, zlib, struct
+out, mode = sys.argv[1], sys.argv[2]
+fd = 0; old = termios.tcgetattr(fd); tty.setraw(fd)
+def png(w, h, rgb):
+    raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+    def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+try:
+    if mode == 'keys':
+        os.write(1, b'\x1b[>1u\x1b[?u')          # push "disambiguate" and ask what's set
+    else:
+        os.write(1, b'\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\')   # does the terminal speak kitty graphics?
+        os.write(1, b'\x1b_Gf=100,a=T,c=12,r=4;' + base64.b64encode(png(96, 32, (10, 132, 255))) + b'\x1b\\\r\n')
+    buf = b''; end = time.time() + 4
+    while time.time() < end:
+        r, _, _ = select.select([0], [], [], 0.2)
+        if r: buf += os.read(0, 256)
+    open(out, 'w').write(repr(buf))
+finally:
+    if mode == 'keys': os.write(1, b'\x1b[<u')
+    termios.tcsetattr(fd, termios.TCSADRAIN, old)
+PYK
+mkdir -p "$DIR/cfg/jmux"; $CLI new "$DIR" ten >/dev/null; sleep 1
+check "CoreText draws by default" "$($CLI renderer)" "^coretext$"
+printf 'renderer = metal\n' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 1
+check "renderer = metal draws on the GPU" "$($CLI renderer)" "^metal$"
+$CLI type 'echo metal-$((3*11))\r' >/dev/null; sleep 1.5
+$CLI snapshot "$SHOTS/metal.png" >/dev/null
+check "...and the shell still works under it" "$($CLI screen)" "metal-33"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
+check "...and switches back without a relaunch" "$($CLI renderer)" "^coretext$"
+check "a covered window stops drawing" "$($CLI drawing covered)" "^off$"
+check "...and draws again when it shows" "$($CLI drawing shown)" "^on$"
+$CLI type "python3 $DIR/kitty.py $DIR/keys.out keys\r" >/dev/null; sleep 1.2
+$CLI press return shift >/dev/null; sleep 0.3; $CLI press escape >/dev/null
+i=0; until [ -s "$DIR/keys.out" ] || [ $i -gt 40 ]; do sleep 0.2; i=$((i+1)); done
+check "kitty keyboard: an app can turn it on and ask" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[?1u'
+check "...Shift+Return arrives as its own key (CSI 13;2u)" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[13;2u'
+check "...and Escape is no longer a bare ESC (CSI 27u)" "$(cat "$DIR/keys.out" 2>/dev/null)" '\\x1b\[27u'
+$CLI type "clear; python3 $DIR/kitty.py $DIR/gfx.out gfx\r" >/dev/null
+i=0; until [ -s "$DIR/gfx.out" ] || [ $i -gt 40 ]; do sleep 0.2; i=$((i+1)); done
+check "kitty graphics: the query is answered OK" "$(cat "$DIR/gfx.out" 2>/dev/null)" 'Gi=31;OK'
+$CLI snapshot "$SHOTS/kitty-image.png" >/dev/null
+$CLI key w cmd,shift >/dev/null; sleep 0.3
+
+# 11.0: the Claude plan meter: the status line reports it, the sidebar shows it, rises split by workspace, prompts held near the limit
+$CLI usage hold default >/dev/null
+$CLI new "$DIR" plan-a >/dev/null; sleep 0.6
+$CLI new "$DIR" plan-b >/dev/null; sleep 0.6
+paneof() { $CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='$1'][0])"; }
+wsof() { $CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='$1'][0])"; }
+PA=$(paneof plan-a); PB=$(paneof plan-b)
+NOW=$(date +%s); R5=$((NOW+7200)); R7=$((NOW+400000))
+sl() { printf '{"session_id":"%s","model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"cost":{"total_cost_usd":%s,"total_duration_ms":500},"rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s},"seven_day":{"used_percentage":20,"resets_at":%s}}}' "$1" "$2" "$3" "${4:-$R5}" "$R7"; }
+EH=$($CLI events head)
+check "statusline prints a short line" "$(sl s-a 1.0 40 | JMUX_PANE_ID=$PA $CLI statusline)" "^Opus 5.5 · 5h 40% · 7d 20%$"
+sleep 0.5
+check "...and feeds the plan meter" "$($CLI usage | head -2 | tr '\t\n' '  ')" "^5h 40 $R5 7d 20 $R7"
+check "...or runs your own status line on the same input" "$(sl s-a 1.0 40 | JMUX_PANE_ID=$PA $CLI statusline -- head -c 14)" '^{"session_id"'
+check "...and still prints one with the app gone" "$(sl s-a 1.0 40 | JMUX_SOCKET=$DIR/none.sock $CLI statusline)" "^Opus 5.5 · 5h 40%"
+sl s-b 3.0 40 | JMUX_PANE_ID=$PB $CLI statusline >/dev/null; sleep 0.5
+sl s-a 2.0 44 | JMUX_PANE_ID=$PA $CLI statusline >/dev/null; sleep 0.5
+check "a rise is split by what each workspace spent" "$($CLI usage workspaces | tr '\t\n' '  ')" "^plan-b 3.0 plan-a 1.0 $"
+check "...and shows in list --json" "$($CLI list --json | python3 -c "import json,sys; print([w.get('plan') for w in json.load(sys.stdin) if w['name']=='plan-b'][0])")" "^3\(\.0\)\{0,1\}$"
+sl s-a 2.5 96 | JMUX_PANE_ID=$PA $CLI statusline >/dev/null; sleep 0.5
+check "crossing the line is an event (on-limit)" "$($CLI events --once --since $EH | grep -c '	limit	')" "^1$"
+$CLI agent idle "$PA" >/dev/null
+HOOK1='{"hook_event_name":"UserPromptSubmit","session_id":"s-a","prompt":"fix the \"flaky\" test\nand push"}'
+check "near the limit a new prompt is held" "$(printf '%s' "$HOOK1" | JMUX_PANE_ID=$PA $CLI claude-hook)" '"decision":"block".*96% of its 5-hour limit'
+check "...the pane keeps it, quotes and all" "$($CLI list --json | python3 -c "import json,sys; print(repr([w['panes'][0].get('held') for w in json.load(sys.stdin) if w['name']=='plan-a'][0]))")" "^'fix the \"flaky\" test\\\\nand push'$"
+check "...the agent isn't marked working" "$($CLI agent "" "$PA")" "^idle$"
+check "...and jmux usage counts it" "$($CLI usage | grep '^held')" "^held	1$"
+$CLI select "$(wsof plan-b)" >/dev/null; sleep 0.6
+$CLI snapshot "$SHOTS/plan-meter.png" >/dev/null
+check "sending the same prompt again lets it through" "$(printf '%s' "$HOOK1" | JMUX_PANE_ID=$PA $CLI claude-hook)" ""
+check "...and clears the hold" "$($CLI usage | grep '^held')" "^held	0$"
+$CLI agent idle "$PA" >/dev/null
+check "another prompt is held" "$(printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"echo released-$((6*7))"}' | JMUX_PANE_ID=$PA $CLI claude-hook)" '"decision":"block"'
+sl s-a 2.6 3 $((NOW+25200)) | JMUX_PANE_ID=$PB $CLI statusline >/dev/null
+i=0; until $CLI read "$PA" | grep -q "^released-42" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
+check "after the reset jmux sends it by itself" "$($CLI read "$PA")" "^released-42"
+check "...with reset and released events" "$($CLI events --once --since $EH | cut -f2 | grep -E '^(reset|released)$' | sort -u | tr '\n' ' ')" "^released reset $"
+check "...and a new window clears the split" "$($CLI usage workspaces)" ""
+$CLI usage hold off >/dev/null
+sl s-a 2.7 99 | JMUX_PANE_ID=$PA $CLI statusline >/dev/null; sleep 0.5
+check "usage hold off never holds" "$(printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"go"}' | JMUX_PANE_ID=$PA $CLI claude-hook)" ""
+check "usage hold sets the line" "$($CLI usage hold 90)" "^hold	90$"
+$CLI usage hold default >/dev/null
+HC2="$DIR/claude2.json"
+printf '{"statusLine":{"type":"command","command":"my-line --short","padding":0}}' > "$HC2"
+$CLI hooks setup --claude "$HC2" --codex "$DIR/codex2.toml" >/dev/null
+check "hooks setup puts jmux statusline in front of yours" "$(python3 -c "import json; print(json.load(open('$HC2'))['statusLine']['command'])")" "jmux statusline -- my-line --short$"
+check "...and says so" "$($CLI hooks --claude "$HC2" --codex "$DIR/codex2.toml" | grep '^statusline' | cut -f2)" "^installed$"
+$CLI hooks remove --claude "$HC2" >/dev/null
+check "remove gives you your own status line back" "$(python3 -c "import json; d=json.load(open('$HC2'))['statusLine']; print(d['command'], d['padding'])")" "^my-line --short 0$"
+mkdir -p "$DIR/cfg/jmux"
+printf '{"five_hour":{"used_percentage":61,"resets_at":%s},"seven_day":{"used_percentage":30,"resets_at":%s}}' $((NOW+9000)) "$R7" > "$DIR/usage.json"
+printf 'usage-file = %s\n' "$DIR/usage.json" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
+check "usage-file feeds the meter too" "$($CLI usage tick | head -1 | cut -f1-2)" "^5h	61$"
+printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+for w in plan-a plan-b; do $CLI select "$(wsof $w)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+
+# 12.0: the session vault: every Claude Code session, searchable; resume, fork, or fork from any prompt
+VS=11111111-2222-4333-8444-555555555555; VS2=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
+VP="$DIR/vproj"; mkdir -p "$VP" "$DIR/claude/projects/-tmp-vproj" "$DIR/claude/projects/-tmp-old"
+VF="$DIR/claude/projects/-tmp-vproj/$VS.jsonl"
+u() { printf '{"parentUuid":null,"isSidechain":%s,"type":"user","message":{"role":"user","content":%s},"uuid":"%s","timestamp":"%s","cwd":"%s","gitBranch":"main","sessionId":"%s","session_id":"%s"%s}\n' "$1" "$2" "$3" "$4" "$VP" "$VS" "$VS" "${5:-}"; }
+as() { printf '{"type":"assistant","message":{"content":[{"type":"%s","%s":%s}]},"uuid":"%s","timestamp":"%s","isSidechain":false,"sessionId":"%s"}\n' "$1" "$1" "$2" "$3" "$4" "$VS"; }
+{
+  printf '{"type":"mode","mode":"normal","sessionId":"%s"}\n' "$VS"
+  u false '"Fix the flaky login test"' u1 2026-12-01T10:00:00.000Z
+  as thinking '"hmm"' a0 2026-12-01T10:00:05.000Z
+  as text '"The retry token expires mid-request; I will refresh it first."' a1 2026-12-01T10:00:09.000Z
+  u false '[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]' r1 2026-12-01T10:00:10.000Z
+  u true '"SIDECHAIN subagent prompt"' sc1 2026-12-01T10:00:11.000Z
+  u false '"META reminder"' m1 2026-12-01T10:00:12.000Z ',"isMeta":true'
+  u false '"<command-name>/review</command-name>\n<command-message>review</command-message>\n<command-args>the auth diff</command-args>"' u2 2026-12-01T10:05:00.000Z
+  as text '"Two issues in the diff."' a2 2026-12-01T10:05:30.000Z
+  u false '"Now push it"' u3 2026-12-01T10:10:00.000Z
+  printf '{"type":"ai-title","aiTitle":"Flaky login test","sessionId":"%s"}\n' "$VS"
+} > "$VF"
+printf '{"parentUuid":null,"isSidechain":false,"type":"user","message":{"role":"user","content":"Draft the release notes for café menus"},"uuid":"o1","timestamp":"2026-11-01T09:00:00.000Z","cwd":"/nonexistent/old","sessionId":"%s"}\n' "$VS2" > "$DIR/claude/projects/-tmp-old/$VS2.jsonl"
+check "vault lists every session, newest first" "$($CLI vault | cut -f1,3,5 | tr '\t\n' '| ')" "^$VS|3|Flaky login test $VS2|1|Draft the release notes for café menus $"
+check "...only what you typed: no tool results, subagents or meta lines; slash commands read as typed" "$($CLI vault show $VS | cut -f1,3 | tr '\t\n' ': ')" "^1:Fix the flaky login test 2:/review the auth diff 3:Now push it $"
+check "search finds words in Claude's replies too" "$($CLI vault search token expires | cut -f1,6 | tr '\t' '|')" "^$VS|Fix the flaky login test$"
+check "...and accents" "$($CLI vault search CAFÉ | cut -f1)" "^$VS2$"
+check "...and nothing when nothing matches" "$($CLI vault search zebra-quartz)" ""
+u false '"Write the changelog"' u4 2026-12-01T11:00:00.000Z >> "$VF"
+check "a session that grows is read from where it left off" "$($CLI vault show $VS | tail -1 | cut -f1,3)" "^4	Write the changelog$"
+check "...with the index kept in jmux's own folder" "$(test -s "$DIR/vault-index.json" && echo yes)" "^yes$"
+check "an 8-character id is enough" "$($CLI vault show ${VS%%-*} | wc -l | tr -d ' ')" "^4$"
+VO=$($CLI vault open $VS); sleep 1.2
+check "open resumes it in a new workspace, in its folder" "$($CLI read "$VO")" "fake-claude --resume $VS$"
+check "...named after the session" "$($CLI list | grep -c 'Flaky login test')" "^1$"
+VO=$($CLI vault open $VS fork); sleep 1.2
+check "fork resumes it as a new session" "$($CLI read "$VO")" "fake-claude --resume $VS --fork-session"
+NEW=$($CLI vault fork $VS 3)
+NF="$DIR/claude/projects/-tmp-vproj/$NEW.jsonl"
+check "fork from prompt 3 writes a new session" "$(test -s "$NF" && echo yes)" "^yes$"
+check "...holding prompts 1 and 2 but not 3" "$(grep -c '"uuid":"u[123]"' "$NF")|$(grep -c '"uuid":"u3"' "$NF")" "^2|0$"
+check "...under its own id, the original untouched" "$(grep -c "$VS" "$NF")|$(grep -c "$NEW" "$NF")|$(grep -c '"uuid":"u3"' "$VF")" "^0|[1-9][0-9]*|1$"
+check "...and the vault shows it with two prompts" "$($CLI vault show $NEW | wc -l | tr -d ' ')" "^2$"
+check "...named as a fork, here and in Claude Code's /resume" "$($CLI vault | grep "^$NEW" | cut -f5)" "^Flaky login test (fork at 3)$"
+VO=$($CLI vault open $VS 2)
+i=0; until [ "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" = 58 ] || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "open from prompt 2 resumes a fork holding prompt 1" "$($CLI read "$VO" | grep -o 'fake-claude --resume [0-9a-f-]*' | tail -1 | wc -c | tr -d ' ')" "^58$"
+check "...and a prompt number past the end says so" "$($CLI vault open $VS 9)" "^error: prompt 9 of 4"
+check "Session Vault is in the palette" "$($CLI palette 'session vault')" "^Session Vault"
+$CLI vault ui login >/dev/null; sleep 1.5
+$CLI snapshot "$SHOTS/vault.png" vault >/dev/null; sleep 0.3; $CLI snapshot "$SHOTS/vault.png" vault >/dev/null
+check "the vault window draws" "$(test -s "$SHOTS/vault.png" && echo yes)" "^yes$"
+for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w['name']=='Flaky login test']"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+
+# 13.0: tasks: a checklist becomes agents in worktrees; merge ticks the line, conflicts back out, discard cleans up
+TR="$DIR/trepo"; mkdir -p "$TR"
+git -C "$TR" init -q -b main; git -C "$TR" config user.email qa@example.com; git -C "$TR" config user.name QA
+printf '# Sprint\n- [ ] add alpha\n- [x] already done\n- [ ] add beta shared\n- [ ] add gamma shared quiet\n- [ ] add delta\n' > "$TR/TODO.md"
+echo base > "$TR/shared.txt"; git -C "$TR" add -A; git -C "$TR" commit -qm base
+cat > "$DIR/fake-agent" <<'AGENT'
+#!/bin/sh
+# Stand-in agent: says it's working (unless "quiet": no hooks), writes a file per task, commits, goes idle.
+t="$1"; case "$t" in *quiet*) q=1 ;; *) q=0; jmux agent working ;; esac
+sleep 0.6
+echo "$t" > "$(printf '%s' "$t" | tr ' ' '-').txt"
+case "$t" in *shared*) echo "$t" > shared.txt ;; esac
+git add -A; git commit -qm "$t"
+[ $q = 1 ] || jmux agent idle
+AGENT
+sed -i '' "s|jmux agent|$PWD/bin/jmux agent|g" "$DIR/fake-agent"; chmod +x "$DIR/fake-agent"
+EH=$($CLI events head)
+check "tasks start runs the open lines, two at a time" "$($CLI tasks start "$TR/TODO.md" --agent "$DIR/fake-agent" --max 2 | cut -f1,2,6 | tr '\t\n' ': ')" "^1:running:add alpha 2:running:add beta shared 3:queued:add gamma shared quiet 4:queued:add delta $"
+check "...each in its own worktree workspace, grouped under the checklist" "$($CLI list --json | python3 -c "import json,sys; print(sum(1 for w in json.load(sys.stdin) if w.get('group')=='TODO.md' and 'trepo-worktrees/task-' in w['cwd']))")" "^2$"
+i=0; until [ "$($CLI tasks | cut -f2 | sort -u | tr '\n' ' ')" = "done " ] || [ $i -gt 120 ]; do sleep 0.25; i=$((i+1)); done
+check "the queue drains as tasks finish, hooks or not" "$($CLI tasks | cut -f2 | tr '\n' ' ')" "^done done done done $"
+check "...a done task says what it changed" "$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='add alpha'][0])")" "^Done · +0 −0 · 1 new\|^Done · +1 −0.*ready to merge$"
+$CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='add delta'][0])")" >/dev/null; sleep 0.8
+$CLI snapshot "$SHOTS/tasks.png" >/dev/null
+check "done tasks can be merged from the palette" "$($CLI palette 'merge task' | head -1)" "^Merge Task: add alpha"
+WT1=$($CLI tasks | sed -n 1p | cut -f4)
+check "merge brings a task into the base" "$($CLI tasks merge 1 | cut -f1)" "^merged$"
+check "...as a merge commit, with its line ticked in the same commit" "$(git -C "$TR" log -1 --format=%s)|$(grep -c '^- \[x\] add alpha' "$TR/TODO.md")|$(git -C "$TR" status --porcelain | wc -l | tr -d ' ')" "^Merge task: add alpha|1|0$"
+check "...and removes its worktree, branch and workspace" "$(git -C "$TR" worktree list | grep -c "$(printf '%s' "$WT1" | tr '/' '-')")|$(git -C "$TR" branch --list "$WT1" | wc -l | tr -d ' ')|$($CLI list | grep -c 'add alpha')" "^0|0|0$"
+check "a second merge goes in on top" "$($CLI tasks merge 2 | cut -f1)" "^merged$"
+check "a conflicting merge backs out and says where" "$($CLI tasks merge 3)" "^conflict	shared.txt$"
+check "...leaving the base clean and the task done" "$(git -C "$TR" status --porcelain | wc -l | tr -d ' ')|$($CLI tasks | sed -n 3p | cut -f2)" "^0|done$"
+check "...with the conflict on its row" "$($CLI list --json | python3 -c "import json,sys; print([w.get('task') for w in json.load(sys.stdin) if w['name']=='add gamma shared quiet'][0])")" "^Merge conflict in shared.txt"
+check "discard throws a task away, worktree and all" "$($CLI tasks discard 3)|$(git -C "$TR" branch --list 'task/*' | wc -l | tr -d ' ')" "^discarded|1$"
+check "merging a task that isn't done is refused" "$($CLI tasks merge 3)" "^error: task 3 is discarded"
+check "the run's events reach automations" "$($CLI events --once --since $EH | cut -f2 | grep -E '^task-' | sort -u | tr '\n' ' ')" "^task-conflict task-discarded task-done task-merged task-started $"
+$CLI tasks merge 4 >/dev/null
+printf -- '- [ ] write the notes\n- [ ] tidy up\n' > "$TR/NEXT.md"
+check "a supervisor gets told how to run the rest" "$($CLI tasks start "$TR/NEXT.md" --agent "sleep 3; echo" --max 1 --supervisor | cut -f2 | tr '\n' ' ')" "^running queued $"
+check "stop drops what hasn't started" "$($CLI tasks stop)" "^stopped	1 queued dropped$"
+SV=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='Supervisor'][0])")
+i=0; until $CLI read "$SV" | tr -d '\n' | grep -q "You are supervising" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "...the supervisor in its own workspace, with the commands it needs" "$($CLI read "$SV" | tr -d '\n')" "You are supervising coding agents.*jmux tasks merge <number>"
+for w in $($CLI list --json | python3 -c "import json,sys; [print(w['id']) for w in json.load(sys.stdin) if w.get('group') in ('TODO.md','NEXT.md')]"); do $CLI select "$w" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
+check "closing a task's workspace drops the task, so the run can end" "$($CLI tasks | cut -f2 | tr '\n' ' ')" "^discarded discarded $"
