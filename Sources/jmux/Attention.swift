@@ -20,6 +20,7 @@ extension AppState {
         updateKeepAwake()
         taskAgentChanged(p, s)
         planAgentChanged(p, s)
+        shipAgentChanged(p, s)
         emit(s?.rawValue ?? "off", pane: p, detail: s == .blocked ? (p.workspace?.lastNote?.body ?? "") : (p.status ?? ""))
         if s == nil || s == .working { p.event = nil }  // a new turn: what it asked before is answered
         if s == nil { p.status = nil; p.progress = nil; p.resumeCommand = nil }
@@ -110,6 +111,7 @@ extension AppState {
     @discardableResult
     func decide(_ p: Pane, _ d: Decision) -> String {
         guard p.agent == .blocked else { return "error: not waiting" }
+        if let r = shipDecide(p, d) { return r }  // one of the three gates, not a question from the agent
         func keys(_ k: String) -> String {
             k.replacingOccurrences(of: "\\e", with: "\u{1b}").replacingOccurrences(of: "\\r", with: "\r")
         }

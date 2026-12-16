@@ -40,7 +40,7 @@ extension AppState {
         return (b.isEmpty ? nil : b, lines.count > 1)
     }
 
-    private static let gh: String? = {
+    static let gh: String? = {
         let env = ProcessInfo.processInfo.environment
         let candidates = [env["JMUX_GH"], "/opt/homebrew/bin/gh", "/usr/local/bin/gh", Home.path + "/.local/bin/gh"]
         return candidates.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }

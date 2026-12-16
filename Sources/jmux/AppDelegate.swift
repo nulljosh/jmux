@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var tasksWindow: NSWindow?
     var runsWindow: NSWindow?
     var packsWindow: NSWindow?
+    var shipsWindow: NSWindow?
     var fleetWindow: FleetPaneWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
@@ -125,6 +126,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "comment": // comment <pane> <text>
             guard let p = targetPane(arg(1)) else { return "error: no pane" }
             return state.comment(arg(2) ?? "", on: p, from: "")
+        case "ship": // an issue on its way to a release (Ship.swift): ship <what> [issue] [repo] [text] [pane]
+            if arg(1) == "window" { showShips(nil); return "ok" }
+            return state.shipCommand(f, pane: f.count > 5 && !f[5].isEmpty && f[1] != "start" ? targetPane(f[5]) : nil)
         case "runs": // what `jmux test` did, newest first (Runs.swift)
             if arg(1) == "window" { showRuns(nil); return "ok" }
             return state.runsCommand(f)
@@ -320,6 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "decide": // decide allow|deny|reply [pane] [text] [ask]: with an ask, only if that's still the question
             guard let p = targetPane(arg(2)) else { return "error: no pane" }
             if let ask = arg(4), !ask.isEmpty, p.ask != ask { return "error: already answered" }
+            if (arg(4) ?? "").isEmpty, let s = state.atShipGate(p) { return "error: that's a gate, for a person to answer: jmux ship yes \(s.issue), or jmux ship back \(s.issue) \"…\"" }
             switch arg(1) ?? "" {
             case "allow": return state.decide(p, .allow)
             case "deny": return state.decide(p, .deny)
@@ -591,6 +596,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             if arg(2) == "tasks", AppState.qa { showTasks(nil); target = tasksWindow }
             if arg(2) == "runs", AppState.qa { showRuns(nil); target = runsWindow }
+            if arg(2) == "ships", AppState.qa { showShips(nil); target = shipsWindow }
             if arg(2) == "packs", AppState.qa { showPacks(nil); target = packsWindow }
             guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
@@ -902,6 +908,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
         win.addItem(item("All Tasks", #selector(showTasks(_:)), "k", [.command, .option]))
         win.addItem(item("Test Runs", #selector(showRuns(_:)), "r", [.command, .option]))
+        win.addItem(item("Ship", #selector(showShips(_:)), "s", [.command, .option]))
         win.addItem(item("Packs", #selector(showPacks(_:)), "p", [.command, .option]))
         win.addItem(item("Session Vault…", #selector(showVault(_:)), "j", [.command, .shift]))
         win.addItem(item("Record Pane", #selector(recordPane(_:))))

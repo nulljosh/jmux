@@ -73,6 +73,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var pluginTimer: Timer?
     /// The checklist being worked through by agents (Tasks.swift).
     var taskRun: TaskRun?
+    var ships: [Ship] = []   // issues on their way to a release (Ship.swift)
     /// A planner writing the next run's checklist (Planning.swift).
     var taskPlan: TaskPlan?
     /// Sim panes (Simulator.swift): the refresh timer, the last frame per device, and devices mid-screenshot or booting.
@@ -132,6 +133,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         emit("workspace-close", pane: ws.focused, workspace: ws)
         shares.closed(ws)
         taskWorkspaceClosed(ws)
+        shipWorkspaceClosed(ws)
         closeWindow(of: ws)
         if record { remember(ws.focused, workspace: ws) }
         ws.panes.forEach(killSession)

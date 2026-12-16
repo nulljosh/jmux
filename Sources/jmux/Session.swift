@@ -87,5 +87,6 @@ extension AppState {
         }
         select(workspaces[min(max(sel, 0), workspaces.count - 1)])
         restoreTasks()
+        restoreShips()
     }
 }

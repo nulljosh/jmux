@@ -315,7 +315,7 @@ case "$cmd" in
   trust)   # jmux trust [--yes]: use the commands this repo's jmux.json suggests (a check for tasks, a worktree's setup)
     top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "error: not in a git repo" >&2; exit 2; }
     some=0
-    for x in "tasks.check|jmux.tasksCheck|when a task says it's done" "worktree.setup|jmux.worktreeSetup|in each new worktree"; do
+    for x in "tasks.check|jmux.tasksCheck|when a task says it's done" "worktree.setup|jmux.worktreeSetup|in each new worktree" "ship.build|jmux.shipBuild|before the flows, in jmux ship" "ship.check|jmux.shipCheck|to prove a fix, in jmux ship" "ship.devices|jmux.shipDevices|the devices its flows run on" "ship.shots|jmux.shipShots|for new screenshots, in jmux ship" "ship.release|jmux.shipRelease|to release what jmux ship merged"; do
       c=$(suggested "$top" "${x%%|*}") || continue; x=${x#*|}; key=${x%%|*}
       some=1
       if [ "$(git -C "$top" config --get "$key")" = "$c" ]; then echo "${x#*|}: $c (in use)"
@@ -328,6 +328,32 @@ case "$cmd" in
     o=$(req overlaps); [ -n "$o" ] && printf '%s\n' "$o" || echo "no two worktrees change the same file" ;;
   issues)  # open issues of this repo, newest first (gh's own flags work: --label bug)
     "${JMUX_GH:-gh}" issue list "$@" ;;
+  ship)    # jmux ship <issue> [--agent "claude"] | list | show <issue> | yes <issue> | back <issue> "<words>" | retry | stop | log <issue> | set [build|check|devices|shots|release ["value"|off]] | window
+    top=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); top=${top%/.git}
+    say() { case "$1" in error*) echo "$1" >&2; exit 1 ;; ok*) printf '%s\n' "$1" | cut -f2- ;; *) printf '%s\n' "$1" ;; esac; }
+    case "${1:-list}" in
+      list) r=$(req ship list); [ -n "$r" ] || { echo "nothing on its way (jmux ship 12 starts on issue 12)"; exit 0; }
+        printf '%s\n' "$r" | awk -F'\t' '{ printf "%-6s %-6s %s\n              %s%s\n", $1, $3, $4, $5, ($6 == "" ? "" : "  " $6) }' ;;
+      yes|back|retry) sub=$1; n=${2:?usage: jmux ship $1 <issue>}; shift 2
+        # A person types these. An agent's shell has no terminal to type in, and jmux also looks at whose pane it is.
+        [ -t 0 ] || { echo "error: that's for a person to say: in a terminal, in Window > Ship, or on your phone" >&2; exit 1; }
+        say "$(req ship "$sub" "$n" "$top" "$(printf '%s' "$*" | tr '\t\n' '  ')" "${JMUX_PANE_ID:-}")" ;;
+      show|stop|log) say "$(req ship "$1" "${2:?usage: jmux ship $1 <issue>}" "$top")" ;;
+      exited) req ship exited "" "" "" "${JMUX_PANE_ID:-}" >/dev/null ;;
+      window) req ship window ;;
+      set) [ -n "$top" ] || { echo "error: not in a git repo" >&2; exit 2; }
+        case "${2:-}" in
+          "") for k in build check devices shots release; do printf '%-8s %s\n' "$k" "$(git -C "$top" config --get "jmux.ship$k" || echo -)"; done ;;
+          build|check|devices|shots|release)
+            case "${3:-}" in "") git -C "$top" config --get "jmux.ship$2" || echo "not set (jmux ship set $2 \"...\")" ;; off) git -C "$top" config --unset "jmux.ship$2"; echo off ;; *) git -C "$top" config "jmux.ship$2" "$3"; echo "$2: $3" ;; esac ;;
+          *) echo "usage: jmux ship set [build|check|devices|shots|release [\"value\"|off]]" >&2; exit 2 ;; esac ;;
+      *) n=${1#\#}; case "$n" in ''|*[!0-9]*) echo "usage: jmux ship <issue> [--agent \"claude\"] | list | show | yes | back | retry | stop | log | set | window" >&2; exit 2 ;; esac
+        ag=""; [ "${2:-}" = --agent ] && ag=${3:?--agent needs a command}
+        t=$("${JMUX_GH:-gh}" issue view "$n" --json title --jq .title) || exit 1
+        git fetch -q origin 2>/dev/null
+        r=$(req ship start "$n" "$(printf '%s' "$t" | tr '\t\n' '  ')" "$PWD" "$ag"); case "$r" in ok*) echo "#$n $t: an agent is writing a plan. You say yes to the plan, the diff and the release." ;; *) say "$r" ;; esac
+        for x in build check devices shots release; do if c=$(suggested "$top" "ship.$x") && [ "$(git -C "$top" config --get "jmux.ship$x")" != "$c" ]; then echo "This repo's jmux.json suggests commands for this. Read them, and use them: jmux trust" >&2; break; fi; done ;;
+    esac ;;
   issue)   # jmux issue <number> [--agent "codex"]: a worktree with an agent on that GitHub issue
     n=${1#\#}; case "$n" in ''|*[!0-9]*) echo "usage: jmux issue <number> [--agent \"...\"]" >&2; exit 1 ;; esac
     ag=""; [ "$2" = --agent ] && ag=$3
@@ -1237,6 +1263,9 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux quick                   show or hide the quick terminal (quick-terminal = ctrl+grave for a hotkey)
   jmux theme [name]            print or set the colour theme (auto <light> <dark> follows the Mac)
   jmux hosts                   saved hosts: your ssh config plus the ones you've opened
+  jmux ship 12                 take issue 12 all the way: plan, a flow that shows it, the fix, pull request, release
+  jmux ship [show|yes|back|retry|stop|log] 12   where it is; your yes to the plan, the diff and the release
+  jmux ship set release "..."  what this repo uses: build, check, devices, shots, release
   jmux issue 12                a worktree with an agent on that GitHub issue (jmux issues lists them)
   jmux worktree <branch> [dir] [--cmd "..."]  new workspace on its own git worktree (remove: jmux worktree remove)
   jmux layout save <name>      keep this workspace's splits, tabs and folders; open <name> [folder], list, remove

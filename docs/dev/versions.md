@@ -174,3 +174,18 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 88 | The catalog, with five packs to start |
 | 89 | Updates that say what changed, and the way back |
 | 90 | The Packs window, and everything to make one of your own |
+
+## Issue to release (91 on, 16 December on)
+
+| Version | What it added |
+|---|---|
+| 91 | `jmux ship 12`: an agent reads the issue and writes a plan, and waits for your yes |
+| 92 | A flow that shows the problem, which jmux has to see fail |
+| 93 | The fix, which the same flow has to pass, untouched |
+| 94 | Your own check, and every flow on every device you name |
+| 95 | New App Store screenshots along the way |
+| 96 | The diff and its proof, for your second yes |
+| 97 | The pull request, written from the plan and the proof |
+| 98 | GitHub's checks watched, and what fails there sent back to the agent |
+| 99 | The merge, and your release command on exactly what was merged |
+| 100 | The Ship window: the whole way, in seven steps, and the book about jmux |
