@@ -462,7 +462,7 @@ check "...or from JSON in quotes, with a status, for any method" "$(cd "$DIR" &&
 check "...and a path ending in * covers everything under it" "$($CLI sim mock GET '/img/*' "$DIR/frame.png" >/dev/null; curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' "$U/img/a/b.png")|$($CLI sim mock list | wc -l | tr -d ' ')" '^200 image/png|3$'
 check "...and a bad method or a missing file is an error" "$($CLI sim mock FETCH /x '{}')|$($CLI sim mock GET /x "$DIR/nofile.json")" "^error: FETCH isn't an HTTP method (GET, POST, PUT, PATCH, DELETE or \* for any)|error: no file at $DIR/nofile.json (or give the JSON itself, in quotes)\$"
 mkdir -p "$DIR/up"; printf 'hi from upstream' > "$DIR/up/hello.txt"; UP=$((20000 + $$ % 20000))
-python3 -m http.server "$UP" --bind 127.0.0.1 --directory "$DIR/up" >/dev/null 2>&1 & UPID=$!; sleep 1.5
+python3 -m http.server "$UP" --bind 127.0.0.1 --directory "$DIR/up" >/dev/null 2>&1 & UPID=$!; answers "$UP"
 check "sim net --upstream sends routes with no mock on to the real API" "$($CLI sim net --upstream "http://127.0.0.1:$UP" --port 0 | grep -c "the rest go to http://127.0.0.1:$UP")|$(curl -s -m 5 -w ' %{http_code}' "$U/hello.txt")|$(curl -s -m 5 "$U/api/user")" '^1|hi from upstream 200|{"name":"Ada"}$'
 kill $UPID 2>/dev/null
 printf '# a flow with a mock\nmock GET /api/flow flow.json 201\n' > "$DIR/qaflows/net.flow"; printf '{"from":"flow"}' > "$DIR/qaflows/flow.json"
