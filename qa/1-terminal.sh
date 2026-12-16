@@ -172,7 +172,7 @@ check "closing tabs collapses the stack" "$($CLI tabs)" "0"
 mkdir -p "$DIR/www"; printf '<title>jmuxqa</title><h1>ok</h1>' > "$DIR/www/index.html"
 WPORT=$((40000 + $$ % 20000))
 (cd "$DIR/www" && exec python3 -m http.server $WPORT >/dev/null 2>&1) & WPID=$!
-for i in 1 2 3 4 5 6 7 8 9 10; do curl -s "localhost:$WPORT" >/dev/null && break; sleep 0.3; done
+answers $WPORT
 $CLI select 1 >/dev/null
 before=$($CLI panes | wc -l | tr -d ' ')
 $CLI browse $WPORT >/dev/null
@@ -518,6 +518,7 @@ check "worktree setup: none to start with" "$(inrepo setup)" "^no setup command"
 check "...set for this repo" "$(inrepo setup 'echo made-$((40+6)) > .setup-ran')|$(inrepo setup)" "^new worktrees here run: echo.*|echo made"
 SU=$($CLI worktree feat-su "$DIR/repo" --cmd 'echo then-$(cat .setup-ran)'); sleep 2
 SP=$($CLI list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['id']=='$SU'][0])")
+i=0; until $CLI read "$SP" --lines 10 | grep -q "^then-" || [ $i -gt 60 ]; do sleep 0.25; i=$((i+1)); done
 check "...runs in a new worktree, before its command" "$($CLI read "$SP" --lines 10)" "^then-made-46"
 rm -f "$DIR/repo-worktrees/feat-su/.setup-ran"; $CLI close --workspace "$SU" --force >/dev/null
 SU=$($CLI worktree feat-su "$DIR/repo"); sleep 1.5
