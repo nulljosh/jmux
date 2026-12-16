@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The jmux Book</title>
+<meta name="description" content="How to work with several coding agents at once on a Mac, and how jmux does it. Thirteen short chapters, free to read here or as a PDF.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<!-- made by scripts/book.py from docs/book/*.md: edit those -->
+<header class="bar"><a href="../"><img src="../icon.svg" alt="" width="22" height="22">jmux</a><a class="get" href="jmux-book.pdf">PDF</a></header>
+<main>
+  <div class="cover">
+    <img src="../icon.svg" alt="" width="112" height="112">
+    <h1>The jmux Book</h1>
+    <p class="sub">You, and several agents, on one Mac.</p>
+    <p class="by">Joshua Trommel<br><span>Edition 100</span></p>
+  </div>
+  <nav aria-label="Chapters"><h2>Chapters</h2><ol start="0">
+<li><a href="#preface">Preface</a></li>
+<li><a href="#first-workspace">The first workspace</a></li>
+<li><a href="#who-needs-you">Who needs you</a></li>
+<li><a href="#a-branch-each">A branch for every agent</a></li>
+<li><a href="#hands-and-eyes">Hands and eyes</a></li>
+<li><a href="#flows">Flows</a></li>
+<li><a href="#every-device">Every device</a></li>
+<li><a href="#a-crew">A crew</a></li>
+<li><a href="#together">Together</a></li>
+<li><a href="#runs">Every run</a></li>
+<li><a href="#packs">Packs</a></li>
+<li><a href="#issue-to-release">From an issue to a release</a></li>
+<li><a href="#inside">Inside jmux</a></li>
+<li><a href="#a-hundred-versions">A hundred versions</a></li>
+<li><a href="#words">Words</a></li>
+  </ol></nav>
+<section id="preface">
+<div class="keep"><h1>Preface</h1>
+<p>This book is about one Mac app, jmux, and a way of working that is only a couple of years old: you, and several programs that write code for you, all at the same time.</p>
+<p>A program like that is called an <strong>agent</strong>. You give it a job in plain words, it reads your project, changes files, runs commands and tells you when it is done or stuck. Claude Code, Codex and Gemini CLI are agents, and they all live in a <strong>terminal</strong>, the window where you type commands to a computer.</p></div>
+<p>One agent is easy to keep an eye on. Three are not. One is waiting for an answer in a window you can’t see, one has finished, and one is about to change a file the first one is also changing. jmux is a terminal built for that. It shows every agent you have running, which one needs you, and what each one did.</p>
+<div class="keep"><h2>Who this book is for</h2>
+<p>You have used a terminal a little, and you have a project kept in <strong>git</strong>, the tool that remembers every version of your files. You don’t need to have used an agent before. Every new word is explained the first time it appears, in <strong>bold</strong>, and the back of the book lists them all.</p>
+<h2>How to read it</h2></div>
+<p>The first three chapters are the ones everybody needs. After that, read what you are curious about: each chapter stands on its own and ends with something to try.</p>
+<p>A block like this one is something to type into a pane of jmux:</p>
+<pre><code>jmux doctor</code></pre>
+<aside class="note"><p><strong>Note</strong> This book is kept next to the app’s own code. When a big version comes out without a page here that covers it, the script that builds the book stops and says so.</p></aside>
+<div class="keep"><h2>What you need</h2>
+<p>A Mac with macOS 13 or later, Apple Silicon or Intel. Everything else is optional. The chapters about iPhone apps need Xcode, and the ones about GitHub need <code>gh</code>, GitHub’s own command.</p></div>
+</section>
+<section id="first-workspace">
+<div class="keep"><h1>1. The first workspace</h1>
+<p>Open jmux and you get a terminal with a list down its left side. That list is most of what makes jmux different, so this chapter starts there.</p>
+<h2>Installing it</h2></div>
+<p>Open the Terminal app that came with your Mac and type:</p>
+<pre><code>brew tap nulljosh/jmux https://github.com/nulljosh/jmux
+brew install --cask jmux</code></pre>
+<p>If your Mac doesn’t know <code>brew</code>, download <code>jmux.dmg</code> from the latest release on GitHub and drag jmux into Applications. Either way, jmux can update itself from then on: Settings, Check for Updates.</p>
+<div class="keep"><h2>Workspaces</h2>
+<p>Each row in the list is a <strong>workspace</strong>: one job, with its own folder, its own splits and its own agents. Press Command and N for a new one, or open a folder as one:</p>
+<pre><code>jmux ~/code/shop</code></pre></div>
+<p>The row tells you what you would otherwise have to go and look up: the git branch, with a star when something isn’t committed, the pull request if there is one, the ports a server there is listening on, and one line about what is going on. When an agent starts, the row takes its name from what you asked for.</p>
+<p>Right-click a row to pin it to the top, give it a colour or put it in a group. Command and 1 to 9 jump straight to one.</p>
+<div class="keep"><h2>Panes</h2>
+<p>A workspace is split into <strong>panes</strong>, and each pane is its own terminal. Command and D splits to the right, Shift, Command and D splits down. A pane can hold tabs too (Command and T), and Shift, Command and Return makes one pane fill the window until you press it again.</p>
+<p>Panes aren’t only for text. Click a port on a row and the page your server is showing opens beside your terminal. Command-click a Markdown file or a picture and you see it rendered. Command-click <code>total.swift:42</code> and your editor opens at line 42.</p></div>
+<div class="keep"><h2>Finding anything</h2>
+<p>Shift, Command and P opens the <strong>command palette</strong>, a search box for everything jmux can do. Type a few letters of what you want. If you only remember one shortcut from this book, make it that one.</p>
+<p>Command and F searches a pane. Option, Command and F searches all of them at once, back through everything they printed.</p></div>
+<div class="keep"><h2>Small things that add up</h2>
+<p><code>jmux files</code> opens a folder in a pane, with a filter at the top. <code>jmux run app.py</code> runs a file with the right tool for its language, and there are about fifty it knows. <code>jmux layout save web</code> keeps a workspace’s splits, so the next project can start in the same shape. Option, Command and B shows a column on the right for the tools you always want to see.</p></div>
+<p>And <code>jmux doctor</code> looks over everything jmux works with and prints the command that fixes what is missing.</p>
+<div class="keep"><h2>It remembers</h2>
+<p>Quit jmux and open it again, and your workspaces come back with their splits, folders and the text that was on screen. Claude Code carries on with the conversation it was in. Put <code>detach = true</code> in the settings file and the shells never stop in the first place: a small helper called <code>jmuxd</code> keeps them running while the app is closed.</p></div>
+<aside class="try"><p><strong>Try it yourself</strong> Press Command and D. In the new pane, type <code>jmux split down</code>. Then press Shift, Command and P, type <code>zoom</code> and press Return.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>A workspace is one job, a pane is one terminal, and the palette finds the rest. Next: what happens when there is an agent in those panes.</p></div>
+</section>
+<section id="who-needs-you">
+<div class="keep"><h1>2. Who needs you</h1>
+<p>An agent is always doing one of three things. It is working, it is waiting for you, or it has finished and is sitting there. The trouble with four agents is knowing which is which.</p>
+<figure><svg viewBox="0 0 680 190" role="img" aria-label="An agent goes from working to blocked and back when you answer, and to idle when it is done" font-family="-apple-system, Helvetica, sans-serif" font-size="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="20" y="70" width="150" height="56" rx="12"  /><text x="95.0" y="102.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Working</text><rect x="265" y="70" width="150" height="56" rx="12" class="blue" /><text x="340.0" y="95.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Blocked</text><text x="340.0" y="112.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">it asks you something</text><rect x="510" y="70" width="150" height="56" rx="12"  /><text x="585.0" y="95.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Idle</text><text x="585.0" y="112.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">it is done</text><path d="M176 88L259 88M252.0 84.2L259 88L252.0 91.8"/><text x="217.5" y="80.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">a question</text><path d="M259 108L176 108M183.0 111.8L176 108L183.0 104.2"/><text x="217.5" y="126.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">your answer</text><path d="M95 64V34q0 -12 12 -12H573q12 0 12 12V62M580 55L585 62L590 55"/><text x="340" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">finished</text><path d="M585 132V160q0 12 -12 12H107q-12 0 -12 -12V134M90 141L95 134L100 141"/><text x="340" y="187" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">the next thing you ask</text>
+</svg><figcaption>An agent is working, blocked or idle, and jmux shows which.</figcaption></figure></div>
+<div class="keep"><h2>Letting jmux know</h2>
+<p>Type this once:</p>
+<pre><code>jmux hooks setup</code></pre></div>
+<p>It adds a few lines to the settings of Claude Code, Codex and Gemini CLI, so that each of them tells jmux when its state changes. These lines are called <strong>hooks</strong>. From then on, every pane with an agent in it says so, and for how long.</p>
+<p>Agents without hooks, like Aider or OpenCode, show as working while they print and idle when they go quiet. jmux can’t tell when one of those is asking you something, and it doesn’t pretend to.</p>
+<div class="keep"><h2>When one is blocked</h2>
+<p>A <strong>blocked</strong> agent has stopped to ask you something, usually whether it may run a command. Its pane gets a ring, its row turns orange, and the Dock icon counts it.</p>
+<p>You don’t have to go there. Shift, Command and I opens a list of every agent that is waiting, with its question, and buttons to allow or deny, and a box to answer in words. The same works from any terminal:</p></div>
+<pre><code>jmux agents
+jmux allow api
+jmux reply api "use the staging key"</code></pre>
+<div class="keep"><h2>From the couch</h2>
+<p>There is an iPhone app too. Turn on Settings, iPhone, and point the phone’s camera at the code. You see every agent, what its screen says, and the same three answers. It talks straight to your Mac with a key that was in that code, so nothing passes through anybody’s server.</p>
+<p>Other Macs work the same way. Copy the link from one Mac’s settings, paste it into Settings, Fleet on another, and its agents appear in your list. This is the <strong>fleet</strong>.</p></div>
+<div class="keep"><h2>Agents talking to agents</h2>
+<p>The same commands work for an agent, so one can wait for another. <code>jmux wait api --until done</code> comes back when the agent in “api” has finished, and <code>jmux wait api --text "ready on"</code> when those words show up on its screen. <code>jmux msg api "the new field is called total"</code> leaves it a message that it reads when its turn is over.</p></div>
+<p><code>jmux schedule "every weekday 9:00" "update the dependencies"</code> starts one while you are still making coffee.</p>
+<div class="keep"><h2>Staying under the limit</h2>
+<p>If you have a Claude plan, the foot of the sidebar shows how much of it you have used, and which workspaces used it. Close to the limit, jmux holds new prompts and sends them by itself when the plan resets, so an agent doesn’t stop halfway through a job. <code>jmux cost</code> shows what each conversation came to. An idle agent costs nothing but memory, and <code>jmux hibernate</code> gets that back until you wake it.</p></div>
+<aside class="try"><p><strong>Try it yourself</strong> Start <code>claude</code> in a pane and ask it to list the files in your project. Watch the row while it works, when it asks, and when it is done.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>Working, blocked, idle. jmux watches so that you don’t have to, and you can answer from wherever you are. Next: how to let several agents loose in one project without them getting in each other’s way.</p></div>
+</section>
+<section id="a-branch-each">
+<div class="keep"><h1>3. A branch for every agent</h1>
+<p>Two agents in one folder will trip over each other. One runs the tests while the other is halfway through a change. Git has an answer for that, and jmux makes it one command.</p>
+<h2>Worktrees</h2></div>
+<p>A <strong>branch</strong> is a line of work in git. A <strong>worktree</strong> is a second copy of your project’s files, in a folder of its own, that sits on its own branch. It shares its history with the first, so it costs almost nothing.</p>
+<pre><code>jmux worktree new-checkout --cmd "claude"</code></pre>
+<p>That makes the branch, makes the folder next to your project, opens a workspace there and starts an agent in it. The agent can break anything it likes. Your own folder doesn’t change.</p>
+<figure><svg viewBox="0 0 680 210" role="img" aria-label="Two worktrees branch off from main and are merged back" font-family="-apple-system, Helvetica, sans-serif" font-size="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M30 105H650"/><path d="M130 105C170 105 160 45 210 45H400C450 45 440 105 480 105"/><path d="M200 105C240 105 230 165 280 165H500C550 165 540 105 580 105"/><circle cx="60" cy="105" r="5" fill="currentColor"/><circle cx="130" cy="105" r="5" fill="currentColor"/><circle cx="200" cy="105" r="5" fill="currentColor"/><circle cx="480" cy="105" r="5" fill="currentColor"/><circle cx="580" cy="105" r="5" fill="currentColor"/><circle cx="630" cy="105" r="5" fill="currentColor"/><circle cx="240" cy="45" r="5" fill="currentColor"/><circle cx="310" cy="45" r="5" fill="currentColor"/><circle cx="380" cy="45" r="5" fill="currentColor"/><circle cx="320" cy="165" r="5" fill="currentColor"/><circle cx="410" cy="165" r="5" fill="currentColor"/><circle cx="480" cy="165" r="5" fill="currentColor"/><text x="62" y="132" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600" font-size="13" opacity="1">main</text><text x="310" y="24" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600" font-size="13" opacity="1">new-checkout</text><text x="400" y="192" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600" font-size="13" opacity="1">faster-search</text><text x="310" y="68" text-anchor="middle" fill="currentColor" stroke="none" font-weight="400" font-size="11.5" opacity="0.7">one agent, its own folder</text><text x="400" y="149" text-anchor="middle" fill="currentColor" stroke="none" font-weight="400" font-size="11.5" opacity="0.7">another agent, another folder</text>
+</svg><figcaption>Each agent works in a worktree of its own, and the branches come back together in main.</figcaption></figure>
+<p>A new worktree gets a copy of <code>node_modules</code>, so a web project runs right away. Anything else it needs first, like <code>uv sync</code> for Python, you set once with <code>jmux worktree setup "uv sync"</code>.</p>
+<p>Working from a list of issues on GitHub? <code>jmux issue 12</code> does all of this for issue 12 and tells the agent to read it.</p>
+<div class="keep"><h2>Reading what it did</h2>
+<p>Option, Command and D opens the <strong>diff</strong>: every line the agent added or took away, next to the agent itself. Click a line and write what’s wrong with it. When you are done, all your comments go to the agent as one message.</p>
+<p>Shift, Option, Command and D shows the whole branch, not only what isn’t committed yet.</p></div>
+<div class="keep"><h2>Taking it back</h2>
+<p>Each time you send Claude Code a message, jmux first takes a picture of your files. If the answer was a mess:</p>
+<pre><code>jmux undo</code></pre></div>
+<p>puts the files back to how they were before that message. <code>jmux turns</code> lists every picture with the message it belongs to. If undoing was the mistake, <code>jmux undo</code> once more brings it all back.</p>
+<div class="keep"><h2>Finding an old conversation</h2>
+<p>You solved this in October, with an agent, in some folder. Shift, Command and J opens the <strong>session vault</strong>, which searches everything you ever asked Claude Code on this Mac. You can carry on from there, or from any message in the middle, as a new conversation. The old one isn’t touched.</p>
+<h2>Cleaning up</h2></div>
+<p>Old worktrees pile up. <code>jmux worktree clean</code> removes the ones whose branch has been merged. It leaves anything with changes you haven’t committed. That command exists because someone on Reddit asked where the old ones go, and it was a good question.</p>
+<aside class="try"><p><strong>Try it yourself</strong> In a project, type <code>jmux worktree try-it</code>. Change a file there, then look at the same file in your own folder. Put the change back with <code>git checkout .</code> and type <code>jmux worktree remove</code>. Try it once without putting the change back, too: it refuses.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>One branch, one folder, one agent. You read the diff and you decide. Next: agents that can use the thing they are building.</p></div>
+</section>
+<section id="hands-and-eyes">
+<div class="keep"><h1>4. Hands and eyes</h1>
+<p>An agent that writes a sign-in page and never opens it is guessing. This chapter gives it a browser, an iPhone and your Mac’s own apps.</p>
+<h2>A browser</h2></div>
+<pre><code>jmux browser open localhost:3000
+jmux browser snapshot</code></pre>
+<p>The first line opens a page in a pane. The second lists what is on it: headings, buttons and fields, each with a short name like <code>e4</code>. Then an agent can use them:</p>
+<pre><code>jmux browser fill Email "me@example.com"
+jmux browser click "Sign in"
+jmux browser wait text "Welcome"</code></pre>
+<p>You see it happen, in the pane next to the agent.</p>
+<div class="keep"><h2>An iPhone</h2>
+<p>If you have Xcode, <code>jmux sim open</code> puts an iPhone in a pane. It is Apple’s own <strong>simulator</strong>, an iPhone that runs on your Mac, without its separate window. <code>jmux sim run</code> builds the project in the folder and starts it there.</p>
+<p>The agent finds things by name, the way VoiceOver does for people who can’t see the screen:</p></div>
+<pre><code>jmux sim ui
+jmux sim tap "Sign In"
+jmux sim fill Email "me@example.com"
+jmux sim shot</code></pre>
+<p><code>sim ui</code> lists what is on the screen. <code>sim shot</code> takes a picture that the agent can look at. You can use the phone too: click on it and type.</p>
+<p>Because it goes by name, a button that has no name can’t be tapped. That turns out to be useful. <code>jmux sim audit</code> lists every control a blind person couldn’t use, every target too small for a thumb, and all the text that is too faint to read.</p>
+<div class="keep"><h2>Mac apps</h2>
+<p><code>jmux mac</code> does the same for the apps on your Mac, in the background, without moving your mouse:</p>
+<pre><code>jmux mac click Notes "New Note"
+jmux mac type Notes "Milk, eggs"</code></pre></div>
+<p>It needs your permission first, in System Settings, and <code>jmux mac allow</code> takes you there. Password managers, Keychain Access, System Settings and jmux itself are off limits, whatever an agent asks for.</p>
+<aside class="try"><p><strong>Try it yourself</strong> Type <code>jmux browser open https://example.com</code>, then <code>jmux browser snapshot</code>. Click the link it lists, by name.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>Open it, look at it, press its buttons. Next: how to write those steps down, so they can be played again tomorrow.</p></div>
+</section>
+<section id="flows">
+<div class="keep"><h1>5. Flows</h1>
+<p>A <strong>flow</strong> is a list of steps in a text file. jmux plays the steps one by one, and stops at the first one that doesn’t work. If you have ever written down how to reproduce a bug, you have written most of a flow.</p>
+<pre><code># Sign in and see your orders
+browser open http://localhost:3000
+browser fill Email "me@example.com"
+browser fill Password ${PASSWORD}
+browser click "Sign in"
+browser wait text "Your orders"</code></pre></div>
+<p>Save that as <code>flows/orders.flow</code> and play it with <code>jmux flow run flows/orders.flow</code>. When it fails, you get the line, the reason and a picture of the screen at that moment.</p>
+<div class="keep"><h2>Four ways to make one</h2>
+<p>Write it yourself, as above. Press Record in the simulator’s pane and use the app: your taps become steps. Let an agent do something once, then <code>jmux flow save flows/orders.flow</code> keeps the steps it took. Or say what you want in words:</p>
+<pre><code>jmux flow gen "sign up and open settings"</code></pre></div>
+<p>That one explores the app by itself until it finds a way. It never taps Delete, or anything that buys or sends, unless you asked for it.</p>
+<div class="keep"><h2>The language</h2>
+<p>There isn’t much of it. <code>set NAME value</code> and <code>${NAME}</code> fill in words. <code>secret PASSWORD "My App"</code> reads a password from your Mac’s Keychain and never shows it. <code>repeat 3</code> up to <code>end</code> does a block three times. <code>include signin.flow</code> plays another flow first.</p></div>
+<p>To check something, end with <code>wait</code>, <code>expect</code> or <code>match</code>. <code>expect count "img:not([alt])" 0</code> fails if any picture on a page has no description. <code>sim match home.png</code> compares the screen with a saved picture and, when they differ, shows you where, in pink.</p>
+<div class="keep"><h2>All of them at once</h2>
+<pre><code>jmux test</code></pre></div>
+<p>plays everything in <code>flows/</code> and tells you what passed. When a button was only renamed, the failure says so (“did you mean Log In?”), and <code>jmux flow fix</code> corrects the line.</p>
+<aside class="try"><p><strong>Try it yourself</strong> Write a flow of three lines that opens your own site and waits for a word you know is there. Then change the word to one that isn’t, and look at what <code>jmux test</code> says.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>A flow is a description of what should happen that a computer can check. The rest of this book leans on them. Next: the same flow on every screen size.</p></div>
+</section>
+<section id="every-device">
+<div class="keep"><h1>6. Every device</h1>
+<p>It works on your phone. Does it work on a small one, in the dark, with the text set large?</p>
+<h2>The matrix</h2></div>
+<pre><code>jmux test flows --devices "iPhone SE, iPhone 15 Pro Max, iPad" --appearance light,dark --text default,large</code></pre>
+<p>That plays every flow twelve times, once for each combination. At the end there is one picture, <code>sheet.png</code>, with the last screen of every run side by side. Failures have a pink outline. You can see in ten seconds which screen breaks, and it is nearly always the small one with the large text.</p>
+<div class="keep"><h2>Pictures for the App Store</h2>
+<p>The App Store wants screenshots in exact sizes. <code>jmux shots</code> plays your flows on the devices you name, with the clock at 9:41 and the battery full, and keeps the last screen of each. The comment on the flow’s first line becomes the caption.</p>
+<h2>When the network is the problem</h2></div>
+<p><code>jmux sim net</code> starts a small server on your Mac and shows every request your app sends to it. <code>jmux sim mock GET /api/user user.json</code> answers one from a file. Now you can see what your app does when the server says no, without waiting for a real one to have a bad day.</p>
+<div class="keep"><h2>A film of it</h2>
+<p><code>jmux test --video failed</code> records the phone while each flow plays and keeps the films of the ones that failed. On a Mac you can’t sit in front of, like GitHub’s, that is often the quickest way to see what happened.</p>
+<h2>Slow, heavy, crashed</h2></div>
+<p><code>jmux sim perf launch --budget 2s</code> fails when the app takes more than two seconds to appear. <code>--budget 300MB</code> does the same for memory. <code>jmux sim crashes</code> lists every crash of the last hour with the file and the line it happened on. All three are steps in a flow too, so the slow change is caught on the day it is made.</p>
+<aside class="try"><p><strong>Try it yourself</strong> Run one flow on two devices with <code>--text default,large</code>, and open <code>jmux-results/sheet.png</code>.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>One flow, every screen. Android and real iPhones aren’t in here yet: the simulators came first. Next: more than one agent on purpose.</p></div>
+</section>
+<section id="a-crew">
+<div class="keep"><h1>7. A crew</h1>
+<p>You have a list of nine small things to fix. Each would take you ten minutes, and you would rather read nine diffs than write them.</p>
+<pre><code>- [ ] The total is wrong when the cart is empty
+- [ ] Dates show in American order
+- [ ] after 1: Add a test for the empty cart</code></pre></div>
+<pre><code>jmux tasks start TODO.md</code></pre>
+<p>Each open line gets a worktree, a workspace and an agent, three at a time. A line that begins with <code>after 1:</code> waits until the first one is in. When one is done, its row says what it changed, and <code>jmux tasks merge 2</code> brings it into your branch and ticks the line.</p>
+<p>No list yet? <code>jmux tasks plan "add sign in with Apple"</code> has an agent read the project and write one for you to edit.</p>
+<div class="keep"><h2>Done means it passes</h2>
+<p>Agents say “done” easily. So give jmux a way to check:</p>
+<pre><code>jmux tasks check "npm test"</code></pre></div>
+<p>Now, when an agent stops, jmux runs your tests in that agent’s folder. If they fail, the end of the output goes back to the agent with a request to fix it. Only a pass counts as done.</p>
+<div class="keep"><h2>What it may cost</h2>
+<pre><code>jmux tasks start TODO.md --budget 2 --total 10</code></pre></div>
+<p>Two dollars for each task, ten for the lot. An agent that gets there is stopped, and its row says so. You can give it more, or give the task to another agent with <code>jmux tasks retry 3 "claude --model opus"</code>.</p>
+<div class="keep"><h2>Which agent is best at this</h2>
+<p>People argue about this. You can measure it. <code>jmux bench</code> takes tasks you have already finished, puts the project back to how it was before each one, and lets every agent you name try again. Your own tests decide who passes, and the table shows what each success cost. <code>jmux tasks race</code> does it live: the same task for several agents, and you keep the one you like.</p></div>
+<aside class="try"><p><strong>Try it yourself</strong> Write two lines that have nothing to do with each other, and start them with <code>--max 2 --budget 1</code>. Read both diffs before you merge either.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>A list, a check and a budget. The check is the part that matters most. Next: more than one person.</p></div>
+</section>
+<section id="together">
+<div class="keep"><h1>8. Together</h1>
+<p>Everything so far was you and your agents. Other people have agents as well.</p>
+<h2>Showing someone</h2></div>
+<p>Right-click a workspace and choose Share. You get a link that works for eight hours and for that workspace only. Your friend pastes it into their jmux and sees your screen, live, and can leave a comment.</p>
+<p>A comment never goes to the agent by itself. It waits for you in <code>jmux comments</code>, and <code>jmux comments give 2</code> passes one on if you agree with it. That is on purpose: text from somebody else shouldn’t be able to tell your agent what to do.</p>
+<p>With <code>--control</code> the other person can type too. That is the same as letting them sit at your keyboard, so mean it.</p>
+<div class="keep"><h2>Handing over</h2>
+<pre><code>jmux handoff "the button is left"</code></pre></div>
+<p>packs your branch, the changes you haven’t committed and your note into one file. Send it any way you like. On the other side, <code>jmux handoff take</code> unpacks it into a worktree, ready to go on, with an agent if they want one. Files git ignores, where passwords tend to live, stay with you.</p>
+<div class="keep"><h2>Two agents, one file</h2>
+<p>When two worktrees change the same file, both rows say so, hours before git would have told you at the merge. <code>jmux overlaps</code> lists them.</p>
+<h2>Settings that travel with the project</h2></div>
+<p>A file called <code>jmux.json</code> in the project can say how its tasks are checked, what a new worktree needs and what its everyday commands are. Anyone who clones the project gets it.</p>
+<p>The commands in it are only suggestions, though. <code>jmux trust</code> shows them, and nothing runs until you have read them and typed <code>jmux trust --yes</code>. A project you downloaded five minutes ago doesn’t get to run things on your Mac.</p>
+<div class="keep"><h2>Monday morning</h2>
+<p><code>jmux standup</code> writes down what got done since the last working day, by you and by your agents, what is under way, and what is waiting for an answer.</p>
+<aside class="try"><p><strong>Try it yourself</strong> Share a workspace with yourself: paste the link into a second Mac, or ask a friend on the same network. Leave a comment and see where it lands.</p></aside></div>
+<div class="keep"><h2>Summary</h2>
+<p>Share one workspace, not the whole Mac. Hand over a branch, not a story about it. Next: what happened every time you ran your tests.</p></div>
+</section>
+<section id="runs">
+<div class="keep"><h1>9. Every run</h1>
+<p>A test that fails is easy. A test that fails on Tuesdays is not. For that you need a memory.</p>
+<h2>The history</h2></div>
+<p>jmux keeps every <code>jmux test</code>: which flows passed, at which version of the code, how long each took, and the picture or video of the ones that didn’t.</p>
+<pre><code>jmux runs
+jmux runs show 12
+jmux runs compare</code></pre>
+<p>The last one compares the newest run with the one before it, and says what broke, what is fixed and what got slower. Window, Test Runs shows the same list with the pictures next to it.</p>
+<div class="keep"><h2>Flaky</h2>
+<p>A test that passes and fails with nothing changed in between is <strong>flaky</strong>. Flaky tests are worse than no tests, because they teach you to ignore red.</p>
+<p><code>jmux test --retries 1</code> gives a failing flow a second go. Plenty of tools do that and stay quiet about it. jmux says “passed on try 2”, and <code>jmux runs flaky</code> keeps a list, so you know which ones to repair.</p></div>
+<div class="keep"><h2>Only what you touched</h2>
+<p>Put <code># covers: src/login/**</code> at the top of a flow, and <code>jmux test --changed</code> skips that flow when nothing in there has changed. A flow that doesn’t say what it covers always runs, so forgetting the line costs you time and never a bug.</p>
+<h2>On somebody else’s Macs</h2></div>
+<pre><code>jmux cloud setup
+jmux test --cloud</code></pre>
+<p>The first line writes a <strong>workflow</strong>, a file that tells GitHub what to run, and from then on every pull request is tested on GitHub’s Macs, the flows shared out between two of them. The second runs what you have now, over there, and brings the results back into your history as if they had run here. Your Mac stays free.</p>
+<p>GitHub doesn’t always have a Mac to lend you. When that happens the run says it was cut off, which is a different thing from failing, and the book comes back to that in chapter 13.</p>
+<aside class="try"><p><strong>Try it yourself</strong> Run <code>jmux test</code> twice, with a small change in between, and then <code>jmux runs compare</code>.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>Keep every run, name the flaky ones, skip what didn’t change. Next: things other people made.</p></div>
+</section>
+<section id="packs">
+<div class="keep"><h1>10. Packs</h1>
+<p>jmux can be added to in four ways. A <strong>plugin</strong> is a small script that puts a badge on each row, like “3 to-dos”. A theme changes the colours. A runner tells <code>jmux run</code> what to do with a kind of file it doesn’t know. And flows you have met.</p>
+<p>A <strong>pack</strong> is a folder with any of those in it, so that a set of them installs as one.</p></div>
+<pre><code>jmux pack search
+jmux pack add web-checks</code></pre>
+<div class="keep"><h2>Reading before you say yes</h2>
+<p>Before a pack is installed, you see this:</p>
+<pre><code>repo-badges 1.0.0 by jmux
+To-dos, stashes and how far behind main a branch is, on each row
+From the jmux catalog
+
+Runs by itself, as you, in each workspace's folder:
+  behind.2m.sh  every 2m
+  stash.30s.sh  every 30s
+  todo.30s.sh   every 30s</code></pre></div>
+<p>“As you” means what it says: a plugin is a script, and it can do what you can do. So the review puts what runs by itself first, and tells you where it came from. What you say yes to is kept under a fingerprint of its contents, and that is what gets installed. If a file changes in between, jmux refuses.</p>
+<p>The other three parts are kept on a shorter lead. A theme may set colours and nothing else. A flow from a pack sees only the values you hand it, and can’t read your Keychain. A runner is only used for files jmux couldn’t run before.</p>
+<div class="keep"><h2>Who made it</h2>
+<p>An author can <strong>sign</strong> a pack. The signature is made with a key that stays on their Mac, and it breaks if anyone changes a single letter. Once you have a signed pack, every update has to carry the same signature, so somebody who takes over a name can’t slip you a new version.</p>
+<h2>Updates, and back</h2></div>
+<p><code>jmux pack update</code> says what is newer and which files are different. <code>jmux pack back web-checks</code> returns to the version you had.</p>
+<div class="keep"><h2>Making one</h2>
+<p><code>jmux pack new my-pack</code> writes a folder to start from. <code>jmux pack check</code> tells you what is wrong with it, <code>jmux pack sign</code> signs it, and <code>jmux pack submit</code> writes the request to have it listed. Anyone can install it from GitHub without asking: <code>jmux pack add your-name/my-pack</code>.</p></div>
+<aside class="try"><p><strong>Try it yourself</strong> Type <code>jmux pack show web-checks</code>. It shows the review and installs nothing.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>Easy to add, shown before it runs, and one command to go back. Next: all of it, put together.</p></div>
+</section>
+<section id="issue-to-release">
+<div class="keep"><h1>11. From an issue to a release</h1>
+<p>Somebody writes on GitHub: “It says 3 items, but I have 4.” What has to happen before that person has a fixed app? Quite a lot, and most of it isn’t writing code.</p>
+<pre><code>jmux ship 12</code></pre></div>
+<p>takes issue 12 the whole way, and stops for you three times.</p>
+<figure><svg viewBox="0 0 692 162" role="img" aria-label="Plan, show it, fix it, prove it, pull request, merge, release, with a yes after the plan, after the proof and before the merge" font-family="-apple-system, Helvetica, sans-serif" font-size="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="6" y="56" width="84" height="46" rx="12"  /><text x="48.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Plan</text><rect x="104" y="56" width="84" height="46" rx="12"  /><text x="146.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Show it</text><path d="M92 79L101 79M94.0 75.2L101 79L94.0 82.8"/><rect x="202" y="56" width="84" height="46" rx="12"  /><text x="244.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Fix it</text><path d="M190 79L199 79M192.0 75.2L199 79L192.0 82.8"/><rect x="300" y="56" width="84" height="46" rx="12"  /><text x="342.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Prove it</text><path d="M288 79L297 79M290.0 75.2L297 79L290.0 82.8"/><rect x="398" y="56" width="84" height="46" rx="12"  /><text x="440.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pull request</text><path d="M386 79L395 79M388.0 75.2L395 79L388.0 82.8"/><rect x="496" y="56" width="84" height="46" rx="12"  /><text x="538.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Merge</text><path d="M484 79L493 79M486.0 75.2L493 79L486.0 82.8"/><rect x="594" y="56" width="84" height="46" rx="12"  /><text x="636.0" y="83.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Release</text><path d="M582 79L591 79M584.0 75.2L591 79L584.0 82.8"/><path class="blue" d="M97.0 18V44"/><circle class="blue dot" cx="97.0" cy="18" r="6"/><text x="109.0" y="22" fill="currentColor" stroke="none" font-size="12">yes to the plan</text><path class="blue" d="M391.0 18V44"/><circle class="blue dot" cx="391.0" cy="18" r="6"/><text x="403.0" y="22" fill="currentColor" stroke="none" font-size="12">yes to the diff</text><path class="blue" d="M489.0 18V44"/><circle class="blue dot" cx="489.0" cy="18" r="6"/><text x="501.0" y="22" fill="currentColor" stroke="none" font-size="12">yes to the release</text><path d="M342 108V126q0 8 -8 8H252q-8 0 -8 -8V110M239 117L244 110L249 117" opacity=".7"/><text x="293" y="152" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">what fails goes back</text>
+</svg><figcaption>Seven steps from the issue to the release, and the three where you say yes.</figcaption></figure>
+<div class="keep"><h2>The plan</h2>
+<p>An agent reads the issue and looks for the cause. It may not change anything yet. It writes a plan of at most forty lines: what is wrong, what it will change, how to show it and what could break.</p>
+<p>Then it waits. This is the cheapest moment to say no.</p></div>
+<pre><code>jmux ship show 12
+jmux ship yes 12
+jmux ship back 12 "the total is right, the list is wrong"</code></pre>
+<div class="keep"><h2>Showing it</h2>
+<p>Next the agent writes a flow that does what the issue describes. jmux plays it on the code as it is, and it has to <strong>fail</strong>. If it passes, it doesn’t show the problem, and the agent hears so.</p>
+<p>This step sounds fussy. It is the one that makes the rest worth anything. Once you have seen a test fail for the right reason, its passing means something.</p></div>
+<div class="keep"><h2>Fixing and proving it</h2>
+<p>Now the agent fixes the cause. jmux plays the same flow, checks that nobody has edited it in the meantime, runs your tests, and plays every other flow you have. What fails goes back to the agent, three times at most. After that it is yours.</p>
+<p>When everything passes you get the diff and the list of proofs, and it waits for your second yes. That yes is for the exact version you are looking at. If anything changes after it, even by a letter, the proofs run again and you are asked again.</p></div>
+<div class="keep"><h2>Out the door</h2>
+<p>Your yes opens the pull request, written from the plan and the proofs. jmux watches GitHub’s checks. A failure goes back to the agent, and the new diff comes back to you.</p>
+<p>With everything green it asks for the third time. Yes merges it, and if you told jmux how your project is released, it runs that command in a clean copy of exactly what was merged:</p></div>
+<pre><code>jmux ship set check "npm test"
+jmux ship set release "./scripts/release.sh"</code></pre>
+<div class="keep"><h2>Why three</h2>
+<p>An agent could be told to press on by itself. jmux doesn’t offer it. The plan, the diff and the release are the three places where a person who knows the project sees in a minute what a machine can miss for an hour. The yes has to come from you: a terminal you are typing in, the window, or your phone. An agent that tries it from its own pane is turned down. It runs as you, so nothing can stop one that is determined to cheat, but it won’t happen by accident.</p></div>
+<aside class="try"><p><strong>Try it yourself</strong> Open an issue in a project of your own, about something small and real. Then <code>jmux ship</code> it, and send the first plan back at least once.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>A failing flow, a fix, a proof, and three times your yes. Next: how the app itself is put together.</p></div>
+</section>
+<section id="inside">
+<div class="keep"><h1>12. Inside jmux</h1>
+<p>jmux is written in Swift, Apple’s language, and it is small enough to read. This chapter is a map.</p>
+<figure><svg viewBox="0 0 680 250" role="img" aria-label="Shells and agents, the jmux command and your phone all talk to the app" font-family="-apple-system, Helvetica, sans-serif" font-size="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="250" y="90" width="180" height="70" rx="12" class="blue" /><text x="340.0" y="122.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">jmux, the app</text><text x="340.0" y="139.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">windows, flows, tasks</text><rect x="10" y="20" width="170" height="56" rx="12"  /><text x="95.0" y="45.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Your shells</text><text x="95.0" y="62.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">and the agents in them</text><rect x="10" y="174" width="170" height="56" rx="12"  /><text x="95.0" y="199.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">jmux, the command</text><text x="95.0" y="216.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">typed by you or an agent</text><rect x="500" y="20" width="170" height="56" rx="12"  /><text x="585.0" y="45.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Your iPhone</text><text x="585.0" y="62.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">and your other Macs</text><rect x="500" y="174" width="170" height="56" rx="12"  /><text x="585.0" y="199.0" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Simulators and apps</text><text x="585.0" y="216.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">taps, pictures, names</text><path d="M184 60L246 104M242.5 96.8L246 104L238.1 103.1"/><text x="221.0" y="72.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">state</text><path d="M184 190L246 148M238.0 148.8L246 148L242.3 155.1"/><text x="249.0" y="185.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">the socket</text><path d="M496 60L434 104M441.9 103.1L434 104L437.5 96.8"/><text x="433.0" y="76.0" text-anchor="middle" fill="currentColor" stroke="none" font-size="11.5" opacity=".7">encrypted</text><path d="M434 148L496 190M492.3 182.9L496 190L488.0 189.2"/>
+</svg><figcaption>Your shells, the command and your phone all talk to one app.</figcaption></figure></div>
+<div class="keep"><h2>The app and the command</h2>
+<p>The app draws the windows. The command, <code>jmux</code>, is a single shell script in <code>bin/</code>. They talk over a <strong>socket</strong>, a file on your Mac that two programs can have a conversation through. <code>jmux split down</code> writes one line to the socket, the app does it, and writes one line back.</p></div>
+<p>So everything you can click, a script can do. Agents use the same command you do, and that is why they can open a browser, message each other or ask what is going on.</p>
+<div class="keep"><h2>How it knows</h2>
+<p>When a pane starts, jmux gives its shell a few extra lines that report the folder you are in and the command that is running. Your own settings files are never changed. The hooks from chapter 2 do the same for agents: each is just a call to <code>jmux</code> with a short message.</p>
+<h2>Where things are kept</h2></div>
+<p>Your settings are in <code>~/.config/jmux/config</code>, next to your plugins, layouts and packs. What jmux remembers by itself, like the workspaces, the test runs and the issues on their way, is in <code>~/Library/Application Support/jmux</code>, readable by you alone.</p>
+<p>There is no account, and jmux doesn’t report on you. It goes to the network when you ask it to: for an update, for GitHub, for the catalog of packs, or to reach your phone.</p>
+<div class="keep"><h2>The files to read first</h2>
+<table><thead><tr><th>File</th><th>What is in it</th></tr></thead><tbody><tr><td><code>AppState.swift</code></td><td>Workspaces, and what happens to them</td></tr><tr><td><code>PaneView.swift</code></td><td>One terminal on the screen</td></tr><tr><td><code>Attention.swift</code></td><td>Who needs you, and answering them</td></tr><tr><td><code>Flows.swift</code></td><td>The flow language</td></tr><tr><td><code>Tasks.swift</code></td><td>A crew from a checklist</td></tr><tr><td><code>Packs.swift</code></td><td>What a pack is, and what it may not do</td></tr><tr><td><code>Ship.swift</code></td><td>Chapter 11</td></tr></tbody></table></div>
+<p>The letters on the screen are drawn by SwiftTerm, a terminal by Miguel de Icaza that anyone may use. jmux is the part around it.</p>
+<aside class="try"><p><strong>Try it yourself</strong> <code>jmux events</code> prints what happens as it happens. Leave it running in one pane while you open, split and close others.</p></aside>
+<div class="keep"><h2>Summary</h2>
+<p>One app, one script, one socket. Last: how it is tested, and how it got here.</p></div>
+</section>
+<section id="a-hundred-versions">
+<div class="keep"><h1>13. A hundred versions</h1>
+<h2>How it is tested</h2>
+<p><code>./qa.sh</code> starts a hidden jmux with settings of its own and puts it through a thousand checks: it opens panes, starts pretend agents, plays flows, and quits and comes back. Nothing on your screen moves. Where a check needs something outside the Mac, like GitHub, an iPhone or another computer, it gets a <strong>stand-in</strong>, a small script that answers the way the real one would.</p></div>
+<p>The same checks run on GitHub’s Macs for every change. Nothing is released until they have all passed there.</p>
+<div class="keep"><h2>Two lessons from red</h2>
+<p>For a while that was harder than it sounds. On the way to version 60, the checks passed on the Mac they were written on and failed on GitHub, and there turned out to be two kinds of reason.</p>
+<p>The first wasn’t a failure at all. All of GitHub’s newer Macs were busy, and a run that never started looks just as red as one that broke. That is why jmux tells the two apart, for your runs and for its own.</p></div>
+<p>The second was real. Some checks did something, waited two and a half seconds, and looked. On a fast Mac that is plenty. On a slow one it isn’t. And those Macs have names eighty letters long, which wrapped in the prompt and wiped out the very line a check was reading. A good check doesn’t wait for a time. It waits for the thing, and gives up only after much longer than it could ever need. Those checks were rewritten, and from then on every version also had to pass here in slow motion before it went up.</p>
+<div class="keep"><h2>The long way</h2>
+<table><thead><tr><th>Versions</th><th>What they were about</th></tr></thead><tbody><tr><td>1 to 10</td><td>A good terminal that knows about agents and keeps running</td></tr><tr><td>11 to 17</td><td>A crew from a checklist, the fleet, plugins, the plan meter</td></tr><tr><td>18 to 35</td><td>Agents that use what they build: the simulator, Mac apps, flows</td></tr><tr><td>36 to 50</td><td>Every day: undo, ready-made worktrees, schedules, costs, saved layouts</td></tr><tr><td>51 to 60</td><td>Agents you can leave alone: budgets, checks, races and scores</td></tr><tr><td>61 to 70</td><td>Working with other people</td></tr><tr><td>71 to 80</td><td>A memory for tests, and GitHub’s Macs</td></tr><tr><td>81 to 90</td><td>Packs, and a catalog of them</td></tr><tr><td>91 to 100</td><td>From an issue to a release</td></tr></tbody></table></div>
+<p>Every one of them is in <code>docs/dev/versions.md</code>, a line each.</p>
+<p>The first version is from 29 November 2026 and number 100 was written on 16 December. The numbers went up that quickly because an agent wrote most of the code, with a person choosing what came next, and because a version here is one idea, finished and checked. Several of the best ideas came from strangers: the cleanup command, worktrees that set themselves up, the advice on when one agent is enough.</p>
+<p>That last one is worth ending on. Often one agent is enough. Start with one, read what it does, and add a second when you catch yourself waiting.</p>
+</section>
+<section id="words">
+<div class="keep"><h1>Words</h1>
+<p><strong>Agent.</strong> A program that does a job you describe in plain words, by reading and changing files and running commands.</p>
+<p><strong>Blocked.</strong> An agent that has stopped to ask you something.</p></div>
+<p><strong>Branch.</strong> A line of work in git, separate from the others until you merge it.</p>
+<p><strong>Command palette.</strong> The search box for everything jmux can do. Shift, Command and P.</p>
+<p><strong>Diff.</strong> The lines that were added and taken away between two versions of your files.</p>
+<p><strong>Flaky.</strong> A test that passes and fails with nothing changed in between.</p>
+<p><strong>Fleet.</strong> Your other Macs, with their agents in your list.</p>
+<p><strong>Flow.</strong> A text file of steps that jmux plays and checks.</p>
+<p><strong>Gate.</strong> A place where <code>jmux ship</code> waits for your yes: the plan, the diff and the release.</p>
+<p><strong>Git.</strong> The tool that remembers every version of your files.</p>
+<p><strong>Hook.</strong> A line in an agent’s settings that tells jmux when the agent’s state changes.</p>
+<p><strong>Idle.</strong> An agent that has finished and is waiting for something to do.</p>
+<p><strong>Issue.</strong> A report on GitHub of something that is wrong or missing.</p>
+<p><strong>Merge.</strong> Bringing a branch’s changes into another one.</p>
+<p><strong>Pack.</strong> A folder of plugins, themes, runners and flows that installs as one.</p>
+<p><strong>Pane.</strong> One terminal, page or file inside a workspace.</p>
+<p><strong>Plugin.</strong> A small script that adds a badge to each workspace’s row.</p>
+<p><strong>Pull request.</strong> A branch on GitHub with a request to merge it, where the checks run and people comment.</p>
+<p><strong>Runner.</strong> The command that runs one kind of file.</p>
+<p><strong>Signature.</strong> Proof of who made a pack, which breaks when the pack is changed.</p>
+<p><strong>Simulator.</strong> An iPhone or iPad that runs on your Mac. It comes with Xcode.</p>
+<p><strong>Socket.</strong> A file that two programs on one computer talk through.</p>
+<p><strong>Stand-in.</strong> A small script that takes the place of something real in a check.</p>
+<p><strong>Terminal.</strong> A window where you type commands to the computer.</p>
+<p><strong>Workflow.</strong> A file that tells GitHub what to run, and when.</p>
+<p><strong>Workspace.</strong> One job: a folder, its panes and its agents. A row in the sidebar.</p>
+<p><strong>Worktree.</strong> A second copy of a project’s files on a branch of its own, sharing one history.</p>
+</section>
+  <footer><p>This book covers jmux 100.0.0. Its pages are in <a href="https://github.com/nulljosh/jmux/tree/main/docs/book">docs/book</a>, next to the code.</p></footer>
+</main>
+</body>
+</html>

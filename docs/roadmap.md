@@ -203,7 +203,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 - ~~**81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs, installed with one command.~~ Shipped in 90.0.0.
 - ~~**91 to 100, issue to App Store:** an agent takes an issue, shows it with a flow, fixes it, proves it and opens the pull request, with a person approving three gates (plan, diff, release).~~ Built in 100.0.0, and checked from end to end against a stand-in GitHub. Still to do: the first real issue of a real app, with Joshua's three yeses.
 
-**At v100, the book.** Joshua asked for it on 2026-12-16: a book about jmux, built like Joshua Tree's (`docs/book/` there: a preface, a numbered chapter per part of the app, drawn figures, and a script that makes the finished book from the Markdown and fails when a major release has no chapter). `docs/dev/versions.md`, due at v50, is its source for what each version added.
+**The book** is `docs/book/`: a preface, thirteen chapters and a word list. `scripts/book.py` makes `site/book/` from it and fails when a major version isn't in any chapter's `covers:` line; `scripts/book-pdf.swift` prints the PDF.
 
 ### v100 to v1000, eras of a hundred
 

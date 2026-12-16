@@ -5,6 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "error: commit first" >&2; exit 1; }
 V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+python3 scripts/book.py --check
 UNIVERSAL=1 ./build.sh
 ./scripts/notarize.sh
 lipo -archs build/jmux.app/Contents/MacOS/jmux | grep -q x86_64

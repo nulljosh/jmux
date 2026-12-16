@@ -44,4 +44,4 @@ jmux test               # run every flow in flows/
 ./qa.sh       # the headless checks CI runs
 ```
 
-[Guide](docs/guide.md) · [Roadmap](docs/roadmap.md) · Apache 2.0
+[The jmux Book](https://jmux.jaybulb.com/book/) · [Guide](docs/guide.md) · [Roadmap](docs/roadmap.md) · Apache 2.0
