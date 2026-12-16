@@ -62,8 +62,9 @@ extension AppState {
         Plan this for a team of coding agents working in parallel, each in its own git worktree of \(p.repo): \(p.goal) \
         Read the code you need to first. Then write a Markdown checklist to \(p.file), a title line, then one \
         "- [ ] " line per task. Make each task something one agent can finish alone and that doesn't depend on \
-        another task in the list: say which files or parts it touches and what done looks like, in one line. \
-        Prefer 3 to 8 tasks; leave out anything that has to happen in order. Don't change any code yourself. \
+        another task in the list where you can: say which files or parts it touches and what done looks like, in one line. \
+        Prefer 3 to 8 tasks. A task that needs others merged first starts with their \
+        numbers: "- [ ] after 1, 2: …". Don't change any code yourself. \
         When the file is written, say so in one line and stop.
         """
     }

@@ -19,6 +19,7 @@ extension AppState {
         if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted]) {
             try? data.write(to: sessionURL, options: .atomic)
         }
+        saveTasks()
     }
 
     /// `detach = true` in the config: shells live in jmuxd and outlast the app.
@@ -85,5 +86,6 @@ extension AppState {
             newWorkspace(cwd: Home.path, root: Node(pane: p), select: false)
         }
         select(workspaces[min(max(sel, 0), workspaces.count - 1)])
+        restoreTasks()
     }
 }

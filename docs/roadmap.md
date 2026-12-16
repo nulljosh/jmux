@@ -107,6 +107,16 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 48.0.0 | `jmux schedule "every weekday 9:00" "update the dependencies"` starts an agent with that prompt on time, reuses it next time, and skips a run that was missed by hours | done |
 | 49.0.0 | `jmux doctor` checks the app, its command, agents, hooks, git, `gh`, Xcode and permissions, with the command that fixes each; the first launch says hello | done |
 | 50.0.0 | `jmux test --video` saves an mp4 of each simulator flow, or only of the failed ones; `docs/dev/versions.md` lists every version | done |
+| 51.0.0 | `--budget 2 --total 10`: what a task and a run may spend; at the limit the agent is interrupted and asks for more | done |
+| 52.0.0 | `jmux tasks check "npm test"`: a task is done when that passes in its worktree; a failure goes back to the agent | done |
+| 53.0.0 | `jmux tasks retry 3 "claude --model opus"`, or `--then` to do it by itself once the retries are used up | done |
+| 54.0.0 | A run survives quitting jmux; `jmux tasks resume` carries on | done |
+| 55.0.0 | `- [ ] after 1, 2:` waits for those tasks; `--merge` lands a task once its check passes | done |
+| 56.0.0 | `jmux tasks race "fix the login" --agents "claude, codex"`: keep the best, or the first to pass | done |
+| 57.0.0 | `jmux bench` gives tasks that already landed to other agents and compares them | done |
+| 58.0.0 | `jmux tasks scores`: merged, passed first time, cost and time for each agent | done |
+| 59.0.0 | `jmux tasks report`: the run in Markdown | done |
+| 60.0.0 | Window → All Tasks; jmux's own `git status` no longer takes the index lock, which could fail an agent's commit | done |
 
 ## Toward v100 (big bets)
 
@@ -147,21 +157,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 ### v41 to v100, in blocks
 
 - **41 to 50, the editor:** a code pane with syntax colours and language servers, jump from a failing step or compiler error to the line, inline edits that become review comments for the agent.
-- **51 to 60, supervisor 2:** agents you can leave alone. One release each:
-
-  | Version | Release |
-  |---|---|
-  | 51 | A spending limit per task and per run |
-  | 52 | A check that has to pass before a task counts as done; a failure goes back to the agent |
-  | 53 | Retry on another model, by hand or once the retries are used up |
-  | 54 | A run survives quitting jmux: its tasks, costs and checks come back with the workspaces |
-  | 55 | Order: `- [ ] after 1, 2: write the docs` waits until those are merged |
-  | 56 | `jmux tasks race`: one task, several agents, side by side; keep the best |
-  | 57 | `jmux bench`: replay tasks you already merged on other models and prompts, scored by the check, the cost and the time |
-  | 58 | Scores per agent: how often it passes first time, what a task costs, how long it takes |
-  | 59 | A report of a run in Markdown, ready for the pull request |
-  | 60 | A window for the run: every task, its state, cost, check and diff, with its buttons |
-
+- ~~**51 to 60, supervisor 2:** agents you can leave alone: spending limits, checks, retries, order, races, a bench, scores, a report and a window.~~ Shipped in 60.0.0.
 - **61 to 70, teams:** share a workspace live as read-only, hand a pane to a teammate, a shared flows library per repo, comments on panes and runs.
 - **71 to 80, runs in the cloud:** `jmux test --cloud` on hosted Mac and Linux machines, a run history with video of every flow, flaky step detection, run only the flows a diff touches.
 - **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.

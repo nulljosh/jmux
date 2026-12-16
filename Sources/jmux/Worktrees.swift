@@ -49,7 +49,7 @@ extension AppState {
         return s.isEmpty ? nil : s
     }
 
-    func newWorktree(branch: String, from dir: String, command: String? = nil, select: Bool = true) -> Result<Workspace, Failure> {
+    func newWorktree(branch: String, from dir: String, command: String? = nil, select: Bool = true, at commit: String? = nil) -> Result<Workspace, Failure> {
         let b = branch.trimmingCharacters(in: .whitespaces)
         guard !b.isEmpty else { return .failure(Failure(message: "give a branch name")) }
         guard let top = Self.run("/usr/bin/git", ["-C", dir, "rev-parse", "--show-toplevel"])?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -62,7 +62,7 @@ extension AppState {
         if !FileManager.default.fileExists(atPath: path) {
             try? FileManager.default.createDirectory(atPath: base, withIntermediateDirectories: true)
             let exists = Self.status("/usr/bin/git", ["-C", top, "show-ref", "--verify", "--quiet", "refs/heads/\(b)"]) == 0
-            let args = exists ? ["-C", top, "worktree", "add", path, b] : ["-C", top, "worktree", "add", "-b", b, path]
+            let args = exists ? ["-C", top, "worktree", "add", path, b] : ["-C", top, "worktree", "add", "-b", b, path] + (commit.map { [$0] } ?? [])
             let (code, err) = Self.runWithError("/usr/bin/git", args)
             guard code == 0 else { return .failure(Failure(message: err.trimmingCharacters(in: .whitespacesAndNewlines))) }
             Self.cloneIgnored(from: top, to: path)
@@ -119,6 +119,7 @@ extension AppState {
 
     static func runWithError(_ exe: String, _ args: [String]) -> (Int32, String) {
         let p = Process(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = args
+        if exe == "/usr/bin/git" { p.environment = quietGit }
         let err = Pipe(); p.standardError = err; p.standardOutput = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return (127, "can't run \(exe)") }
         let data = err.fileHandleForReading.readDataToEndOfFile()

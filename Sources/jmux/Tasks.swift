@@ -28,6 +28,16 @@ final class TaskRun {
         var failure = ""     // what the last check said
         var agent: String?   // who took it over, if not the run's agent
         var attempt = 1
+        var after: [Int] = []  // tasks that have to be merged first (55)
+        var waits = false    // under way when jmux quit (54)
+        var conflicts = 0
+        var began: Date?     // this agent's turn at it (58)
+        var finished: Date?
+        var seconds = 0.0    // turns before this one
+        var costBefore = 0.0
+        var passed = false
+        var changed = ""     // "+12 −3", kept for the report once the worktree is gone
+        var landed: String?  // bench: the merge this task went in with the first time
         init(n: Int, text: String, line: Int, branch: String) { self.n = n; self.text = text; self.line = line; self.branch = branch; firstBranch = branch }
     }
 
@@ -42,6 +52,12 @@ final class TaskRun {
     var group: String { label ?? (plan as NSString).lastPathComponent }
     var supervisor: Workspace?
     var limits = TaskLimits()
+    var bench = false    // tasks that already landed, done again to compare agents (57)
+    var tests: [String] = []
+    var race = false     // every task is the same one, for another agent (56)
+    var paused = false   // after a relaunch, until `jmux tasks resume`
+
+    static func stamp() -> String { String(Int(Date().timeIntervalSince1970) % 100000, radix: 36) }
 
     init(plan: String, repo: String, base: String, agent: String, max: Int) {
         self.plan = plan; self.repo = repo; self.base = base; self.agent = agent; self.max = max
@@ -104,9 +120,13 @@ extension AppState {
         case .failure(let e): return "error: " + e.message
         case .success(let l): r.limits = l
         }
-        let stamp = String(Int(Date().timeIntervalSince1970) % 100000, radix: 36)
+        let stamp = TaskRun.stamp(), ordered = open.map { TaskRun.order($0.text) }
         r.items = open.enumerated().map { i, t in
-            TaskRun.Item(n: i + 1, text: t.text, line: t.line, branch: "task/\(stamp)-\(i + 1)-\(TaskRun.slug(t.text))")
+            TaskRun.Item(n: i + 1, text: ordered[i].text, line: t.line, branch: "task/\(stamp)-\(i + 1)-\(TaskRun.slug(ordered[i].text))")
+        }
+        switch TaskRun.resolve(text, ordered.map(\.after)) {
+        case .failure(let e): return "error: " + e.message
+        case .success(let after): for (it, a) in zip(r.items, after) { it.after = a }
         }
         taskRun = r
         if supervisor {
@@ -121,8 +141,8 @@ extension AppState {
 
     /// Start queued tasks until `max` are running.
     func fillTasks() {
-        guard let r = taskRun else { return }
-        for it in r.items where it.state == .queued && r.active < r.max {
+        guard let r = taskRun, !r.paused else { return }
+        for it in r.items where it.state == .queued && r.active < r.max && r.waiting(it).isEmpty {
             if let t = r.limits.total, r.cost >= t { break }  // the run's money is spent: the rest wait for more
             startTask(it, prompt: it.text)
         }
@@ -134,13 +154,15 @@ extension AppState {
     @discardableResult
     func startTask(_ it: TaskRun.Item, prompt: String, select: Bool = true) -> Bool {
         guard let r = taskRun else { return false }
-        switch newWorktree(branch: it.branch, from: r.repo, command: r.command(it, prompt), select: select) {
+        it.began = Date(); it.finished = nil; it.passed = false; it.costBefore = it.cost
+        switch newWorktree(branch: it.branch, from: r.repo, command: r.command(it, prompt), select: select && !r.bench, at: it.landed.map { "\($0)^1" }) {
         case .success(let ws):
             ws.group = r.group
-            ws.customName = String(it.text.prefix(48))
+            ws.customName = String((r.race || r.bench ? "\(it.agent ?? r.agent): \(it.text)" : it.text).prefix(48))
             it.ws = ws
             it.path = ws.focused.cwd
             it.state = .running
+            it.note = ""
             emit("task-started", workspace: ws, detail: "\(it.n) \(it.text)")
             return true
         case .failure(let f):
@@ -154,9 +176,17 @@ extension AppState {
     func taskAgentChanged(_ p: Pane, _ s: AgentState?) {
         guard let r = taskRun, let it = r.item(p.workspace), it.state != .merged, it.state != .discarded, !it.stopped else { return }
         switch s {
-        case .working: it.worked = true; it.state = .running; it.note = ""
+        case .working: it.worked = true; it.waits = false; it.state = .running; it.note = ""
         case .blocked: it.state = .blocked
-        case .idle, nil: if it.worked { finishTask(it) }
+        case .idle: if it.worked { finishTask(it) }
+        case nil:
+            // The prompt came back, so the agent left. Or the shell was slow to start and that's its first prompt, arriving
+            // after the agent's first word: see if it's still so in a moment.
+            let round = it.round
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak p] in
+                guard let self, let p, it.worked, it.round == round, p.agent == nil, !p.running, self.taskRun?.item(p.workspace) === it else { return }
+                self.finishTask(it); self.refreshTaskNotes()
+            }
         }
         refreshTaskNotes()
     }
@@ -188,10 +218,14 @@ extension AppState {
     }
 
     func completeTask(_ it: TaskRun.Item) {
+        it.passed = true
+        if taskRun?.bench == true { benchDone(it, passed: true); return }
         it.state = .done
         it.note = ""
+        it.finished = Date()
         emit("task-done", workspace: it.ws, detail: "\(it.n) \(it.text)")
         fillTasks()
+        autoMerge(it)
     }
 
     /// "+12 −3" for what a task changed against the base, committed or not.
@@ -208,15 +242,29 @@ extension AppState {
         return "+\(add) −\(del)" + (new > 0 ? " · \(new) new" : "")
     }
 
+    /// What the merge that just went in changed.
+    private func taskDiffLanded(_ r: TaskRun) -> String {
+        let s = gitOut(r.repo, ["diff", "--shortstat", "HEAD^1", "HEAD"])
+        let n = { (word: String) in s.range(of: "[0-9]+ \(word)", options: .regularExpression).map { s[$0].prefix { $0.isNumber } }.map(String.init) ?? "0" }
+        return "+\(n("insertion")) −\(n("deletion"))"
+    }
+
     func refreshTaskNotes() {
         guard let r = taskRun else { return }
+        saveTasks()
         for it in r.items {
+            if it.state == .queued {
+                let w = r.waiting(it), gone = w.filter { $0.state == .discarded }
+                it.note = gone.isEmpty ? (w.isEmpty ? "" : "After \(w.map { String($0.n) }.joined(separator: ", "))")
+                    : "Waits for \(gone.map { String($0.n) }.joined(separator: ", ")), which was discarded · retry that one, or discard this"
+            }
             guard let ws = it.ws else { continue }
             let note: String?
             switch it.state {
             case .done:
                 let money = it.cost >= 0.005 ? " · \(TaskLimits.money(it.cost))" : ""
-                note = it.note.isEmpty ? "Done · \(taskDiff(it))\(money) · ready to merge" : it.note
+                let diff = taskDiff(it)
+                note = it.note.isEmpty ? "Done · \(diff)\(money)\(diff == "no changes" ? "" : " · ready to merge")" : it.note
             default: note = it.note.isEmpty ? nil : it.note
             }
             if ws.taskNote != note { ws.taskNote = note; ws.objectWillChange.send() }
@@ -240,28 +288,33 @@ extension AppState {
         if gitOut(r.repo, ["rev-list", "--count", "\(r.base)..\(it.branch)"]) == "0" { return "error: task \(n) changed nothing" }
         let current = gitOut(r.repo, ["rev-parse", "--abbrev-ref", "HEAD"])
         guard current == r.base else { return "error: \(r.repo) is on \(current), not \(r.base)" }
-        let (code, _) = git(r.repo, ["merge", "--no-ff", "-q", "-m", "Merge task: \(it.text)", it.branch])
+        let (code, err) = git(r.repo, ["merge", "--no-ff", "-q", "-m", "Merge task: \(it.text)", it.branch])
         if code != 0 {
             let files = gitOut(r.repo, ["diff", "--name-only", "--diff-filter=U"]).split(separator: "\n").joined(separator: ", ")
             _ = git(r.repo, ["merge", "--abort"])
-            it.note = "Merge conflict in \(files.isEmpty ? "the base" : files) · fix here or discard"
+            // Not a conflict: another git is at work there, say, or a hook said no.
+            if files.isEmpty { return "error: git: " + err.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ") }
+            it.note = "Merge conflict in \(files) · fix here or discard"
             refreshTaskNotes()
             emit("task-conflict", workspace: it.ws, detail: "\(it.n) \(files)")
             return "conflict\t\(files)"
         }
+        it.changed = taskDiffLanded(r)
+        record(it, "merged")
         tick(r, it)
         // The ticked line goes into the merge commit, so the repo stays clean for the next merge.
         if gitOut(r.repo, ["ls-files", r.plan]).isEmpty == false, !gitOut(r.repo, ["status", "--porcelain", r.plan]).isEmpty {
             _ = git(r.repo, ["add", r.plan])
             _ = git(r.repo, ["commit", "-q", "--amend", "--no-edit"])
         }
-        if let ws = it.ws { closeWorkspace(ws, record: false) }
+        if let ws = it.ws { closeTaskWorkspace(ws, r) }
         _ = git(r.repo, ["worktree", "remove", "--force", it.path])
         _ = git(r.repo, ["branch", "-q", "-d", it.branch])
         it.state = .merged
         it.ws = nil
         emit("task-merged", detail: "\(it.n) \(it.text)")
-        refreshTaskNotes()
+        endRace(winner: it)
+        fillTasks()  // what was waiting for this one
         return "merged\t\(it.branch)"
     }
 
@@ -269,7 +322,8 @@ extension AppState {
     func discardTask(_ n: Int) -> String {
         guard let r = taskRun, let it = r.item(n) else { return "error: no task \(n)" }
         guard it.state != .merged, it.state != .discarded else { return "error: task \(n) is \(it.state.rawValue)" }
-        if let ws = it.ws { closeWorkspace(ws, record: false) }
+        if it.state != .queued { record(it, "discarded") }
+        if let ws = it.ws { closeTaskWorkspace(ws, r) }
         if !it.path.isEmpty {
             _ = git(r.repo, ["worktree", "remove", "--force", it.path])
             _ = git(r.repo, ["branch", "-q", "-D", it.branch])
@@ -290,9 +344,15 @@ extension AppState {
         return "stopped\t\(q.count) queued dropped"
     }
 
+    /// Closing the last workspace quits jmux, and a run that merges by itself shouldn't: leave one open on the repo.
+    func closeTaskWorkspace(_ ws: Workspace, _ r: TaskRun) {
+        if workspaces.count == 1 { newWorkspace(cwd: r.repo) }
+        closeWorkspace(ws, record: false)
+    }
+
     private func tick(_ r: TaskRun, _ it: TaskRun.Item) {
         guard var lines = (try? String(contentsOfFile: r.plan, encoding: .utf8))?.components(separatedBy: "\n"),
-              it.line < lines.count, lines[it.line].contains("[ ] \(it.text)") else { return }
+              it.line >= 0, it.line < lines.count, lines[it.line].contains("[ ] "), lines[it.line].contains(it.text) else { return }
         lines[it.line] = lines[it.line].replacingOccurrences(of: "[ ] ", with: "[x] ", options: [], range: lines[it.line].range(of: "[ ] "))
         try? lines.joined(separator: "\n").write(toFile: r.plan, atomically: true, encoding: .utf8)
     }

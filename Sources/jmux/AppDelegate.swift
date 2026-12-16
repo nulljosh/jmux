@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var server: SocketServer!
     let palette = PaletteController()
     var vaultWindow: VaultWindowController?
+    var tasksWindow: NSWindow?
     var fleetWindow: FleetPaneWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
@@ -194,6 +195,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "merge": return state.mergeTask(Int(arg(2) ?? "") ?? 0)
             case "discard": return state.discardTask(Int(arg(2) ?? "") ?? 0)
             case "stop": return state.stopTasks()
+            case "resume": return state.resumeTasks()
+            case "report": return state.taskReport
+            case "window": showTasks(nil); return "ok"
+            case "scores": // scores [bench] [repo folder] [days]
+                return state.taskHistory.scores(kind: arg(2).flatMap { $0.isEmpty ? nil : $0 }, repo: arg(3).flatMap { $0.isEmpty ? nil : $0 }, days: Int(arg(4) ?? ""))
+            case "bench": // bench <cwd> <agents> <last> <tests> <max> <options>; lists separated by U+001F
+                let list = { (i: Int) in (arg(i) ?? "").split(separator: "\u{1F}").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+                return state.benchTasks(cwd: arg(2) ?? "", agents: list(3), last: Int(arg(4) ?? "") ?? 5, tests: list(5), max: Int(arg(6) ?? "") ?? 2, options: arg(7) ?? "")
+            case "race": // race <task> <cwd> <agents, U+001F between them> <options>
+                return state.raceTasks(arg(2) ?? "", cwd: arg(3) ?? "", agents: (arg(4) ?? "").split(separator: "\u{1F}").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, options: arg(5) ?? "")
             case "budget": return state.taskBudget(arg(2) ?? "", for: arg(3) ?? "") // budget [dollars|off] [N|total]
             case "retry": return state.retryTask(Int(arg(2) ?? "") ?? 0, agent: arg(3), fresh: arg(4) == "1")
             case "log": // the last check's output
@@ -562,6 +573,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if arg(2) == "vault", AppState.qa, let vw = vaultWindow?.window {
                 vw.setFrameOrigin(NSPoint(x: -9000, y: -6000)); vw.orderBack(nil); target = vw
             }
+            if arg(2) == "tasks", AppState.qa { showTasks(nil); target = tasksWindow }
             guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
@@ -870,6 +882,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         win.addItem(.separator())
         win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
+        win.addItem(item("All Tasks", #selector(showTasks(_:)), "k", [.command, .option]))
         win.addItem(item("Session Vault…", #selector(showVault(_:)), "j", [.command, .shift]))
         win.addItem(item("Record Pane", #selector(recordPane(_:))))
         win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))

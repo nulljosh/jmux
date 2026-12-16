@@ -13,7 +13,7 @@
 - **Browser, diff and preview panes.** Your dev server, the agent's diff and rendered files, right beside the shell.
 - **An iPhone beside the agent.** A live iOS Simulator pane the agent can see, tap and type into by label.
 - **Flows.** Plain-text tests across the simulator, Mac apps and web pages, run locally or in CI, on every device, in light and dark.
-- **Tasks.** A checklist becomes agents in their own git worktrees, a few at a time.
+- **Tasks.** A checklist becomes agents in their own git worktrees, a few at a time. Give each one a spending limit and a test to pass, and what passes can merge itself.
 - **Shells that outlive the app.** Quit, crash or update, and your agents keep running.
 
 The full list is in the [guide](docs/guide.md).

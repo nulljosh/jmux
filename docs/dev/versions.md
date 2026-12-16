@@ -122,3 +122,10 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 51 | A spending limit for each task, and for the whole run |
 | 52 | A task is done when your tests pass; failures go back to the agent |
 | 53 | Hand a stuck task to another model, by hand or by itself |
+| 54 | A run of tasks survives quitting jmux, and waits for you before it spends more |
+| 55 | Tasks in order, merged by themselves once their check passes |
+| 56 | Races: one task for several agents, keep the best |
+| 57 | `jmux bench`: finished tasks done again by other models, to compare them |
+| 58 | Scores for each agent: merged, right first time, cost and time |
+| 59 | A report of a run for the pull request |
+| 60 | A window with every task and its buttons; looking at a repo no longer locks it |

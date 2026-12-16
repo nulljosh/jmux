@@ -72,12 +72,17 @@ extension AppState {
     private static let hasGit = FileManager.default.fileExists(atPath: "/Applications/Xcode.app")
         || FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
 
+    /// Looking at a repo must never lock it: by default `git status` takes the index lock for a moment to save what it
+    /// learned, and an agent's commit that lands in that moment fails.
+    static let quietGit = ProcessInfo.processInfo.environment.merging(["GIT_OPTIONAL_LOCKS": "0"]) { $1 }
+
     static func run(_ exe: String, _ args: [String], cwd: String? = nil) -> String? {
         if exe == "/usr/bin/git" && !hasGit { return nil }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         if let cwd { p.currentDirectoryURL = URL(fileURLWithPath: cwd) }
+        if exe == "/usr/bin/git" { p.environment = quietGit }
         let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile()

@@ -49,6 +49,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// The Claude plan meter (Usage.swift).
     let meter = PlanMeter()
     lazy var schedule = Schedule(file: supportDir.appendingPathComponent("schedule.json"))
+    lazy var taskHistory = TaskHistory(file: supportDir.appendingPathComponent("task-history.json"))
     lazy var costs = Costs(file: supportDir.appendingPathComponent("costs.json"))
     /// Every Claude Code session on this Mac (Vault.swift).
     lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))

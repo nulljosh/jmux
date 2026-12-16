@@ -94,8 +94,9 @@ extension Sidebar {
     /// " · 2 OF 5 DONE" after a task run's group name.
     func taskProgress(_ g: String) -> String {
         guard let r = state.taskRun, r.group == g else { return "" }
+        if r.bench { return "  ·  \(r.items.filter { $0.state == .discarded }.count) OF \(r.items.count) RUN" + (r.cost >= 0.005 ? "  ·  \(TaskLimits.money(r.cost))" : "") }
         let live = r.items.filter { $0.state != .discarded }.count
-        return "  ·  \(r.doneCount) OF \(live) DONE" + (r.cost >= 0.005 ? "  ·  \(TaskLimits.money(r.cost))" : "")
+        return "  ·  \(r.doneCount) OF \(live) DONE" + (r.paused ? "  ·  PAUSED" : "") + (r.cost >= 0.005 ? "  ·  \(TaskLimits.money(r.cost))" : "")
     }
 
     static func confirmDiscard(_ task: String) -> Bool {
@@ -314,7 +315,7 @@ private struct Row: View {
                        color: selected ? .white : .purple, weight: .medium)
         } else if let t = ws.taskNote {
             let tint: Color = t.hasPrefix("Merge conflict") || t.hasPrefix("Check failed") ? .red
-                : t.hasPrefix("Stopped") ? .orange : t.hasPrefix("Checking") ? .accentColor : .green
+                : t.hasPrefix("Stopped") || t.hasPrefix("Interrupted") || t.hasPrefix("Not merged") ? .orange : t.hasPrefix("Checking") ? .accentColor : .green
             statusText(t, dot: selected ? .white : tint, color: selected ? .white : tint, weight: .medium)
         } else if let n = ws.lastNote, ws.unreadCount > 0 {
             statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,

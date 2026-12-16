@@ -2,12 +2,13 @@ import AppKit
 
 /// Supervisor 2 (51 to 53): what a run of tasks may spend, what proves a task is done, and what to do when it isn't.
 /// Costs come from Claude Code's status line at API prices, so other agents run without a limit.
-struct TaskLimits {
+struct TaskLimits: Codable {
     var budget: Double?      // dollars for each task
     var total: Double?       // dollars for the whole run
     var check: String?       // a command that has to pass in the task's worktree before it counts as done
     var retries = 2          // how often a failed check goes back to the agent
     var then: String?        // after that, one more go with this agent
+    var merge = false        // merge a task by itself once its check passes (55)
 
     /// "budget=2", "check=npm test", …, separated by U+001F; what isn't given comes from the config (`tasks-budget`…).
     /// The check can also be saved for a repo, in git's own config, which a clone never brings along.
@@ -29,6 +30,8 @@ struct TaskLimits {
         }
         l.check = given["check"] != nil ? value("check") : savedCheck(repo) ?? value("check")
         l.then = value("then")
+        l.merge = given["merge"] == "1"
+        if l.merge, l.check == nil { return .failure(SimError("--merge needs a check to pass first: --check \"npm test\", or jmux tasks check")) }
         if let v = given["retries"] ?? ConfigFile.value("tasks-retries"), !v.isEmpty {
             guard let n = Int(v), (0...20).contains(n) else { return .failure(SimError("retries is a number from 0 to 20, not \(v)")) }
             l.retries = n
@@ -75,6 +78,7 @@ extension AppState {
     }
 
     private func stopTask(_ it: TaskRun.Item, _ why: String) {
+        if taskRun?.bench == true { benchDone(it, passed: false); return }
         it.stopped = true
         it.state = .blocked
         it.note = "Stopped at \(TaskLimits.money(it.cost)), \(why) · jmux tasks budget"
@@ -122,6 +126,8 @@ extension AppState {
         guard let r = taskRun else { return }
         it.state = .checking
         it.note = "Checking · \(command)"
+        it.finished = Date()
+        bringTests(it)
         it.round += 1
         let round = it.round, log = checkLog(it), started = Date()
         try? FileManager.default.createDirectory(atPath: (log as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
@@ -176,6 +182,8 @@ extension AppState {
         if let why = r.over(it) { stopTask(it, why); refreshTaskNotes(); return }
         if it.tries <= r.limits.retries {
             tell(it, "jmux ran the check for this task and \(it.failure) Find the cause and fix it, run the check yourself, and stop once it passes.")
+        } else if r.bench {
+            benchDone(it, passed: false)
         } else if let next = r.limits.then, it.agent != next {
             _ = retryTask(it.n, agent: next, fresh: false)
         } else {
@@ -186,7 +194,7 @@ extension AppState {
     }
 
     /// Say something to a task's agent: at its prompt while it's there, or by starting it again once it has quit.
-    private func tell(_ it: TaskRun.Item, _ text: String) {
+    func tell(_ it: TaskRun.Item, _ text: String) {
         guard let r = taskRun, let ws = it.ws, let p = agentPane(ws) else { return }
         it.state = .running
         it.note = ""
@@ -210,6 +218,8 @@ extension AppState {
         guard let r = taskRun, let it = r.item(n) else { return "error: no task \(n)" }
         guard it.state != .merged else { return "error: task \(n) is merged" }
         guard it.state != .queued else { return "error: task \(n) hasn't started" }
+        it.waits = false; it.conflicts = 0
+        record(it, "handed over")
         let clean = fresh || it.path.isEmpty || !FileManager.default.fileExists(atPath: it.path)
         let old = (ws: it.ws, path: it.path, branch: it.branch)
         if let a = agent, !a.isEmpty { it.agent = a }

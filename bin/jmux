@@ -701,9 +701,17 @@ EOF_T
       *) req mac "$sub" "$app" "${JMUX_PANE_ID:-}" ;;
     esac ;;
   tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] [limits] | plan "<goal>" | merge N | discard N
-           #   | retry N ["agent"] [--fresh] | budget [dollars|off] [--task N | --total] | check ["command"|off] | log N | stop]
-           # limits: --budget 2 --total 10 --check "npm test" --retries 2 --then "claude --model opus"
+           #   | retry N ["agent"] [--fresh] | budget [dollars|off] [--task N | --total] | check ["command"|off] | log N | stop
+           #   | race "<task>" --agents "claude, codex" | resume]
+           # limits: --budget 2 --total 10 --check "npm test" --retries 2 --then "claude --model opus" --merge
     us=$(printf '\037'); opts=""
+    scoretable() { # kind repo days nothing
+      o=$(req tasks scores "$1" "$2" "$3"); [ -n "$o" ] || { echo "$4"; return; }
+      printf '%s\n' "$o" | awk -F'\t' -v good="$([ "$1" = bench ] && echo PASSED || echo MERGED)" '
+        function t(s) { if (s < 60) return s "s"; if (s < 3600) return int(s / 60) "m"; return int(s / 3600) "h " int(s % 3600 / 60) "m" }
+        NR==1 { printf "%-34s %6s %7s %11s %8s %7s\n", "AGENT", "TASKS", good, "FIRST TIME", "COST", "TIME" }
+        { printf "%-34s %6s %7s %11s %8s %7s\n", substr($1, 1, 34), $2, $3, ($4 == "" ? "-" : $4), ($5 == "" ? "-" : "$" $5), t($6) }'
+    }
     opt() { opts="$opts$1=$(printf '%s' "$2" | tr '\t\n\037' '   ')$us"; }
     case "${1:-}" in
       start)
@@ -711,10 +719,23 @@ EOF_T
         agent=""; max=3; sup=0
         while [ $# -gt 0 ]; do case "$1" in
           --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --supervisor) sup=1; shift ;;
-          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;;
+          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;; --merge) opt merge 1; shift ;;
           *) echo "error: jmux tasks start doesn't know $1" >&2; exit 2 ;; esac; done
         case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
         req tasks start "$f" "$agent" "$max" "$sup" "$opts" ;;
+      race) # the same task for several agents, side by side; merging one drops the rest
+        t=${2:?usage: jmux tasks race "fix the login" --agents "claude, codex"}; shift 2; agents=""
+        while [ $# -gt 0 ]; do case "$1" in
+          --agents) agents=$(printf '%s' "${2?--agents needs a value}" | tr ',\t\n' '\037  '); shift 2 ;;
+          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;; --merge) opt merge 1; shift ;;
+          *) echo "error: jmux tasks race doesn't know $1" >&2; exit 2 ;; esac; done
+        req tasks race "$(printf '%s' "$t" | tr '\t\n' '  ')" "$PWD" "$agents" "$opts" ;;
+      report) # the run in Markdown
+        case "${2:-}" in "") req tasks report ;; --out) to=${3:?usage: jmux tasks report [--out report.md]}; req tasks report > "$to" && echo "wrote $to" ;; *) echo "usage: jmux tasks report [--out report.md]" >&2; exit 2 ;; esac ;;
+      scores) # jmux tasks scores [--days N] [--here]: how each agent has done
+        shift; days=""; repo=""
+        while [ $# -gt 0 ]; do case "$1" in --days) days=${2:?--days needs a number}; shift 2 ;; --here) repo=$(git rev-parse --show-toplevel 2>/dev/null); shift ;; *) echo "usage: jmux tasks scores [--days N] [--here]" >&2; exit 2 ;; esac; done
+        scoretable "" "$repo" "$days" "no finished tasks yet" ;;
       budget)
         shift; amount=""; who=""
         while [ $# -gt 0 ]; do case "$1" in --task) who=${2:?usage: jmux tasks budget 5 --task 3}; shift 2 ;; --total) who=total; shift ;; *) amount=$1; shift ;; esac; done
@@ -723,6 +744,7 @@ EOF_T
         n=${2:?usage: jmux tasks retry <number> ["claude --model opus"] [--fresh]}; shift 2; agent=""; fresh=0
         while [ $# -gt 0 ]; do case "$1" in --fresh) fresh=1 ;; *) agent=$1 ;; esac; shift; done
         req tasks retry "$n" "$agent" "$fresh" ;;
+      bench-results) scoretable bench "" "" "no bench yet (jmux bench --agents \"claude, claude --model haiku\")" ;;
       log) req tasks log "${2:?usage: jmux tasks log <number>}" ;;
       check) # what has to pass before a task counts as done, saved for this repo
         top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "error: not in a git repo" >&2; exit 2; }
@@ -737,11 +759,22 @@ EOF_T
         [ $# -ge 2 ] || { req tasks plan; exit; }
         g=$2; shift 2; agent=""; max=3; go=0; sup=0
         while [ $# -gt 0 ]; do case "$1" in --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --go) go=1; shift ;; --supervisor) sup=1; shift ;;
-          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;;
+          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;; --merge) opt merge 1; shift ;;
           *) echo "error: jmux tasks plan doesn't know $1" >&2; exit 2 ;; esac; done
         req tasks plan "$g" "$PWD" "$agent" "$max" "$go" "$sup" "$opts" ;;
       *) req tasks "${1:-}" "${2:-}" ;;
     esac ;;
+  bench)   # jmux bench --agents "claude, claude --model haiku" [--last 5] [--tests tests] [--check "npm test"] [--max 2] | jmux bench results
+           # Tasks jmux merged before, done again by each agent from where the repo was then. The check decides who passes.
+    if [ "${1:-results}" = results ]; then exec "$0" tasks bench-results; fi
+    us=$(printf '\037'); opts=""; agents=""; last=5; tests=""; max=2
+    while [ $# -gt 0 ]; do case "$1" in
+      --agents) agents=$(printf '%s' "${2?--agents needs a value}" | tr ',\t\n' '\037  '); shift 2 ;;
+      --tests) tests=$(printf '%s' "${2?--tests needs a value}" | tr ',\t\n' '\037  '); shift 2 ;;
+      --last) last=${2:?--last needs a number}; shift 2 ;; --max) max=${2:?--max needs a number}; shift 2 ;;
+      --budget|--total|--check|--retries) opts="$opts${1#--}=$(printf '%s' "${2?$1 needs a value}" | tr '\t\n\037' '   ')$us"; shift 2 ;;
+      *) echo "error: jmux bench doesn't know $1" >&2; exit 2 ;; esac; done
+    req tasks bench "$PWD" "$agents" "$last" "$tests" "$max" "$opts" ;;
   vault)   # jmux vault [search <words> | show <id> | open <id> [fork|N] | fork <id> N | status]: every Claude Code session
     if [ "${1:-}" = search ]; then shift; req vault search "$*"; else req vault "${1:-}" "${2:-}" "${3:-}"; fi ;;
   welcome) req welcome ;;
@@ -920,6 +953,13 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux tasks check "npm test"  save the check for this repo (off removes it); jmux tasks log N shows the last one's output
   jmux tasks budget 5 [--task N | --total]         see or raise a limit; what it stopped goes on
   jmux tasks retry N ["agent"] [--fresh]           another agent takes a task over, or starts it again
+  jmux tasks start TODO.md --check "npm test" --merge   what passes is merged by itself; "- [ ] after 1, 2: ..." waits for those
+  jmux tasks race "fix the login" --agents "claude, codex"   one task, several agents; merging one drops the rest
+  jmux tasks window            the whole run in a window, with a button for everything (opt-cmd-K)
+  jmux tasks report [--out f]  the run in Markdown, for a pull request
+  jmux tasks scores [--here]   how each agent has done: merged, passed first time, cost and time a task
+  jmux bench --agents "claude, claude --model haiku" --tests tests   redo merged tasks to compare agents; jmux bench results
+  jmux tasks resume            carry on with a run after jmux was restarted
   jmux tasks                   the run: number, state, pane, branch, diff, task, cost, note
   jmux tasks merge N | discard N | stop   merge a done task (ticks its line), throw one away, start no more
   jmux sim open [device]       an iOS Simulator in a pane, headless
