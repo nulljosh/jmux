@@ -16,11 +16,19 @@ enum Layouts {
             .filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
     }
 
-    /// Folders inside `base` are kept relative to it, so the layout opens over any other folder.
+    /// The folder's real path: shells disagree on whether /tmp/x is /tmp/x or /private/tmp/x, and links do the same at home.
+    private static func real(_ path: String) -> String {
+        guard let r = realpath(path, nil) else { return path }
+        defer { free(r) }
+        return String(cString: r)
+    }
+
+    /// Folders inside `base` (a real path) are kept relative to it, so the layout opens over any other folder.
     private static func pack(_ d: [String: Any], base: String) -> [String: Any] {
         if let cwd = d["cwd"] as? String {
             // Nothing of the session itself: no agent, no text, no shell to reattach.
-            var o: [String: Any] = ["cwd": cwd == base ? "." : cwd.hasPrefix(base + "/") ? "./" + cwd.dropFirst(base.count + 1) : cwd]
+            let at = real(cwd)
+            var o: [String: Any] = ["cwd": at == base ? "." : at.hasPrefix(base + "/") ? "./" + at.dropFirst(base.count + 1) : cwd]
             if let u = d["url"] { o["url"] = u }
             return o
         }
@@ -47,7 +55,7 @@ enum Layouts {
     static func save(_ name: String, _ ws: Workspace) -> String {
         guard let f = file(name) else { return "error: a layout name can't be empty, start with a dot or have a slash" }
         let base = ws.panes[0].cwd
-        let obj: [String: Any] = ["version": 1, "folder": base, "layout": pack(ws.root.dict(), base: base)]
+        let obj: [String: Any] = ["version": 1, "folder": base, "layout": pack(ws.root.dict(), base: real(base))]
         do {
             try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])
