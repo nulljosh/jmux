@@ -144,3 +144,18 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 68 | Notes on tasks, which end up in the report |
 | 69 | `jmux standup`: done, under way and waiting, in Markdown |
 | 70 | Share a whole project at once |
+
+## Test runs, here and on GitHub's Macs (71 on, 16 December on)
+
+| Version | What it added |
+|---|---|
+| 71 | A history of every test run, with pictures and videos |
+| 72 | Another go for a flow that fails, and a list of the flaky ones |
+| 73 | Run only the flows your changes touch |
+| 74 | Split a run over several Macs |
+| 75 | `jmux cloud setup` writes the GitHub workflow |
+| 76 | `jmux test --cloud`: this commit's flows on GitHub's Macs |
+| 77 | Their results and videos come back into the history |
+| 78 | Compare two runs: broke, fixed, slower |
+| 79 | A window with every run |
+| 80 | The write-up as a pull request comment and job summary |

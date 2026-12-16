@@ -53,6 +53,127 @@ included() {
   done
 }
 
+# 73: the point where this branch left the one everyone shares, or HEAD when there is none.
+left_main() { # <top>
+  b_=$(git -C "$1" symbolic-ref -q --short HEAD)
+  set -- "$1" $(git -C "$1" for-each-ref --format='%(refname)' refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master refs/heads/main refs/heads/master)
+  t_=$1; shift
+  case "$b_" in main|master) set -- "refs/remotes/origin/$b_"; git -C "$t_" show-ref -q --verify "$1" || set -- ;; esac
+  [ $# -gt 0 ] && git -C "$t_" merge-base HEAD "$@" 2>/dev/null && return
+  git -C "$t_" rev-parse -q --verify HEAD
+}
+
+# 73: does a flow ($1) have a say about the changed files (listed in $2, from the repo's top $3)?
+# It does when it changed, when something it includes did, when "# covers:" names a changed file, or when it covers nothing
+# in particular, because then there's no telling.
+touched() {
+  real=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1"); grep -qxF -- "${real#"$3"/}" "$2" && return 0
+  for i_ in $(sed -n 's/^[[:space:]]*include[[:space:]]\{1,\}["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*/\1/p' "$1"); do
+    i_=$(included "$i_" "$(cd "$(dirname "$1")" && pwd -P)"); [ -n "$i_" ] || continue
+    grep -qxF -- "${i_#"$3"/}" "$2" && return 0
+  done
+  say=$(sed -n 's/^[[:space:]]*#[[:space:]]*covers:[[:space:]]*//p' "$1" | tr '\n' ' ')
+  [ -n "$say" ] || return 0
+  while IFS= read -r c_; do
+    set -f; for p_ in $say; do case "$c_" in $p_) set +f; return 0 ;; esac; done; set +f
+  done < "$2"
+  return 1
+}
+
+# 75: the workflow that runs this repo's flows on GitHub's Macs.
+cloud_setup() { # [--macs N] [--build "cmd"] [--flows dir] [--runner macos-15]
+  macs=2; build=""; dir=flows; runner=macos-15; force=""
+  while [ $# -gt 0 ]; do case "$1" in
+    --macs) macs=${2:?--macs needs a number}; shift 2 ;; --build) build=${2:?--build needs a command}; shift 2 ;;
+    --flows) dir=${2:?--flows needs a folder}; shift 2 ;; --runner) runner=${2:?--runner needs a name}; shift 2 ;; --force) force=1; shift ;;
+    *) echo "usage: jmux cloud setup [--macs 2] [--build \"./build.sh\"] [--flows flows] [--runner macos-15] [--force]" >&2; return 2 ;; esac; done
+  case "$macs" in [1-9]|1[0-9]|20) ;; *) echo "error: --macs is a number from 1 to 20" >&2; return 2 ;; esac
+  case "$dir$runner" in *[!A-Za-z0-9._/-]*) echo "error: --flows and --runner are plain names" >&2; return 2 ;; esac
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "error: not in a git repo" >&2; return 1; }
+  w="$top/.github/workflows/jmux.yml"
+  [ ! -f "$w" ] || [ -n "$force" ] || { echo "error: .github/workflows/jmux.yml is there already (--force writes it again)" >&2; return 1; }
+  mkdir -p "$top/.github/workflows"
+  parts=1; i=2; while [ $i -le "$macs" ]; do parts="$parts, $i"; i=$((i+1)); done
+  {
+    cat <<Y
+name: jmux flows
+# Made by \`jmux cloud setup\`. It runs on pull requests, and when \`jmux test --cloud\` pushes a jmux-cloud/ branch.
+on:
+  push: {branches: ["jmux-cloud/**"]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  flows:
+    runs-on: $runner
+    timeout-minutes: 45
+    strategy: {fail-fast: false, matrix: {part: [$parts]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Install jmux
+        run: |
+          curl -fsSL --retry 3 https://github.com/nulljosh/jmux/releases/latest/download/jmux.zip -o "\$RUNNER_TEMP/jmux.zip"
+          ditto -xk "\$RUNNER_TEMP/jmux.zip" "\$RUNNER_TEMP/jmux"
+          echo "\$RUNNER_TEMP/jmux/jmux.app/Contents/Resources/bin" >> "\$GITHUB_PATH"
+Y
+    if [ -n "$build" ]; then printf '      - name: Build\n        run: |\n'; printf '%s\n' "$build" | sed 's/^/          /'; fi
+    cat <<Y
+      - run: jmux test $dir --shard \${{ matrix.part }}/$macs --retries 1 --video failed --junit jmux-results/flows.xml --out jmux-results
+        env: {JMUX_RUNS: "\${{ github.workspace }}/jmux-results/runs"}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "jmux-\${{ matrix.part }}", path: jmux-results, if-no-files-found: ignore}
+Y
+  } > "$w"
+  echo "wrote .github/workflows/jmux.yml: $macs Mac$([ "$macs" = 1 ] || echo s) for $dir"
+  [ -n "$build" ] || echo "If the flows need your app, give --build a command that builds it, and for the simulator also boots one and installs it." >&2
+  echo "Commit it, then: jmux test --cloud" >&2
+}
+
+# 76 and 77: this commit's flows on GitHub's Macs, and their results in the history here.
+cloud_run() { # [--with-changes]
+  with=""; while [ $# -gt 0 ]; do case "$1" in --with-changes) with=1; shift ;; *) echo "usage: jmux test --cloud [--with-changes]   (what it runs is in .github/workflows/jmux.yml)" >&2; return 2 ;; esac; done
+  GH=${JMUX_GH:-gh}; tick=${JMUX_CLOUD_TICK:-15}
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "error: not in a git repo" >&2; return 1; }
+  git -C "$top" remote get-url origin >/dev/null 2>&1 || { echo "error: no origin to push to" >&2; return 1; }
+  git -C "$top" cat-file -e HEAD:.github/workflows/jmux.yml 2>/dev/null || { echo "error: this commit has no .github/workflows/jmux.yml: jmux cloud setup, then commit it" >&2; return 1; }
+  command -v "$GH" >/dev/null 2>&1 || { echo "error: this needs GitHub's gh (https://cli.github.com)" >&2; return 1; }
+  sha=$(git -C "$top" rev-parse HEAD); what="this commit"
+  if [ -n "$(git -C "$top" status --porcelain)" ]; then
+    if [ -n "$with" ]; then
+      x=$(mktemp -d); sha=$(cd "$top" && export GIT_INDEX_FILE="$x/index" && git read-tree HEAD && git add -A && git commit-tree "$(git write-tree)" -p HEAD -m "jmux cloud: uncommitted changes"); rm -rf "${x:?}"
+      [ -n "$sha" ] || { echo "error: couldn't put the changes in a commit" >&2; return 1; }; what="this commit and the changes on top"
+    else echo "Your uncommitted changes stay here and aren't tested (--with-changes pushes them too)" >&2; fi
+  fi
+  ref="jmux-cloud/$(git -C "$top" symbolic-ref -q --short HEAD | LC_ALL=C tr -c 'A-Za-z0-9._\n-' '-' | cut -c1-40)-$(date +%s)"
+  git -C "$top" push -q origin "$sha:refs/heads/$ref" || return 1
+  tidy() { git -C "$top" push -q origin --delete "$ref" 2>/dev/null; }
+  trap 'tidy; [ -z "${id:-}" ] || "$GH" run cancel "$id" >/dev/null 2>&1; exit 130' INT TERM
+  echo "pushed $what to $ref" >&2
+  id=""; i=0
+  while [ -z "$id" ] && [ $i -lt 20 ]; do
+    id=$(cd "$top" && "$GH" run list --branch "$ref" --workflow jmux.yml --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null); i=$((i+1)); [ -n "$id" ] || sleep "$tick"
+  done
+  [ -n "$id" ] || { tidy; echo "error: GitHub didn't start a run: are Actions on for this repo?" >&2; return 1; }
+  url=$(cd "$top" && "$GH" run view "$id" --json url --jq .url 2>/dev/null); echo "$url" >&2
+  last=""
+  while :; do
+    s=$(cd "$top" && "$GH" run view "$id" --json status,conclusion,jobs --jq '"\(.status) \(.conclusion)", (.jobs[] | "\(.name): \(if .status == "completed" then .conclusion else .status end)")' 2>/dev/null) || { sleep "$tick"; continue; }
+    now=$(printf '%s\n' "$s" | sed 1d); [ "$now" = "$last" ] || printf '%s\n' "$now" >&2; last=$now
+    case "$s" in completed*) break ;; esac
+    sleep "$tick"
+  done
+  tidy; trap - INT TERM
+  x=$(mktemp -d); (cd "$top" && "$GH" run download "$id" -D "$x" >/dev/null 2>&1)
+  parts=$(find "$x" -path '*/runs/*/run.json' -type f | LC_ALL=C sort | sed 's|/run.json$||' | tr '\n' '\037')
+  if [ -z "$parts" ]; then rm -rf "${x:?}"; echo "error: the run left no results: $url" >&2; return 1; fi
+  n=$(req runs take "$parts" "$top" "$url"); rm -rf "${x:?}"
+  case "$n" in ''|error*) echo "${n:-error: jmux is not running}" >&2; return 1 ;; esac
+  req runs show "$n"
+  # Every flow passing isn't enough: a Mac that fell over left no flows to fail.
+  case "$s" in "completed success"*) return 0 ;; *) printf '%s\n' "$last" | grep -v ': success$' >&2; return 1 ;; esac
+}
+
 # 64: a branch someone else carries on with: its commits, what isn't committed yet, and a note, in one file.
 handoff_make() { # [note] [--out file]
   note=""; out=""
@@ -441,6 +562,26 @@ case "$cmd" in
     esac ;;
   plugins) # jmux plugins [show [ws] | run [name] [ws] | do <plugin> <n> [ws] | new <name> | dir]
     req plugins "$@" ;;
+  cloud)   # jmux cloud setup [--macs 2] [--build "cmd"]: the workflow behind jmux test --cloud
+    case "${1:-}" in setup) shift; cloud_setup "$@" ;; *) echo "usage: jmux cloud setup [--macs 2] [--build \"./build.sh\"] [--flows flows], then: jmux test --cloud" >&2; exit 2 ;; esac ;;
+  runs)    # jmux runs [--all] | show [N] | flaky [--days 30] | compare [A B] | report [N] [--pr] | open [N] | window
+    top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P); some() { [ -n "$1" ] && printf '%s\n' "$1" || { x=$(req runs latest "$top"); [ -n "$x" ] && printf '%s\n' "$x"; } || { echo "no runs here yet (jmux test)" >&2; return 1; }; }
+    case "${1:-}" in
+      ""|--all|list)
+        o=$(req runs list "$([ "${1:-}" = --all ] || printf '%s' "$top")"); [ -n "$o" ] || { echo "no runs here yet (jmux test)"; exit; }
+        printf '%s\n' "$o" | awk -F'\t' '{ printf "%4s  %-12s  %s %-7s %-7s %s%s%s\n", $1, $2, $3, $4, $5, $6, ($7 == "here" ? "" : " on " $7), ($8 == "" ? "" : " · " $8) }' ;;
+      show) n=$(some "${2:-}") || exit 1; req runs show "$n" ;;
+      open) n=$(some "${2:-}") || exit 1; open "$(req runs folder "$n")" ;;
+      flaky) d=30; [ "${2:-}" = --days ] && d=${3:?--days needs a number}
+        o=$(req runs flaky "$top" "$d"); [ -n "$o" ] || { echo "none: no flow both passed and failed at one commit in $d days"; exit; }
+        printf '%s\n' "$o" | awk -F'\t' '{ printf "%-40s failed %-9s %s\n", $1, $2, $3 }' ;;
+      compare) req runs compare "${2:-}" "${3:-}" "$top" ;;
+      report) shift; pr=""; n=""; while [ $# -gt 0 ]; do case "$1" in --pr) pr=1 ;; *) n=$1 ;; esac; shift; done
+        n=$(some "$n") || exit 1; r=$(req runs report "$n"); case "$r" in error*) echo "$r" >&2; exit 1 ;; esac
+        if [ -n "$pr" ]; then printf '%s\n' "$r" | "${JMUX_GH:-gh}" pr comment --body-file -; else printf '%s\n' "$r"; fi ;;
+      window) req runs window ;;
+      *) echo "usage: jmux runs [--all] | show [N] | flaky [--days 30] | compare [A B] | report [N] [--pr] | open [N] | window" >&2; exit 2 ;;
+    esac ;;
   share)   # jmux share [workspace] [--project] [--control] [--for 8h] [--host name] | share list | share stop [n]
     case "${1:-}" in
       list) req share list | awk -F'\t' 'NF > 1 { printf "%s\t%s\t%s\t%s min left\t%s\n", $1, $2, ($3 == "control" ? "can type" : "can look"), $4, ($5 == "" ? "nobody yet" : $5) } NF == 1' ;;
@@ -589,9 +730,11 @@ error"*) exit 1 ;; esac ;;
     out=$(req repl "$l" "$PATH" "${JMUX_PANE_ID:-}" "$c")
     case "$out" in error*) echo "$out" >&2; exit 1 ;; *) printf '%s\n' "$out" | cut -f1 ;; esac ;;
   test)    # jmux test [dir|file.flow ...] [--device NAME | --devices "A, B"] [--appearance light,dark] [--text default,large] [--junit FILE] [--out DIR] [--video [failed]] [--headless]
+           #   [--retries 1] [--changed] [--shard 1/2] | jmux test --cloud [--with-changes]
     # Runs every flow (default: ./flows) and exits 1 if any fails. Without a running jmux (CI), it starts a
     # hidden one of its own and quits it after; failure screenshots then go to --out (default ./jmux-results).
-    dev=""; junit=""; out=""; headless=""; files=""; n=0; needsim=""; devs=""; looks=""; texts=""
+    if [ "${1:-}" = --cloud ]; then shift; cloud_run "$@"; exit; fi
+    dev=""; junit=""; out=""; headless=""; files=""; n=0; needsim=""; devs=""; looks=""; texts=""; tries=0; changed=""; part=""
     us=$(printf '\037')
     add() {
       files="${files:+$files$us}$1"; n=$((n + 1))
@@ -612,6 +755,9 @@ error"*) exit 1 ;; esac ;;
         --junit) junit=${2:?usage: --junit FILE}; case "$junit" in /*) ;; *) junit="$PWD/$junit" ;; esac; shift 2 ;;
         --out) out=${2:?usage: --out DIR}; case "$out" in /*) ;; *) out="$PWD/$out" ;; esac; shift 2 ;;
         --headless) headless=1; shift ;;
+        --retries) tries=${2:?usage: --retries 1}; case "$tries" in [0-9]) ;; *) echo "error: --retries is a number from 0 to 9" >&2; exit 2 ;; esac; shift 2 ;;
+        --changed) changed=1; shift ;;
+        --shard) part=${2:?usage: --shard 1/2}; case "$part" in [1-9]/[1-9]|[1-9]/[1-9][0-9]|[1-9][0-9]/[1-9][0-9]) ;; *) echo "error: --shard is like 1/2" >&2; exit 2 ;; esac; shift 2 ;;
         --video) JMUX_VIDEO=all; shift; [ "${1:-}" = failed ] && { JMUX_VIDEO=failed; shift; }; export JMUX_VIDEO ;;
         *) targets="$targets
 $1"; shift ;;
@@ -634,6 +780,34 @@ EOF_F
 $targets
 EOF_T
     [ "$n" -gt 0 ] || { echo "error: no .flow files to run (looked in:$(printf '%s' "$targets" | tr '\n' ' '))" >&2; exit 2; }
+    gtop=$(git rev-parse --show-toplevel 2>/dev/null); skipped=0
+    if [ -n "$changed" ]; then # 73
+      [ -n "$gtop" ] || { echo "error: --changed needs a git repo" >&2; exit 2; }
+      L=$(mktemp); { git -C "$gtop" diff --name-only "$(left_main "$gtop")"; git -C "$gtop" ls-files -o --exclude-standard; } > "$L"
+      old=$files; files=""; was=$n; n=0; needsim=""
+      while IFS= read -r x; do [ -n "$x" ] && touched "$x" "$L" "$gtop" && add "$x"; done <<EOF_C
+$(printf '%s' "$old" | tr "$us" '\n')
+EOF_C
+      [ -s "$L" ] || { files=""; n=0; }
+      rm -f "$L"; skipped=$((was - n))
+      [ $skipped -eq 0 ] || echo "skipped $skipped flow$([ $skipped = 1 ] || echo s) that nothing you changed touches" >&2
+    fi
+    if [ -n "$part" ]; then # 74: split by how many steps each has, so every Mac works out the same shares by itself
+      mine=$(printf '%s\n' "$files" | tr "$us" '\n' | while IFS= read -r x; do [ -n "$x" ] && printf '%s\t%s\n' "$(grep -cv '^[[:space:]]*\(#.*\)\{0,1\}$' "$x")" "$x"; done | LC_ALL=C sort -t "$(printf '\t')" -k1,1nr -k2,2 \
+        | awk -F'\t' -v me="${part%/*}" -v of="${part#*/}" '{ b = 1; for (i = 2; i <= of; i++) if (w[i] + 0 < w[b] + 0) b = i; w[b] += $1 + 1; if (b == me) print $2 }' | LC_ALL=C sort)
+      files=""; n=0; needsim=""
+      while IFS= read -r x; do [ -n "$x" ] && add "$x"; done <<EOF_S
+$mine
+EOF_S
+    fi
+    [ "$n" -gt 0 ] || { echo "PASS 0/0 flows: $([ -n "$changed" ] && echo "nothing you changed needs one" || echo "none left for part $part")"; exit 0; }
+    # What the history should know about this run (71).
+    facts=""
+    if [ -n "$gtop" ]; then
+      facts="repo=$gtop${us}branch=$(git -C "$gtop" symbolic-ref -q --short HEAD || printf '%s' "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}")${us}commit=$(git -C "$gtop" rev-parse -q --verify HEAD)"
+      [ -z "$(git -C "$gtop" status --porcelain --untracked-files=no)" ] || facts="$facts${us}dirty=1"
+      [ "${GITHUB_ACTIONS:-}" = true ] && facts="$facts${us}place=github${us}url=${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
+    else facts="repo=$PWD"; fi
     [ -n "${JMUX_VIDEO:-}" ] && [ -z "$out" ] && out="$PWD/jmux-results"
     T=""; HP=""
     if [ -n "$headless" ] || ! { [ -S "$SOCK" ] && [ "$(req ping 2>/dev/null)" = pong ]; }; then
@@ -645,7 +819,7 @@ EOF_T
       [ -n "$app" ] && [ -x "$app" ] || { echo "error: can't find jmux.app to run the flows in (set JMUX_APP to its Contents/MacOS/jmux)" >&2; exit 2; }
       T=$(mktemp -d "${TMPDIR:-/tmp}/jmux-test.XXXXXX")
       SOCK="$T/jmux.sock"
-      JMUX_QA=1 JMUX_QA_DIR="$T" JMUX_SOCKET="$SOCK" "$app" >"$T/log" 2>&1 & HP=$!
+      JMUX_RUNS="${JMUX_RUNS:-$HOME/Library/Application Support/jmux/runs}" JMUX_QA=1 JMUX_QA_DIR="$T" JMUX_SOCKET="$SOCK" "$app" >"$T/log" 2>&1 & HP=$!
       done_() { req quit >/dev/null 2>&1; sleep 0.5; kill "$HP" 2>/dev/null; rm -rf "${T:?}"; }
       trap done_ EXIT; trap 'exit 130' INT TERM
       i=0; until [ -S "$SOCK" ] && [ "$(req ping 2>/dev/null)" = pong ]; do
@@ -672,7 +846,8 @@ EOF_T
     }
     if [ -z "$devs$looks$texts" ]; then
       if [ -n "$needsim" ]; then simup "$dev"; else pane=${JMUX_PANE_ID:-}; fi
-      res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh" "$(flowenv)"); printf '%s\n' "$res"
+      res=$(req flow test "$files" "$pane" "$junit" "$out" "$PWD" "$gh" "$(flowenv)" "" "" "$tries" "$facts"); printf '%s\n' "$res"
+      if [ -n "$facts" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then r=$(req runs latest "$gtop"); [ -z "$r" ] || req runs report "$r" >> "$GITHUB_STEP_SUMMARY"; fi
       case "$(printf '%s\n' "$res" | tail -1)" in PASS*) exit 0 ;; *) exit 1 ;; esac
     fi
     # The device matrix: every flow on each device, in each appearance and text size, one setup at a time,
@@ -712,7 +887,7 @@ EOF_T
         label=$dname; [ "$a" = - ] || label="$label · $a"; [ "$x" = - ] || label="$label · $x text"
         j=""; [ -n "$junit" ] && j="$W/r$k.xml"
         echo "== $label"
-        res=$(req flow test "$files" "$pane" "$j" "$out" "$PWD" "$gh" "$(flowenv)" "$out/screens/$k" "$label")
+        res=$(req flow test "$files" "$pane" "$j" "$out" "$PWD" "$gh" "$(flowenv)" "$out/screens/$k" "$label" "$tries" "$facts")
         printf '%s\n' "$res" | sed '$d'
         set -- $(printf '%s\n' "$res" | tail -1 | sed -n 's/^[A-Z]* \([0-9]*\)\/\([0-9]*\).*/\1 \2/p')
         [ $# -eq 2 ] || { printf '%s\n' "$res" | tail -1 >&2; exit 2; }
@@ -1120,6 +1295,10 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux sim ui                  what's on screen: each element's role, label and frame; then tap "Sign In", fill, wait
   jmux test [flows/] [--junit report.xml]   run every flow and exit 1 on a failure; starts a hidden jmux if none is running (CI)
   jmux sim match home.png      compare the screen with a saved picture (saved the first time); a diff when it changed; also mac match
+  jmux test --changed          only the flows that your changes touch ("# covers: src/login/**" in a flow says what it's about)
+  jmux test --retries 1        another go for a flow that fails; the ones that then pass are called flaky, not fine
+  jmux test --cloud            this commit's flows on GitHub's Macs, results and videos back here (jmux cloud setup first)
+  jmux runs                    every test run: show [N], flaky, compare [A B], report [N] [--pr], window
   jmux flow run login.flow     replay a flow: sim, mac and browser steps, one per line; stops at the first that fails, with a screenshot
   jmux flow fix login.flow     when a step missed a renamed label, put the new one in the flow and run it again
   jmux sim audit               unlabeled controls, tap targets under 44 points, low-contrast text (a flow step too)

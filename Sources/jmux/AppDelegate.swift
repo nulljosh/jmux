@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let palette = PaletteController()
     var vaultWindow: VaultWindowController?
     var tasksWindow: NSWindow?
+    var runsWindow: NSWindow?
     var fleetWindow: FleetPaneWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
@@ -121,6 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "comment": // comment <pane> <text>
             guard let p = targetPane(arg(1)) else { return "error: no pane" }
             return state.comment(arg(2) ?? "", on: p, from: "")
+        case "runs": // what `jmux test` did, newest first (Runs.swift)
+            if arg(1) == "window" { showRuns(nil); return "ok" }
+            return state.runsCommand(f)
         case "comments": return state.commentsCommand(arg(1) ?? "", arg(2) ?? "")
         case "notify": // notify <title> <body> [pane]
             guard let p = targetPane(arg(3)) else { return "error: no pane" }
@@ -583,6 +587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 vw.setFrameOrigin(NSPoint(x: -9000, y: -6000)); vw.orderBack(nil); target = vw
             }
             if arg(2) == "tasks", AppState.qa { showTasks(nil); target = tasksWindow }
+            if arg(2) == "runs", AppState.qa { showRuns(nil); target = runsWindow }
             guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
@@ -892,6 +897,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         win.addItem(.separator())
         win.addItem(item("Quick Terminal", #selector(quickTerminal(_:))))
         win.addItem(item("All Tasks", #selector(showTasks(_:)), "k", [.command, .option]))
+        win.addItem(item("Test Runs", #selector(showRuns(_:)), "r", [.command, .option]))
         win.addItem(item("Session Vault…", #selector(showVault(_:)), "j", [.command, .shift]))
         win.addItem(item("Record Pane", #selector(recordPane(_:))))
         win.addItem(item("Move Workspace to New Window", #selector(moveWorkspaceToWindow(_:))))

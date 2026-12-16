@@ -50,6 +50,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     let meter = PlanMeter()
     lazy var schedule = Schedule(file: supportDir.appendingPathComponent("schedule.json"))
     lazy var shares = Shares(self)
+    /// Test runs. A hidden jmux that `jmux test` starts is told where yours keeps them.
+    lazy var runs = Runs(dir: ProcessInfo.processInfo.environment["JMUX_RUNS"].map { URL(fileURLWithPath: $0) } ?? supportDir.appendingPathComponent("runs"))
     var overlaps: [Overlap] = []
     var overlapJobs: [String: DispatchWorkItem] = [:]
     /// Runs a socket command, for code that isn't the app delegate.

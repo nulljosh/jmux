@@ -539,12 +539,13 @@ extension AppDelegate {
                     }
                 }
             }
-        case "test": // test <files, \u{1F}-separated> <pane> <junit> <out> <base> <gh> <env> <shots dir> <label>
+        case "test": // test <files, \u{1F}-separated> <pane> <junit> <out> <base> <gh> <env> <shots dir> <label> <retries> <facts for the history>
             let paths = file.split(separator: "\u{1F}").map(String.init)
             guard !paths.isEmpty else { return reply("error: no flows to run") }
             flowTest(paths, pane: pane, junit: f.count > 4 ? f[4] : "", out: f.count > 5 ? f[5] : "",
                      base: f.count > 6 ? f[6] : "", github: f.count > 7 && f[7] == "1", env: Flow.env(f.count > 8 ? f[8] : ""),
-                     shots: f.count > 9 ? f[9] : "", label: f.count > 10 ? f[10] : "", reply: reply)
+                     shots: f.count > 9 ? f[9] : "", label: f.count > 10 ? f[10] : "", retries: f.count > 11 ? Int(f[11]) ?? 0 : 0,
+                     record: AppState.runRecord(f.count > 12 ? f[12] : ""), reply: reply)
         default:
             reply("error: flow run <file> | fix <file> | save <file> | steps | record | stop [file] | test <files>")
         }
@@ -553,9 +554,9 @@ extension AppDelegate {
     /// Run several flows one after another (jmux test): a line per flow, the failing step under a failure,
     /// a JUnit report for CI, and GitHub annotations on the failing line when asked.
     func flowTest(_ paths: [String], pane: String, junit: String, out: String, base: String, github: Bool,
-                  env: [String: String] = [:], shots: String = "", label: String = "", reply: @escaping (String) -> Void) {
+                  env: [String: String] = [:], shots: String = "", label: String = "", retries: Int = 0, record kept: RunRecord? = nil, reply: @escaping (String) -> Void) {
         struct Case { var name: String; var time: Double; var failure: String?; var why = ""; var line = 0 }
-        var cases: [Case] = [], lines: [String] = []
+        var cases: [Case] = [], lines: [String] = [], tried: [RunRecord.Flow] = []
         let start = Date()
         func rel(_ p: String) -> String {
             guard !base.isEmpty else { return (p as NSString).lastPathComponent }
@@ -585,7 +586,16 @@ extension AppDelegate {
             }
             let n = cases.count, flows = n == 1 ? "flow" : "flows"
             lines.append(String(format: failed == 0 ? "PASS %d/%d \(flows) in %.1fs" : "FAIL %d/%d \(flows) passed in %.1fs", n - failed, n, t))
+            if var k = kept {
+                k.when = start; k.seconds = t; k.label = label; k.flows = tried
+                if let r = state.runs.add(k) { state.emit("run-done", detail: "\(r.passed)/\(r.flows.count) here, run \(r.n)") }
+            }
             reply(lines.joined(separator: "\n"))
+        }
+        /// In the history a flow goes by its place in the repo, whatever folder the run was started from.
+        func inRepo(_ path: String) -> String {
+            let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path, top = URL(fileURLWithPath: kept?.repo ?? "/").resolvingSymlinksInPath().path + "/"
+            return real.hasPrefix(top) ? String(real.dropFirst(top.count)) : rel(path)
         }
         func next(_ i: Int) {
             guard i < paths.count else { return finish() }
@@ -606,13 +616,16 @@ extension AppDelegate {
                 if video == nil { then(nil) }
             }
         }
-        func run(_ i: Int, _ video: FlowVideo?) {
+        func run(_ i: Int, _ video: FlowVideo?, go: Int = 1, before: String? = nil) {
             let t0 = Date(), name = rel(paths[i])
             flowRun(paths[i], pane: pane, env: env) { [weak self] r in
                 guard self != nil else { return }
                 let onward = {
                     guard let video else { return next(i + 1) }
-                    video.stop(keep: filming != "failed" || cases.last?.failure != nil) { if let v = $0 { lines.append("    video: " + v) }; next(i + 1) }
+                    video.stop(keep: filming != "failed" || cases.last?.failure != nil || go > 1) {
+                        if let v = $0 { lines.append("    video: " + v); tried[tried.count - 1].video = v }
+                        next(i + 1)
+                    }
                 }
                 var r = r
                 let rows = r.components(separatedBy: "\n")
@@ -620,16 +633,19 @@ extension AppDelegate {
                 let dt = Date().timeIntervalSince(t0)
                 if last.hasPrefix("PASS") {
                     let steps = last.split(separator: " ").dropFirst().first.map { String($0.split(separator: "/").last ?? "") } ?? ""
-                    lines.append(String(format: "PASS %@ (%@ step%@, %.1fs)", name, steps, steps == "1" ? "" : "s", dt))
+                    lines.append(String(format: "PASS %@ (%@ step%@, %.1fs%@)", name, steps, steps == "1" ? "" : "s", dt, go > 1 ? ", try \(go)" : ""))
                     cases.append(Case(name: name, time: dt, failure: nil))
+                    tried.append(RunRecord.Flow(name: inRepo(paths[i]), ok: true, seconds: dt, tries: go, why: before))
                 } else {
+                    var picture: String?
+                    if let m = r.range(of: " · screenshot: ") { picture = String(r[m.upperBound...]).components(separatedBy: "\n")[0] }
                     // Keep the screenshot where the caller wants it (a hidden jmux's folder goes away).
                     if !out.isEmpty, let m = r.range(of: " · screenshot: ") {
                         let shot = String(r[m.upperBound...]).components(separatedBy: "\n")[0]
                         let dest = (out as NSString).appendingPathComponent((shot as NSString).lastPathComponent)
                         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
                         try? FileManager.default.removeItem(atPath: dest)
-                        if (try? FileManager.default.moveItem(atPath: shot, toPath: dest)) != nil { r = r.replacingOccurrences(of: shot, with: dest) }
+                        if (try? FileManager.default.moveItem(atPath: shot, toPath: dest)) != nil { r = r.replacingOccurrences(of: shot, with: dest); picture = dest }
                     }
                     let detail = r.components(separatedBy: "\n").filter { !$0.hasPrefix("✓") }
                     var c = Case(name: name, time: dt, failure: r)
@@ -641,7 +657,9 @@ extension AppDelegate {
                     } else if let lr = r.range(of: #"^error: line (\d+):"#, options: .regularExpression) {
                         c.line = Int(r[lr].filter(\.isNumber)) ?? 0
                     }
-                    lines.append("FAIL \(name)")
+                    if go <= retries { return run(i, video, go: go + 1, before: before ?? c.why) }
+                    tried.append(RunRecord.Flow(name: inRepo(paths[i]), ok: false, seconds: dt, tries: go, why: c.why, line: c.line > 0 ? c.line : nil, shot: picture))
+                    lines.append("FAIL \(name)\(go > 1 ? " (\(go) tries)" : "")")
                     lines += detail.map { "    " + $0.trimmingCharacters(in: .whitespaces) }
                     if github {
                         let msg = c.why.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: "\n", with: "%0A")

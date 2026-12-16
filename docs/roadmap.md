@@ -127,6 +127,16 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 68.0.0 | `jmux tasks note 3 "ask Bo"`, and comments on a task's pane, go into the report | done |
 | 69.0.0 | `jmux standup`: what got done since the last working day, what's under way, what waits | done |
 | 70.0.0 | `jmux share --project`: every workspace of the repo, the ones opened later too | done |
+| 71.0.0 | Every `jmux test` is kept: `jmux runs`, `jmux runs show 12` | done |
+| 72.0.0 | `--retries 1`, and `jmux runs flaky` | done |
+| 73.0.0 | `jmux test --changed`, with `# covers: src/login/**` in a flow | done |
+| 74.0.0 | `jmux test --shard 1/2`: every Mac works out its share by itself | done |
+| 75.0.0 | `jmux cloud setup` writes a workflow for GitHub's Macs | done |
+| 76.0.0 | `jmux test --cloud` runs this commit there, from a branch it removes after | done |
+| 77.0.0 | Its results, pictures and videos join the history as one run | done |
+| 78.0.0 | `jmux runs compare`: what broke, what's fixed, what got slower | done |
+| 79.0.0 | Window → Test Runs | done |
+| 80.0.0 | `jmux runs report --pr`, and the same as the job summary on GitHub | done |
 
 ## Toward v100 (big bets)
 
@@ -169,7 +179,7 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 - **41 to 50, the editor:** a code pane with syntax colours and language servers, jump from a failing step or compiler error to the line, inline edits that become review comments for the agent.
 - ~~**51 to 60, supervisor 2:** agents you can leave alone: spending limits, checks, retries, order, races, a bench, scores, a report and a window.~~ Shipped in 60.0.0.
 - ~~**61 to 70, teams:** share a workspace or a project, comment, hand a branch over, hear about two agents in one file, settings and flows that live in the repo, a standup.~~ Shipped in 70.0.0.
-- **71 to 80, runs in the cloud:** `jmux test --cloud` on hosted Mac and Linux machines, a run history with video of every flow, flaky step detection, run only the flows a diff touches.
+- ~~**71 to 80, runs in the cloud:** flows on GitHub's Macs, a history with video, flaky flows, only what a diff touches.~~ Shipped in 80.0.0. Linux was left out: jmux is a Mac app.
 - **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.
 - **91 to 100, issue to App Store:** an agent takes an issue, reproduces it with a flow, fixes it, passes the device matrix, refreshes screenshots and opens the pull request, with a person approving three gates (plan, diff, release). That loop working end to end on a real app is v100.
 

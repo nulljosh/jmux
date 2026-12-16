@@ -14,6 +14,7 @@ export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
 # Flows read Keychain secrets through a stand-in security: items are files in $DIR/keychain.
 export GEMINI_CLI_HOME="$DIR/gemini" JMUX_DETECT_QUIET=1.5
 export JMUX_SECURITY="$DIR/security"
+export JMUX_RUNS="$DIR/runs"   # the history of test runs, also for the hidden jmux that jmux test starts
 export JMUX_CRASH_DIR="$DIR/crashes"; mkdir -p "$DIR/crashes"   # simulator crash reports land here, not in ~/Library
 printf '#!/bin/sh\necho "  153600"\n' > "$DIR/ps"; chmod +x "$DIR/ps"; export JMUX_PS="$DIR/ps"   # sim perf's memory reads: 150 MB
 printf '#!/bin/sh\necho "fake-claude $*"\n' > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
