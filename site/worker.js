@@ -1,7 +1,10 @@
-// jmux.jaybulb.com is static files. This only runs for /film/* and the hero clips, so Safari, which needs byte ranges
-// to play a video, gets a 206 for the part it asks for.
+// jmux.jaybulb.com is static files. This only runs for /push (push.js), and for /film/* and the hero clips, so Safari,
+// which needs byte ranges to play a video, gets a 206 for the part it asks for.
+import { push } from "./push.js";
+
 export default {
   async fetch(req, env) {
+    if (new URL(req.url).pathname === "/push") return push(req, env);
     const res = await env.ASSETS.fetch(req);
     const range = req.headers.get("Range");
     if (!range || req.method !== "GET" || res.status !== 200 || res.headers.get("Content-Range")) {

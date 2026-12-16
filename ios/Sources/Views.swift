@@ -136,6 +136,7 @@ struct QRScanner: UIViewControllerRepresentable {
 @MainActor
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject private var alerts = Alerts.shared
     @State private var replyTo: WaitingInfo?
     @State private var replyText = ""
 
@@ -151,6 +152,7 @@ struct HomeView: View {
                         .font(.subheadline.weight(.semibold)).textCase(nil)
                 }
             }
+            if model.link == .connected, !alerts.on, !alerts.offered { Section { AlertsOffer() } }
             Section {
                 ForEach(model.workspaces) { ws in
                     NavigationLink(value: ws.id) { WorkspaceRow(ws: ws) }
@@ -179,6 +181,9 @@ struct HomeView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Section(model.macName.isEmpty ? (model.pairing?.name ?? "Mac") : model.macName) {
+                        Toggle(isOn: Binding(get: { alerts.on }, set: { v in Task { if v { await alerts.turnOn() } else { await alerts.turnOff() } } })) {
+                            Label("Alerts", systemImage: "bell")
+                        }
                         Button { model.reconnect() } label: { Label("Reconnect", systemImage: "arrow.clockwise") }
                         Button(role: .destructive) { model.unpair() } label: { Label("Unpair", systemImage: "xmark.circle") }
                     }
@@ -190,6 +195,9 @@ struct HomeView: View {
             Button("Send") { if let r = replyTo { Task { await model.reply(r.id, replyText) } } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Typed at the agent's prompt, then Return.") }
+        .alert("Alerts", isPresented: Binding(get: { alerts.problem != nil }, set: { if !$0 { alerts.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(alerts.problem ?? "") }
     }
 }
 

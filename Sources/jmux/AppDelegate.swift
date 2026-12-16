@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let self else { return reply("error") }
             reply(self.handle(f))
         }
+        RemoteServer.shared.onReset = { [weak self] in self?.state.phoneAlerts.removeAll() }
         RemoteServer.shared.apply()
         state.fleet.onBlocked = { [weak self] m, w in self?.state.fleetBlocked(m, w) }
         state.fleet.start()
@@ -258,8 +259,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let p = targetPane(arg(2)), let ws = p.workspace else { return "error: no pane" }
             state.autoName(ws, from: arg(1) ?? "")
             return ws.displayName
-        case "decide": // decide allow|deny|reply [pane] [text]
+        case "alerts-on": return state.phoneAlerts.add(token: arg(1) ?? "", env: arg(2) ?? "") // from a paired phone: <push token> <env>
+        case "alerts-off": state.phoneAlerts.remove(token: arg(1) ?? ""); return "ok"
+        case "decide": // decide allow|deny|reply [pane] [text] [ask]: with an ask, only if that's still the question
             guard let p = targetPane(arg(2)) else { return "error: no pane" }
+            if let ask = arg(4), !ask.isEmpty, p.ask != ask { return "error: already answered" }
             switch arg(1) ?? "" {
             case "allow": return state.decide(p, .allow)
             case "deny": return state.decide(p, .deny)

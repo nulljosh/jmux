@@ -5,7 +5,16 @@ main = "worker.js"
 [assets]
 directory = "."
 binding = "ASSETS"
-run_worker_first = ["/film/*", "/img/*"]
+run_worker_first = ["/film/*", "/img/*", "/push"]
+
+# iPhone alerts. The Apple push key itself is a secret: APNS_KEY (the .p8 text) and APNS_KEY_ID.
+[vars]
+APNS_TEAM_ID = "QMM486NPYC"
+
+[[ratelimits]]
+name = "PUSH_LIMIT"
+namespace_id = "7377"
+simple = { limit = 30, period = 60 }
 
 [[routes]]
 pattern = "jmux.jaybulb.com"

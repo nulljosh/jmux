@@ -95,6 +95,10 @@ The iPhone app isn't on the App Store yet. Install it from this repo: open `ios/
 
 The phone finds your Mac by name on the local network, and uses the address in the code elsewhere (Tailscale, a VPN). The link is TLS with the code's 32-byte key as a pre-shared key, so a phone without the code can't connect at all. A paired phone can list workspaces, read panes, answer blocked agents, send messages and type; it can't quit jmux, change settings or run the other socket commands. **New Code** in Settings unpairs every phone at once.
 
+**Alerts.** Turn on Alerts in the phone app (the ••• menu, or the card it shows once) and the phone buzzes when an agent has been waiting on you for 8 seconds and you aren't looking at its pane. Allow, Deny and Reply work from the lock screen while the phone can reach your Mac: the same network, Tailscale or a VPN. An answer only counts for the question it was shown with, so a late Allow never approves something newer.
+
+Alerts are the one thing here that leaves your network, because only Apple can wake an iPhone. Your Mac seals the text with a key made from the pairing code, sends it to a small relay at jmux.jaybulb.com (`site/push.js`), which hands it to Apple, and your phone opens it. The relay and Apple see that an alert was sent, your phone's push token and a random pane id, and can't read the question. The relay stores nothing. Alerts are off until a phone asks for them. `phone-alert-after` sets the wait in seconds, and `phone-alert-relay` points at a relay of your own, for an app you signed yourself.
+
 ## Use
 
 ```sh
@@ -114,7 +118,7 @@ jmux read 2 --lines 40                        # what workspace 2's agent last pr
 jmux status "running migrations"; jmux progress 40%   # a line and a bar in the sidebar
 jmux list --json                              # workspaces, panes, agents and status for scripts
 jmux msg 2 "tests pass on my side, rebase"   # message workspace 2's agent: typed now if idle, else at its next stop
-jmux waiting; jmux allow 2; jmux deny 2; jmux reply 2 "use the staging db"   # answer blocked agents
+jmux waiting; jmux allow 2; jmux deny 2; jmux reply 2 "use the staging db"   # answer blocked agents (a reply to Claude's permission menu is "no, do this instead")
 jmux review                                   # the uncommitted diff beside the agent, with line comments
 jmux preview README.md                        # markdown, images or any text file, refreshed on save
 jmux issue 12                                # a worktree with an agent on that GitHub issue (jmux issues lists them)
@@ -217,6 +221,7 @@ keybind = cmd+shift+y=split-right   # any menu action, by its title; =none frees
 detach = true                # shells live in jmuxd and keep running when jmux quits
 tmux = true                  # a tmux stand-in, so Claude Code teammates open as jmux splits
 remote = true                # let the jmux iPhone app connect (remote-port = 7377 by default)
+phone-alert-after = 8        # seconds an agent waits on you before a phone with alerts on buzzes
 editor = code -g {file}:{line}   # what ⌘-clicking file:line opens
 preview = off                # ⌘-clicked markdown and images go to the editor instead of a preview pane
 allow-keys = 1               # what Allow types at a blocked agent (deny-keys = \e)

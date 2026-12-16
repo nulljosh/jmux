@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: for f in bin/jmux qa.sh build.sh qa/*.sh; do sh -n "$f"; done
+      - run: node --test qa/push.test.mjs
       - uses: actions/cache@v4
         with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
       - run: ./build.sh

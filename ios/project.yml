@@ -36,10 +36,46 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.jaybulb.jmux.pair
             CFBundleURLSchemes: [jmux]
+        JmuxKeychainGroup: $(AppIdentifierPrefix)com.jaybulb.jmux.shared
+    entitlements:
+      path: jmux.entitlements
+      properties:
+        aps-environment: development
+        keychain-access-groups: [$(AppIdentifierPrefix)com.jaybulb.jmux.ios, $(AppIdentifierPrefix)com.jaybulb.jmux.shared]
+    dependencies:
+      - target: AlertService
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jaybulb.jmux.ios
         PRODUCT_NAME: jmux
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+  # Opens sealed alerts before they're shown.
+  AlertService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AlertService
+        excludes: [Info.plist, "*.entitlements"]
+      - path: Shared/Alert.swift
+      - path: Shared/AlertKey.swift
+    info:
+      path: AlertService/Info.plist
+      properties:
+        CFBundleDisplayName: jmux
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        JmuxKeychainGroup: $(AppIdentifierPrefix)com.jaybulb.jmux.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).AlertService
+    entitlements:
+      path: AlertService/AlertService.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)com.jaybulb.jmux.shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jaybulb.jmux.ios.alerts
+        TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"

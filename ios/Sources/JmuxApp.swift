@@ -2,10 +2,11 @@ import SwiftUI
 
 @main
 struct JmuxApp: App {
-    @StateObject private var model = AppModel()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var app
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
+        let model = app.model
         WindowGroup {
             RootView()
                 .environmentObject(model)

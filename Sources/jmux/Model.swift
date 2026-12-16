@@ -51,6 +51,8 @@ final class Pane: ObservableObject, Identifiable {
     var outputBytes = 0
     /// The last thing the agent itself reported, through a hook or `jmux notify`.
     var event: String?
+    /// The question a blocked agent is asking, new for each one. Nil when it isn't asking.
+    var ask: String?
     /// When the agent entered the state it's in.
     var agentSince: Date?
     /// When the agent last went idle; nil while it works.

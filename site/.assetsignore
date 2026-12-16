@@ -1,4 +1,5 @@
 worker.js
+push.js
 wrangler.toml
 .assetsignore
 .wrangler

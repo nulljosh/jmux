@@ -12,6 +12,7 @@ extension AppState {
 
     /// Set (or clear, with nil) the agent state of a pane and repaint its row and header.
     func setAgent(_ s: AgentState?, pane p: Pane) {
+        if s == .blocked { p.ask = UUID().uuidString; alertPhone(p) } else { p.ask = nil }
         guard p.agent != s else { return }
         p.agent = s
         p.agentSince = s == nil ? nil : Date()
@@ -102,6 +103,8 @@ extension AppState {
 
     /// Answer a blocked agent without switching to it. Allow and deny press the agent's own keys
     /// (`allow-keys` / `deny-keys` in the config; Claude Code's are 1 and Escape); a reply is typed and sent.
+    /// Claude's permission menu ignores typed words, so there a reply is Escape first (its "no, and tell Claude what
+    /// to do instead"), then the words, then Return, each with a moment to land: in one go they read as a paste.
     @discardableResult
     func decide(_ p: Pane, _ d: Decision) -> String {
         guard p.agent == .blocked else { return "error: not waiting" }
@@ -116,8 +119,16 @@ extension AppState {
             p.view.term.send(txt: keys(ConfigFile.value("deny-keys") ?? "\\e"))
             setAgent(.idle, pane: p)
         case .reply(let text):
-            p.view.term.send(txt: text.replacingOccurrences(of: "\n", with: " "))
-            p.view.term.send(txt: "\r")
+            let line = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { return "error: nothing to send" }  // a bare Return would pick the menu's "Yes"
+            if p.resumeCommand?.hasPrefix("claude") == true {
+                p.view.term.send(txt: keys(ConfigFile.value("deny-keys") ?? "\\e"))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak p] in p?.view.term.send(txt: line) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak p] in p?.view.term.send(txt: "\r") }
+            } else {
+                p.view.term.send(txt: line)
+                p.view.term.send(txt: "\r")
+            }
             setAgent(.working, pane: p)
         }
         if p.unread { p.unread = false; p.workspace?.recount(); if let ws = p.workspace { refreshRings(ws) }; updateBadge() }

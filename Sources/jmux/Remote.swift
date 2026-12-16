@@ -11,10 +11,13 @@ final class RemoteServer {
     static let serviceType = "_jmux._tcp"
     static let defaultPort: UInt16 = 7377
     /// What a paired phone may do: look, read, answer and type. Nothing that changes jmux itself.
-    static let allowed: Set<String> = ["ping", "list-json", "read", "waiting", "decide", "msg", "send", "select", "inbox", "hello"]
+    static let allowed: Set<String> = ["ping", "list-json", "read", "waiting", "decide", "msg", "send", "select", "inbox", "hello",
+                                       "alerts-on", "alerts-off"]
 
     static let shared = RemoteServer()
     var handler: (([String], @escaping (String) -> Void) -> Void)?
+    /// Called when the key changes: the old phones' alerts stop too.
+    var onReset: (() -> Void)?
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private let queue = DispatchQueue(label: "jmux.remote")
@@ -141,6 +144,7 @@ final class RemoteServer {
     /// Drop everyone and make a new key: phones paired before must scan again.
     func resetPairing() {
         Self.newKey()
+        onReset?()
         guard let old = listener else { return }
         // The port is only free once the old listener has finished cancelling; listen again then.
         old.stateUpdateHandler = { [weak self] s in

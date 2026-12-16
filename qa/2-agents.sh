@@ -5,7 +5,8 @@ $CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5; mkdir -p "$DIR/cfg/jmux"
 
 # jmux on iPhone: the remote link (8.1)
 PROBE=build/remote-probe
-[ "$PROBE" -nt ios/Shared/RemoteClient.swift ] || swiftc -O ios/Shared/RemoteClient.swift ios/Probe/main.swift -o "$PROBE" 2>/dev/null
+[ "$PROBE" -nt ios/Shared/RemoteClient.swift ] && [ "$PROBE" -nt ios/Shared/Alert.swift ] && [ "$PROBE" -nt ios/Probe/main.swift ] ||
+  swiftc -O ios/Shared/RemoteClient.swift ios/Shared/Alert.swift ios/Probe/main.swift -o "$PROBE" 2>/dev/null
 RPORT=$((20000 + $$ % 9000 + 11))
 check "remote is off until you turn it on" "$($CLI remote)" "^off$"
 mkdir -p "$DIR/cfg/jmux"; printf 'remote = true\nremote-port = %s\n' "$RPORT" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 1
@@ -29,7 +30,56 @@ check "...which puts it back to work" "$($CLI agent "" "$PHP")" "^working$"
 $CLI send '\003' "$PHP" >/dev/null; sleep 0.4
 check "the phone can type into a pane" "$($PROBE "$RL" send 'echo from-the-phone\r' "$PHP" >/dev/null; sleep 0.8; $CLI read "$PHP" --lines 6)" "^from-the-phone"
 check "...and read it back" "$($PROBE "$RL" read "$PHP" 6)" "from-the-phone"
+
+# Alerts on the phone (46): sealed here, carried by a relay (a stand-in, which keeps what it was sent), opened there.
+cat > "$DIR/relay.py" <<'PY'
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        b = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        open(sys.argv[2], "a").write(b + "\n")
+        self.send_response(410 if "dead" in b else 200); self.send_header("Content-Length", "0"); self.end_headers()
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+PY
+APORT=$((RPORT + 1)); ALOG="$DIR/relay.log"; : > "$ALOG"
+python3 "$DIR/relay.py" $APORT "$ALOG" & RELAY=$!
+printf 'remote = true\nremote-port = %s\nphone-alert-after = 1\nphone-alert-relay = http://127.0.0.1:%s/push\n' "$RPORT" "$APORT" > "$DIR/cfg/jmux/config"
+TOK=$(printf 'ab%.0s' $(seq 32)); DEAD=$(printf 'dead%.0s' $(seq 16))
+sent() { wc -l < "$ALOG" | tr -d ' '; }
+sealed() { tail -1 "$ALOG" | python3 -c 'import json, sys; print(json.load(sys.stdin)["data"])'; }
+$CLI agent blocked "$PHP" >/dev/null; sleep 2
+check "no phone asked for alerts: nothing is sent" "$(sent)" "^0$"
+check "a phone with a bad token is turned down" "$($PROBE "$RL" alerts-on '../x' production)" "^error: bad token"
+check "a phone turns alerts on over the link" "$($PROBE "$RL" alerts-on "$TOK" development)" "^ok$"
+check "...and is kept in a file only you can read" "$(stat -f %Lp "$DIR/phones.json")" "^600$"
+$CLI agent working "$PHP" >/dev/null; $CLI agent blocked "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI notify "Claude Code" "Run ./secret-deploy.sh?" >/dev/null; sleep 2.5
+check "a blocked agent alerts the phone, once" "$(sent)" "^1$"
+check "...without the relay seeing the question" "$(grep -c 'secret-deploy\|phone"' "$ALOG")" "^0$"
+A1=$($PROBE "$RL" open-alert "$(sealed)")
+check "...which the phone opens with its code" "$(printf '%s\n' "$A1" | sed -n 1,3p | tr '\n' '|')" "^phone|Run ./secret-deploy.sh?|$PHP|$"
+check "...and another phone can't" "$($PROBE "$BADL" open-alert "$(sealed)")" "^sealed$"
+ASK1=$(printf '%s\n' "$A1" | sed -n 5p)
+$CLI agent blocked "$PHP" >/dev/null; JMUX_PANE_ID=$PHP $CLI notify "Claude Code" "Delete the database?" >/dev/null; sleep 2.5
+check "a late Allow never answers a newer question" "$($PROBE "$RL" decide allow "$PHP" "" "$ASK1")|$($CLI agent "" "$PHP")" "^error: already answered|blocked$"
+ASK2=$($PROBE "$RL" open-alert "$(sealed)" | sed -n 5p)
+check "...and the right one goes through" "$($PROBE "$RL" decide allow "$PHP" "" "$ASK2")|$($CLI agent "" "$PHP")" "^ok|working$"
+# A reply to Claude's permission menu: Escape, then the words, then Return (the menu ignores words typed straight at it).
+$CLI send '\003' "$PHP" >/dev/null; sleep 0.3  # the 1 that Allow typed
+$CLI resume-cmd "claude --resume qa" "$PHP" >/dev/null; $CLI send 'cat -v\n' "$PHP" >/dev/null; sleep 0.8; $CLI agent blocked "$PHP" >/dev/null
+check "a reply with nothing in it isn't sent" "$($PROBE "$RL" decide reply "$PHP" "  ")|$($CLI agent "" "$PHP")" "^error: nothing to send|blocked$"
+$PROBE "$RL" decide reply "$PHP" "use staging" >/dev/null; sleep 1.6
+check "a reply to Claude says no to the menu, then types it" "$($CLI read "$PHP" --lines 6)" '^^\[use staging'
+$CLI send '\003' "$PHP" >/dev/null; $CLI resume-cmd "" "$PHP" >/dev/null; sleep 0.4
+N=$(sent); $CLI agent blocked "$PHP" >/dev/null; $CLI agent working "$PHP" >/dev/null; sleep 2
+check "answered at the Mac first: the phone stays quiet" "$(sent)" "^$N$"
+$PROBE "$RL" alerts-off "$TOK" >/dev/null; $PROBE "$RL" alerts-on "$DEAD" production >/dev/null
+$CLI agent blocked "$PHP" >/dev/null; sleep 2.5; $CLI agent working "$PHP" >/dev/null
+check "a phone Apple no longer knows is forgotten" "$(tail -1 "$ALOG" | grep -c dead)|$(test -e "$DIR/phones.json" && echo kept || echo gone)" "^1|gone$"
+$PROBE "$RL" alerts-on "$TOK" development >/dev/null
 OLDL=$RL; $CLI remote new-key >/dev/null
+check "a new code stops the old phone's alerts" "$(test -e "$DIR/phones.json" && echo kept || echo gone)" "^gone$"
+{ kill $RELAY; wait $RELAY; } 2>/dev/null
 i=0; until [ "$($CLI remote)" != off ] || [ $i -gt 50 ]; do sleep 0.1; i=$((i+1)); done; RL=$($CLI remote | cut -f2)
 check "a new code unpairs the old phone" "$($PROBE "$OLDL" ping; echo "rc=$?")" "rc=1"
 check "...and the new code works" "$($PROBE "$RL" ping)" "^pong$"

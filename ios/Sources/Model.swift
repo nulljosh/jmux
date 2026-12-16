@@ -88,6 +88,7 @@ final class AppModel: ObservableObject {
     @Published var path: [String] = []
 
     private var client: RemoteClient?
+    var linkClient: RemoteClient? { client }
     private var poll: Task<Void, Never>?
     private let qaOut: URL? = ProcessInfo.processInfo.environment["JMUX_QA_OUT"].map { URL(fileURLWithPath: $0) }
 
@@ -115,6 +116,11 @@ final class AppModel: ObservableObject {
     }
 
     func unpair() {
+        // Tell the Mac to stop alerting this phone while there's still a link to say it on.
+        if Alerts.shared.on, let c = client {
+            client = nil
+            Task { await Alerts.shared.turnOff(over: c); c.close() }
+        } else { Task { await Alerts.shared.turnOff(over: nil) } }
         stop()
         PairingStore.save(nil)
         pairing = nil
@@ -148,6 +154,7 @@ final class AppModel: ObservableObject {
                         let hello = try await c.call(["hello"])
                         self.macName = qa ? p.name : hello.split(separator: "\t").last.map(String.init) ?? p.name
                         self.link = .connected
+                        Alerts.shared.linked()
                     } catch {
                         self.link = .failed(error.localizedDescription)
                         try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -197,6 +204,9 @@ final class AppModel: ObservableObject {
         await refresh()
         return r
     }
+
+    /// Like run, without reading everything back after.
+    func ask(_ args: [String]) async -> String? { try? await client?.call(args) }
 
     func allow(_ pane: String) async { await run(["decide", "allow", pane]) }
     func deny(_ pane: String) async { await run(["decide", "deny", pane]) }

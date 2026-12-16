@@ -52,6 +52,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     lazy var vault = Vault(cache: supportDir.appendingPathComponent("vault-index.json"))
     /// Other Macs' agents in this sidebar (Fleet.swift).
     lazy var fleet = Fleet(file: supportDir.appendingPathComponent("fleet.json"))
+    lazy var phoneAlerts = PhoneAlerts(file: supportDir.appendingPathComponent("phones.json"))
     /// TUIs on the right of the main window (SidePanel.swift).
     lazy var sidePanel = SidePanel(file: supportDir.appendingPathComponent("side.json"))
     var planTimer: Timer?

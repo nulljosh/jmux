@@ -148,6 +148,8 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 - **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.
 - **91 to 100, issue to App Store:** an agent takes an issue, reproduces it with a flow, fixes it, passes the device matrix, refreshes screenshots and opens the pull request, with a person approving three gates (plan, diff, release). That loop working end to end on a real app is v100.
 
+**At v100, the book.** Joshua asked for it on 2026-12-16: a book about jmux, built like Joshua Tree's (`docs/book/` there: a preface, a numbered chapter per part of the app, drawn figures, and a script that makes the finished book from the Markdown and fails when a major release has no chapter). `docs/dev/versions.md`, due at v50, is its source for what each version added.
+
 ### v100 to v1000, eras of a hundred
 
 - **100s, ship:** TestFlight and App Store submission, answers to review notes, release notes from the diff, staged rollouts watched for crashes, the same for Mac and web deploys.
