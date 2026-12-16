@@ -2,25 +2,37 @@ name: CI
 on:
   push: {branches: [main, "v*"]}  # v36, v37…: a release is tested on a branch of its own before it is tagged
   pull_request:
-concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.ref != 'refs/heads/main' }}"}
+defaults: {run: {shell: bash}}  # bash with pipefail: a script that dies behind a pipe is a failure
 jobs:
   build:
     runs-on: macos-15
+    outputs: {files: "${{ steps.files.outputs.files }}"}
     steps:
       - uses: actions/checkout@v4
+      - run: for f in bin/jmux qa.sh build.sh qa/*.sh; do sh -n "$f"; done
       - uses: actions/cache@v4
         with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
       - run: ./build.sh
-      - run: sh -n bin/jmux && sh -n qa.sh && sh -n build.sh
+      - run: tar -czf app.tgz build/jmux.app  # a plain upload loses symlinks and the executable bit
+      - uses: actions/upload-artifact@v4
+        with: {name: app, path: app.tgz, retention-days: 1, compression-level: 0}
+      - id: files  # every qa/[0-9]*.sh gets a Mac, so a new file can't be left out
+        run: echo "files=$(ls qa/[0-9]*.sh | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
   qa:
-    runs-on: macos-15
     needs: build
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: {file: "${{ fromJSON(needs.build.outputs.files) }}"}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
-      - run: ./build.sh
-      - run: ./qa.sh "$RUNNER_TEMP/shots" | tee qa.log; ! grep -q '^FAIL' qa.log  # the runner's $SHELL is bash: this covers bash
+      - uses: actions/download-artifact@v4
+        with: {name: app}
+      - run: tar -xzf app.tgz
+      - run: ./qa.sh "$RUNNER_TEMP/shots" "${{ matrix.file }}"  # the runner's $SHELL is bash: this covers bash
+      - if: failure()
+        run: echo "name=qa-shots-$(basename "${{ matrix.file }}" .sh)" >> "$GITHUB_ENV"
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: {name: qa-shots, path: "${{ runner.temp }}/shots"}
+        with: {name: "${{ env.name }}", path: "${{ runner.temp }}/shots"}
