@@ -700,21 +700,46 @@ EOF_T
              shift; req mac match "$app" "${JMUX_PANE_ID:-}" "$f" "$*" ;;
       *) req mac "$sub" "$app" "${JMUX_PANE_ID:-}" ;;
     esac ;;
-  tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] | merge N | discard N | stop]
+  tasks)   # jmux tasks [start <checklist> [--agent "cmd"] [--max N] [--supervisor] [limits] | plan "<goal>" | merge N | discard N
+           #   | retry N ["agent"] [--fresh] | budget [dollars|off] [--task N | --total] | check ["command"|off] | log N | stop]
+           # limits: --budget 2 --total 10 --check "npm test" --retries 2 --then "claude --model opus"
+    us=$(printf '\037'); opts=""
+    opt() { opts="$opts$1=$(printf '%s' "$2" | tr '\t\n\037' '   ')$us"; }
     case "${1:-}" in
       start)
         f=${2:?usage: jmux tasks start <checklist.md> [--agent "claude"] [--max 3] [--supervisor]}; shift 2
         agent=""; max=3; sup=0
-        while [ $# -gt 0 ]; do case "$1" in --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --supervisor) sup=1; shift ;; *) shift ;; esac; done
+        while [ $# -gt 0 ]; do case "$1" in
+          --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --supervisor) sup=1; shift ;;
+          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;;
+          *) echo "error: jmux tasks start doesn't know $1" >&2; exit 2 ;; esac; done
         case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
-        req tasks start "$f" "$agent" "$max" "$sup" ;;
+        req tasks start "$f" "$agent" "$max" "$sup" "$opts" ;;
+      budget)
+        shift; amount=""; who=""
+        while [ $# -gt 0 ]; do case "$1" in --task) who=${2:?usage: jmux tasks budget 5 --task 3}; shift 2 ;; --total) who=total; shift ;; *) amount=$1; shift ;; esac; done
+        req tasks budget "$amount" "$who" ;;
+      retry)
+        n=${2:?usage: jmux tasks retry <number> ["claude --model opus"] [--fresh]}; shift 2; agent=""; fresh=0
+        while [ $# -gt 0 ]; do case "$1" in --fresh) fresh=1 ;; *) agent=$1 ;; esac; shift; done
+        req tasks retry "$n" "$agent" "$fresh" ;;
+      log) req tasks log "${2:?usage: jmux tasks log <number>}" ;;
+      check) # what has to pass before a task counts as done, saved for this repo
+        top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "error: not in a git repo" >&2; exit 2; }
+        case "${2:-}" in
+          "") c=$(git -C "$top" config --get jmux.tasksCheck) && echo "$c" || echo 'no check (jmux tasks check "npm test")' ;;
+          off) git -C "$top" config --unset jmux.tasksCheck; echo "off" ;;
+          *) git -C "$top" config jmux.tasksCheck "$2"; echo "tasks in $(basename "$top") are done when this passes: $2" ;;
+        esac ;;
       exited) req tasks exited "${JMUX_PANE_ID:-}" >/dev/null ;;
       planned) req tasks planned "${JMUX_PANE_ID:-}" >/dev/null ;;
       plan)
         [ $# -ge 2 ] || { req tasks plan; exit; }
         g=$2; shift 2; agent=""; max=3; go=0; sup=0
-        while [ $# -gt 0 ]; do case "$1" in --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --go) go=1; shift ;; --supervisor) sup=1; shift ;; *) shift ;; esac; done
-        req tasks plan "$g" "$PWD" "$agent" "$max" "$go" "$sup" ;;
+        while [ $# -gt 0 ]; do case "$1" in --agent) agent=$2; shift 2 ;; --max) max=$2; shift 2 ;; --go) go=1; shift ;; --supervisor) sup=1; shift ;;
+          --budget|--total|--check|--retries|--then) opt "${1#--}" "${2?$1 needs a value}"; shift 2 ;;
+          *) echo "error: jmux tasks plan doesn't know $1" >&2; exit 2 ;; esac; done
+        req tasks plan "$g" "$PWD" "$agent" "$max" "$go" "$sup" "$opts" ;;
       *) req tasks "${1:-}" "${2:-}" ;;
     esac ;;
   vault)   # jmux vault [search <words> | show <id> | open <id> [fork|N] | fork <id> N | status]: every Claude Code session
@@ -889,7 +914,13 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux fleet decide <mac> allow <pane> | send <mac> <pane> <text> | read <mac> <pane>
   jmux tasks start TODO.md      one agent per open "- [ ]" line, each in its own worktree (--max 3, --agent, --supervisor)
   jmux tasks plan "goal" [--go]  an agent writes the checklist for this repo; jmux tasks go starts it
-  jmux tasks                   the run: number, state, pane, branch, diff, task
+  jmux tasks start TODO.md --budget 2 --total 10   dollars a task, and the run, may spend (Claude Code); then it stops and asks
+  jmux tasks start TODO.md --check "npm test"      done means this passes; a failure goes back to the agent (--retries 2)
+       --then "claude --model opus"                ...and after that to this one
+  jmux tasks check "npm test"  save the check for this repo (off removes it); jmux tasks log N shows the last one's output
+  jmux tasks budget 5 [--task N | --total]         see or raise a limit; what it stopped goes on
+  jmux tasks retry N ["agent"] [--fresh]           another agent takes a task over, or starts it again
+  jmux tasks                   the run: number, state, pane, branch, diff, task, cost, note
   jmux tasks merge N | discard N | stop   merge a done task (ticks its line), throw one away, start no more
   jmux sim open [device]       an iOS Simulator in a pane, headless
   jmux sim run                 build this Xcode project, run it there, print a screenshot path; also shot, url, appearance

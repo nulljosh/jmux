@@ -182,11 +182,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             switch arg(1) ?? "" {
             case "start":
                 guard let plan = arg(2), !plan.isEmpty else { return "error: tasks start <plan file>" }
-                return state.startTasks(plan: plan, agent: arg(3), max: Int(arg(4) ?? "") ?? 3, supervisor: arg(5) == "1")
+                return state.startTasks(plan: plan, agent: arg(3), max: Int(arg(4) ?? "") ?? 3, supervisor: arg(5) == "1", options: arg(6) ?? "")
             case "plan": // plan [goal cwd agent max go supervisor]; no goal: the plan's status
                 guard let g = arg(2), !g.isEmpty else { return state.planStatus }
                 return state.planTasks(goal: g, cwd: arg(3).flatMap { $0.isEmpty ? nil : $0 } ?? state.selected?.focused.cwd ?? Home.path,
-                                       agent: arg(4), max: Int(arg(5) ?? "") ?? 3, go: arg(6) == "1", supervisor: arg(7) == "1")
+                                       agent: arg(4), max: Int(arg(5) ?? "") ?? 3, go: arg(6) == "1", supervisor: arg(7) == "1", options: arg(8) ?? "")
             case "go": return state.startPlan()
             case "planned":
                 if let p = targetPane(arg(2)), !(arg(2) ?? "").isEmpty { state.planExited(p) }
@@ -194,6 +194,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case "merge": return state.mergeTask(Int(arg(2) ?? "") ?? 0)
             case "discard": return state.discardTask(Int(arg(2) ?? "") ?? 0)
             case "stop": return state.stopTasks()
+            case "budget": return state.taskBudget(arg(2) ?? "", for: arg(3) ?? "") // budget [dollars|off] [N|total]
+            case "retry": return state.retryTask(Int(arg(2) ?? "") ?? 0, agent: arg(3), fresh: arg(4) == "1")
+            case "log": // the last check's output
+                guard let it = state.taskRun?.item(Int(arg(2) ?? "") ?? 0) else { return "error: no task \(arg(2) ?? "")" }
+                return FileManager.default.contents(atPath: state.checkLog(it)).map { String(decoding: $0.suffix(100_000), as: UTF8.self) } ?? "error: task \(it.n) hasn't been checked"
             case "exited":
                 if let p = targetPane(arg(2)), !(arg(2) ?? "").isEmpty { state.taskExited(p) }
                 return "ok"

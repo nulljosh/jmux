@@ -114,3 +114,11 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 48 | Prompts on a schedule |
 | 49 | `jmux doctor`, and a hello on the first launch |
 | 50 | Video of every simulator flow |
+
+## Agents you can leave alone (51 on, 16 December on)
+
+| Version | What it added |
+|---|---|
+| 51 | A spending limit for each task, and for the whole run |
+| 52 | A task is done when your tests pass; failures go back to the agent |
+| 53 | Hand a stuck task to another model, by hand or by itself |

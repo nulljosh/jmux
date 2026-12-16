@@ -13,6 +13,7 @@ final class TaskPlan {
     let go: Bool
     let supervisor: Bool
     var state: State = .planning
+    var options = ""     // the run's limits, as given (51)
     var count = 0
     var worked = false
     weak var ws: Workspace?
@@ -26,11 +27,11 @@ final class TaskPlan {
 
 extension AppState {
     /// Start a planner on `goal` in the repo around `cwd`.
-    func planTasks(goal: String, cwd: String, agent: String?, max: Int, go: Bool, supervisor: Bool) -> String {
+    func planTasks(goal: String, cwd: String, agent: String?, max: Int, go: Bool, supervisor: Bool, options: String = "") -> String {
         let g = goal.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !g.isEmpty else { return "error: tasks plan \"<goal>\"" }
         if let p = taskPlan, p.state == .planning, p.ws != nil { return "error: already planning \(p.goal)" }
-        if let r = taskRun, r.items.contains(where: { $0.state == .running || $0.state == .blocked || $0.state == .queued }) {
+        if let r = taskRun, r.going {
             return "error: a run from \(r.group) is still going (jmux tasks stop)"
         }
         let repo = (Self.run("/usr/bin/git", ["-C", cwd, "rev-parse", "--show-toplevel"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -44,6 +45,8 @@ extension AppState {
         let file = dir + "/" + name
         let cmd = agent.flatMap { $0.isEmpty ? nil : $0 } ?? ConfigFile.value("tasks-agent") ?? "claude"
         let plan = TaskPlan(goal: g, repo: repo, file: file, agent: cmd, max: Swift.max(1, max), go: go, supervisor: supervisor)
+        if case .failure(let e) = TaskLimits.parse(options, repo: repo) { return "error: " + e.message }  // now, not once it's planned
+        plan.options = options
         let ws = newWorkspace(cwd: repo, name: "Plan: " + String(g.prefix(40)),
                               command: "\(cmd) \(TaskRun.shq(plannerPrompt(plan))); \"$JMUX_CLI\" tasks planned")
         ws.group = plan.group
@@ -105,7 +108,7 @@ extension AppState {
     func startPlan() -> String {
         guard let plan = taskPlan else { return "error: no plan" }
         guard plan.state == .ready else { return "error: the plan is \(plan.state.rawValue)" }
-        let r = startTasks(plan: plan.file, repo: plan.repo, group: plan.group, agent: plan.agent, max: plan.max, supervisor: plan.supervisor)
+        let r = startTasks(plan: plan.file, repo: plan.repo, group: plan.group, agent: plan.agent, max: plan.max, supervisor: plan.supervisor, options: plan.options)
         if r.hasPrefix("error") { return r }
         plan.state = .started
         plan.ws?.taskNote = "Planned \(plan.count) task\(plan.count == 1 ? "" : "s")"

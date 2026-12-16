@@ -30,9 +30,11 @@ final class Costs {
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
 
-    func report(_ j: [String: Any], workspace ws: Workspace?) {
+    /// Returns what this report added.
+    @discardableResult
+    func report(_ j: [String: Any], workspace ws: Workspace?, project: String? = nil) -> Double {
         guard let id = j["session_id"] as? String, let cost = j["cost"] as? [String: Any],
-              let now = cost["total_cost_usd"] as? Double, now.isFinite, now >= 0 else { return }
+              let now = cost["total_cost_usd"] as? Double, now.isFinite, now >= 0 else { return 0 }
         let ran = cost["total_duration_ms"] as? Double ?? 0
         let w = j["workspace"] as? [String: Any]
         let folder = w?["project_dir"] as? String ?? j["cwd"] as? String ?? ws?.panes.first?.cwd ?? ""
@@ -40,18 +42,19 @@ final class Costs {
         // The counter starts again when a session is resumed in a new process. Reports can also arrive out of order,
         // a little behind the last one: those add nothing.
         let restarted = now < s.counter && ran < s.ran / 2
-        guard restarted || now >= s.counter else { return }
+        guard restarted || now >= s.counter else { return 0 }
         let spent = restarted ? now : now - s.counter
-        guard spent > 0 || sessions[id] != nil else { return }
+        guard spent > 0 || sessions[id] != nil else { return 0 }
         s.counter = now; s.ran = ran
         s.name = ws?.displayName ?? (folder as NSString).lastPathComponent
         // A worktree's workspace is grouped under its repo.
-        s.project = (ws?.worktree == true ? ws?.group : nil) ?? (folder as NSString).lastPathComponent
+        s.project = project ?? (ws?.worktree == true ? ws?.group : nil) ?? (folder as NSString).lastPathComponent
         s.branch = ws?.branch ?? s.branch
         s.model = (j["model"] as? [String: Any])?["display_name"] as? String ?? s.model
         if spent > 0 { s.days[Self.day(), default: 0] += spent; s.last = Date() }
         sessions[id] = s
         saveSoon()
+        return spent
     }
 
     private func saveSoon() {

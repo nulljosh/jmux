@@ -133,7 +133,9 @@ extension AppState {
         guard let d = Data(base64Encoded: b64), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
         let wasOver = meter.over(PlanMeter.holdAt) != nil
         meter.report(j, workspace: p?.workspace?.id)
-        costs.report(j, workspace: p?.workspace)
+        // A task's workspace is grouped under its checklist, but its money belongs to the repo.
+        let task = taskRun.flatMap { r in r.item(p?.workspace).map { _ in (r.repo as NSString).lastPathComponent } }
+        taskSpent(p?.workspace, costs.report(j, workspace: p?.workspace, project: task))
         afterUsageChange(wasOver: wasOver)
     }
 

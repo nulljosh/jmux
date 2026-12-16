@@ -48,6 +48,8 @@ struct Sidebar: View {
                             }
                             if let it = state.taskRun?.item(ws) {
                                 Button("Merge Task") { _ = state.mergeTask(it.n) }.disabled(it.state != .done)
+                                Button("Try Again") { _ = state.retryTask(it.n, agent: nil, fresh: false) }.disabled([.merged, .queued].contains(it.state))
+                                Button("Start Over") { if Self.confirmDiscard(it.text) { _ = state.retryTask(it.n, agent: nil, fresh: true) } }.disabled([.merged, .queued].contains(it.state))
                                 Button("Discard Task…") { if Self.confirmDiscard(it.text) { _ = state.discardTask(it.n) } }
                                 Divider()
                             }
@@ -93,7 +95,7 @@ extension Sidebar {
     func taskProgress(_ g: String) -> String {
         guard let r = state.taskRun, r.group == g else { return "" }
         let live = r.items.filter { $0.state != .discarded }.count
-        return "  ·  \(r.doneCount) OF \(live) DONE"
+        return "  ·  \(r.doneCount) OF \(live) DONE" + (r.cost >= 0.005 ? "  ·  \(TaskLimits.money(r.cost))" : "")
     }
 
     static func confirmDiscard(_ task: String) -> Bool {
@@ -311,9 +313,9 @@ private struct Row: View {
             statusText("Held until the reset · \(h)", dot: selected ? .white : .purple,
                        color: selected ? .white : .purple, weight: .medium)
         } else if let t = ws.taskNote {
-            let conflict = t.hasPrefix("Merge conflict")
-            statusText(t, dot: selected ? .white : (conflict ? .red : .green),
-                       color: selected ? .white : (conflict ? .red : .green), weight: .medium)
+            let tint: Color = t.hasPrefix("Merge conflict") || t.hasPrefix("Check failed") ? .red
+                : t.hasPrefix("Stopped") ? .orange : t.hasPrefix("Checking") ? .accentColor : .green
+            statusText(t, dot: selected ? .white : tint, color: selected ? .white : tint, weight: .medium)
         } else if let n = ws.lastNote, ws.unreadCount > 0 {
             statusText(n.body.isEmpty ? n.title : n.body, dot: selected ? .white : .accentColor,
                        color: selected ? .white : .accentColor, weight: .medium)

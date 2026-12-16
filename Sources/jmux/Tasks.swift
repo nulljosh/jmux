@@ -6,19 +6,29 @@ import UniformTypeIdentifiers
 /// which also ticks its line, or discarded. An optional supervisor agent gets a prompt that tells it how to run
 /// the rest with jmux's own commands.
 final class TaskRun {
-    enum State: String { case queued, running, blocked, done, merged, discarded }
+    enum State: String { case queued, running, blocked, checking, done, merged, discarded }
 
     final class Item {
         let n: Int
         let text: String
         let line: Int        // index in the plan file, to tick it off
-        let branch: String
+        var branch: String
+        let firstBranch: String
         var state: State = .queued
         var worked = false   // has the agent started on it?
         var note = ""
         weak var ws: Workspace?
         var path = ""        // the worktree
-        init(n: Int, text: String, line: Int, branch: String) { self.n = n; self.text = text; self.line = line; self.branch = branch }
+        var cost = 0.0       // dollars, as Claude Code reports them
+        var budget: Double?  // this task's own limit, over the run's
+        var stopped = false  // by a limit
+        var exited = false   // its agent's command ended
+        var tries = 0        // failed checks, this attempt
+        var round = 0        // which check run counts: going back to work drops the one under way
+        var failure = ""     // what the last check said
+        var agent: String?   // who took it over, if not the run's agent
+        var attempt = 1
+        init(n: Int, text: String, line: Int, branch: String) { self.n = n; self.text = text; self.line = line; self.branch = branch; firstBranch = branch }
     }
 
     let plan: String
@@ -31,6 +41,7 @@ final class TaskRun {
     var label: String?
     var group: String { label ?? (plan as NSString).lastPathComponent }
     var supervisor: Workspace?
+    var limits = TaskLimits()
 
     init(plan: String, repo: String, base: String, agent: String, max: Int) {
         self.plan = plan; self.repo = repo; self.base = base; self.agent = agent; self.max = max
@@ -59,9 +70,13 @@ final class TaskRun {
     static func shq(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
     var doneCount: Int { items.filter { $0.state == .done || $0.state == .merged }.count }
-    var active: Int { items.filter { $0.state == .running || $0.state == .blocked }.count }
+    var active: Int { items.filter { [.running, .blocked, .checking].contains($0.state) }.count }
     func item(_ ws: Workspace?) -> Item? { ws.flatMap { w in items.first { $0.ws === w } } }
     func item(_ n: Int) -> Item? { items.first { $0.n == n } }
+    var going: Bool { items.contains { [.queued, .running, .blocked, .checking].contains($0.state) } }
+    /// What a task's pane runs. When the agent quits, the task is done even if it never reported a state.
+    /// $JMUX_CLI is this app's own CLI, not whatever `jmux` comes first on the shell's PATH (an older install, say).
+    func command(_ it: Item, _ prompt: String) -> String { "\(it.agent ?? agent) \(Self.shq(prompt)); \"$JMUX_CLI\" tasks exited" }
 }
 
 extension AppState {
@@ -71,8 +86,8 @@ extension AppState {
     }
 
     /// Start a run from a checklist file. `agent` is the command each task runs, with the task as its last argument.
-    func startTasks(plan: String, repo given: String? = nil, group: String? = nil, agent: String?, max: Int, supervisor: Bool) -> String {
-        if let r = taskRun, r.items.contains(where: { $0.state == .running || $0.state == .blocked || $0.state == .queued }) {
+    func startTasks(plan: String, repo given: String? = nil, group: String? = nil, agent: String?, max: Int, supervisor: Bool, options: String = "") -> String {
+        if let r = taskRun, r.going {
             return "error: a run from \(r.group) is still going (jmux tasks stop)"
         }
         guard let text = try? String(contentsOfFile: plan, encoding: .utf8) else { return "error: can't read \(plan)" }
@@ -85,6 +100,10 @@ extension AppState {
         let cmd = agent.flatMap { $0.isEmpty ? nil : $0 } ?? ConfigFile.value("tasks-agent") ?? "claude"
         let r = TaskRun(plan: plan, repo: repo, base: base, agent: cmd, max: Swift.max(1, max))
         r.label = group
+        switch TaskLimits.parse(options, repo: repo) {
+        case .failure(let e): return "error: " + e.message
+        case .success(let l): r.limits = l
+        }
         let stamp = String(Int(Date().timeIntervalSince1970) % 100000, radix: 36)
         r.items = open.enumerated().map { i, t in
             TaskRun.Item(n: i + 1, text: t.text, line: t.line, branch: "task/\(stamp)-\(i + 1)-\(TaskRun.slug(t.text))")
@@ -104,31 +123,38 @@ extension AppState {
     func fillTasks() {
         guard let r = taskRun else { return }
         for it in r.items where it.state == .queued && r.active < r.max {
-            // When the agent quits, the task is done even if it never reported a state.
-            // $JMUX_CLI is this app's own CLI, not whatever `jmux` comes first on the shell's PATH (an older install, say).
-            let cmd = "\(r.agent) \(TaskRun.shq(it.text)); \"$JMUX_CLI\" tasks exited"
-            switch newWorktree(branch: it.branch, from: r.repo, command: cmd) {
-            case .success(let ws):
-                ws.group = r.group
-                ws.customName = String(it.text.prefix(48))
-                it.ws = ws
-                it.path = ws.focused.cwd
-                it.state = .running
-                emit("task-started", workspace: ws, detail: "\(it.n) \(it.text)")
-            case .failure(let f):
-                it.state = .discarded
-                it.note = f.message
-            }
+            if let t = r.limits.total, r.cost >= t { break }  // the run's money is spent: the rest wait for more
+            startTask(it, prompt: it.text)
         }
         refreshTaskNotes()
         save()
     }
 
+    /// Open a task's worktree, with its agent on `prompt`.
+    @discardableResult
+    func startTask(_ it: TaskRun.Item, prompt: String, select: Bool = true) -> Bool {
+        guard let r = taskRun else { return false }
+        switch newWorktree(branch: it.branch, from: r.repo, command: r.command(it, prompt), select: select) {
+        case .success(let ws):
+            ws.group = r.group
+            ws.customName = String(it.text.prefix(48))
+            it.ws = ws
+            it.path = ws.focused.cwd
+            it.state = .running
+            emit("task-started", workspace: ws, detail: "\(it.n) \(it.text)")
+            return true
+        case .failure(let f):
+            it.state = .discarded
+            it.note = f.message
+            return false
+        }
+    }
+
     /// Agent state from hooks, for a pane in a task's workspace.
     func taskAgentChanged(_ p: Pane, _ s: AgentState?) {
-        guard let r = taskRun, let it = r.item(p.workspace), it.state != .merged, it.state != .discarded else { return }
+        guard let r = taskRun, let it = r.item(p.workspace), it.state != .merged, it.state != .discarded, !it.stopped else { return }
         switch s {
-        case .working: it.worked = true; it.state = .running
+        case .working: it.worked = true; it.state = .running; it.note = ""
         case .blocked: it.state = .blocked
         case .idle, nil: if it.worked { finishTask(it) }
         }
@@ -138,7 +164,7 @@ extension AppState {
     /// A task's workspace closed by hand: a task still going is dropped (its worktree stays, to look at or remove),
     /// so it doesn't hold the run open; a planner still planning stops planning.
     func taskWorkspaceClosed(_ ws: Workspace) {
-        if let r = taskRun, let it = r.item(ws), [.running, .blocked, .queued].contains(it.state) {
+        if let r = taskRun, let it = r.item(ws), [.running, .blocked, .checking, .queued].contains(it.state) {
             it.state = .discarded
             it.note = "Closed"
             it.ws = nil
@@ -150,13 +176,20 @@ extension AppState {
 
     /// `jmux tasks exited`: the agent's command ended.
     func taskExited(_ p: Pane) {
-        guard let it = taskRun?.item(p.workspace), it.state == .running || it.state == .blocked else { return }
+        guard let it = taskRun?.item(p.workspace) else { return }
+        it.exited = true
         finishTask(it)
     }
 
+    /// The agent has stopped. With a check, that has to pass first.
     private func finishTask(_ it: TaskRun.Item) {
-        guard it.state != .done else { return }
+        guard it.state == .running || it.state == .blocked, !it.stopped else { return }
+        if let c = taskRun?.limits.check { checkTask(it, c) } else { completeTask(it) }
+    }
+
+    func completeTask(_ it: TaskRun.Item) {
         it.state = .done
+        it.note = ""
         emit("task-done", workspace: it.ws, detail: "\(it.n) \(it.text)")
         fillTasks()
     }
@@ -181,8 +214,10 @@ extension AppState {
             guard let ws = it.ws else { continue }
             let note: String?
             switch it.state {
-            case .done: note = it.note.isEmpty ? "Done · \(taskDiff(it)) · ready to merge" : it.note
-            default: note = nil
+            case .done:
+                let money = it.cost >= 0.005 ? " · \(TaskLimits.money(it.cost))" : ""
+                note = it.note.isEmpty ? "Done · \(taskDiff(it))\(money) · ready to merge" : it.note
+            default: note = it.note.isEmpty ? nil : it.note
             }
             if ws.taskNote != note { ws.taskNote = note; ws.objectWillChange.send() }
         }
@@ -262,12 +297,13 @@ extension AppState {
         try? lines.joined(separator: "\n").write(toFile: r.plan, atomically: true, encoding: .utf8)
     }
 
-    /// One line per task: number, state, pane id, branch, diff, task.
+    /// One line per task: number, state, pane id, branch, diff, task, cost, note.
     var tasksStatus: String {
         guard let r = taskRun else { return "" }
         return r.items.map { it in
             [String(it.n), it.state.rawValue, it.ws?.focused.id.uuidString ?? "-", it.branch,
-             it.state == .done || it.state == .running || it.state == .blocked ? taskDiff(it) : "", it.text].joined(separator: "\t")
+             [.done, .running, .blocked, .checking].contains(it.state) ? taskDiff(it) : "", it.text,
+             it.cost > 0 ? TaskLimits.money(it.cost) : "", it.state == .done && it.note.isEmpty ? "" : it.note].joined(separator: "\t")
         }.joined(separator: "\n")
     }
 
@@ -275,10 +311,11 @@ extension AppState {
         """
         You are supervising coding agents in jmux. Each open task in \(r.plan) runs in its own git worktree and jmux \
         workspace, \(r.max) at a time, branched from \(r.base) in \(r.repo). Don't edit files yourself. \
-        `jmux tasks` lists them: number, state (queued, running, blocked, done, merged, discarded), pane id, branch, \
-        diff, task. `jmux read <pane id>` shows an agent's screen, `jmux msg <pane id> "..."` answers it or sends it \
+        `jmux tasks` lists them: number, state (queued, running, blocked, checking, done, merged, discarded), pane id, \
+        branch, diff, task, cost, note. `jmux read <pane id>` shows an agent's screen, `jmux msg <pane id> "..."` answers it or sends it \
         back with notes, and `jmux wait <pane id> --until done` waits for it. When a task is done, review it with \
         `git -C \(r.repo) diff \(r.base)...<branch>`, then `jmux tasks merge <number>`, or `jmux tasks discard <number>`. \
+        `jmux tasks retry <number>` has an agent take a stuck one over. Don't raise a spending limit yourself: ask. \
         Merge one at a time. If a merge conflicts, tell the task's agent what to fix. When all are merged or discarded, \
         say what shipped.
         """

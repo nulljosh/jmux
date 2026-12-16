@@ -147,7 +147,21 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 ### v41 to v100, in blocks
 
 - **41 to 50, the editor:** a code pane with syntax colours and language servers, jump from a failing step or compiler error to the line, inline edits that become review comments for the agent.
-- **51 to 60, supervisor 2:** budgets and cost per task, retries on another model, an eval harness that replays past agent tasks to compare models and prompts, scores per agent.
+- **51 to 60, supervisor 2:** agents you can leave alone. One release each:
+
+  | Version | Release |
+  |---|---|
+  | 51 | A spending limit per task and per run |
+  | 52 | A check that has to pass before a task counts as done; a failure goes back to the agent |
+  | 53 | Retry on another model, by hand or once the retries are used up |
+  | 54 | A run survives quitting jmux: its tasks, costs and checks come back with the workspaces |
+  | 55 | Order: `- [ ] after 1, 2: write the docs` waits until those are merged |
+  | 56 | `jmux tasks race`: one task, several agents, side by side; keep the best |
+  | 57 | `jmux bench`: replay tasks you already merged on other models and prompts, scored by the check, the cost and the time |
+  | 58 | Scores per agent: how often it passes first time, what a task costs, how long it takes |
+  | 59 | A report of a run in Markdown, ready for the pull request |
+  | 60 | A window for the run: every task, its state, cost, check and diff, with its buttons |
+
 - **61 to 70, teams:** share a workspace live as read-only, hand a pane to a teammate, a shared flows library per repo, comments on panes and runs.
 - **71 to 80, runs in the cloud:** `jmux test --cloud` on hosted Mac and Linux machines, a run history with video of every flow, flaky step detection, run only the flows a diff touches.
 - **81 to 90, the catalog:** signed plugins, themes, runner packs and flow packs for common apps, installed with one command.
