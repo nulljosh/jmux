@@ -17,7 +17,7 @@ export JMUX_SECURITY="$DIR/security"
 export JMUX_RUNS="$DIR/runs"   # the history of test runs, also for the hidden jmux that jmux test starts
 export JMUX_CRASH_DIR="$DIR/crashes"; mkdir -p "$DIR/crashes"   # simulator crash reports land here, not in ~/Library
 printf '#!/bin/sh\necho "  153600"\n' > "$DIR/ps"; chmod +x "$DIR/ps"; export JMUX_PS="$DIR/ps"   # sim perf's memory reads: 150 MB
-printf '#!/bin/sh\necho "fake-claude $*"\n' > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
+printf '#!/bin/sh\necho "$*" >> "%s/claude-started"\necho "fake-claude $*"\n' "$DIR" > "$DIR/fake-claude"; chmod +x "$DIR/fake-claude"
 printf 'Host devbox\n  HostName 10.0.0.5\nHost *.corp\n  User me\nHost a b\n' > "$DIR/ssh_config"
 cat > "$DIR/fake-ssh" <<FAKE
 #!/bin/sh

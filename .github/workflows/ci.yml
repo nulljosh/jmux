@@ -31,6 +31,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: app}
       - run: tar -xzf app.tgz
+      # These Macs have an 80-letter name, and it's in the prompt: it wraps, and bash redraws over what a check reads.
+      - run: printf '%s\n' "PS1='\\W \\\$ '" >> ~/.bash_profile
       - env: {JMUX_SLOW: "2"}
         run: ./qa.sh "$RUNNER_TEMP/shots" "${{ matrix.file }}"  # the runner's $SHELL is bash: this covers bash
       - if: failure()
