@@ -8,6 +8,8 @@ let args = CommandLine.arguments
 guard args.count == 3 else { print("usage: book-pdf <page.html> <out.pdf>"); exit(2) }
 let page = URL(fileURLWithPath: args[1]), out = URL(fileURLWithPath: args[2])
 
+var chapters: [String] = []
+
 final class Printer: NSObject, WKNavigationDelegate {
     let paper = NSSize(width: 7 * 72, height: 10 * 72)
     lazy var web = WKWebView(frame: NSRect(x: 0, y: 0, width: 612, height: 792))
@@ -21,7 +23,10 @@ final class Printer: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.save() }
+        web.evaluateJavaScript("[...document.querySelectorAll('section h1')].map(h => h.textContent)") { titles, _ in
+            chapters = titles as? [String] ?? []
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.save() }
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { print("book-pdf: \(error.localizedDescription)"); exit(1) }
@@ -65,14 +70,16 @@ func finish(_ doc: PDFDocument) {
     }
     cg.closePDF()
     let numbered = PDFDocument(data: data as Data)!, root = PDFOutline()
+    let squeeze = { (t: String) in t.filter { !$0.isWhitespace } }   // a PDF's text can lose the spaces in a heading
     for i in 2..<numbered.pageCount {
-        let first = (numbered.page(at: i)!.string ?? "").split(separator: "\n").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-        guard first == "Preface" || first == "Words" || first.range(of: #"^\d+\. "#, options: .regularExpression) != nil else { continue }
+        let first = squeeze((numbered.page(at: i)!.string ?? "").split(separator: "\n").first.map(String.init) ?? "")
+        guard let title = chapters.first(where: { squeeze($0) == first }) else { continue }
         let item = PDFOutline()
-        item.label = first
+        item.label = title
         item.destination = PDFDestination(page: numbered.page(at: i)!, at: NSPoint(x: 0, y: box.maxY))
         root.insertChild(item, at: root.numberOfChildren)
     }
+    guard !chapters.isEmpty, root.numberOfChildren == chapters.count else { print("book-pdf: found \(root.numberOfChildren) of \(chapters.count) chapters"); exit(1) }
     numbered.outlineRoot = root
     guard numbered.write(to: out) else { print("book-pdf: can't write \(out.path)"); exit(1) }
     print("book-pdf: \(out.path), \(numbered.pageCount) pages, \(root.numberOfChildren) in the outline"); exit(0)
