@@ -168,9 +168,9 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 - Agents that see and touch apps: ~~simulator pane~~ (shipped in 18.0.0: see, build, run, open links), ~~taps and typing~~ (19.0.0), ~~by name~~ (20.0.0), ~~Mac apps by name~~ (21.0.0), ~~flows: record, save and replay~~ (22.0.0), ~~visual checks~~ (23.0.0), ~~flows in CI~~ (24.0.0), ~~any language~~ (25.0.0); next: menu items in background apps, checked against a real app once jmux has Accessibility here.
 - ~~Usage-aware scheduling: the Claude plan meter per workspace; pause or queue agents near the limit.~~ Shipped in 11.0.0.
 
-## Roadmap to v1000 (2026-12-12)
+## Roadmap to v1000 (updated 2026-12-17)
 
-jmux is a terminal where agents can see, touch, run and test what they build. Each major release is one feature that ships with headless checks, a landing chapter and green CI. At the current pace (a few majors on a long day) v100 is close; past it the numbers mark eras, not dates.
+jmux is a terminal where agents can see, touch, run and test what they build. Each major release is one feature that ships with headless checks, a landing chapter and green CI. v100 shipped on 2026-12-16. Past it the numbers mark eras, not dates: each era is ten blocks of ten, and the first block of each is written out below before work on it starts.
 
 Rules for the road: every feature has a headless test before it ships; macOS 13 on Intel keeps working as long as Apple allows; local first, cloud optional; the core stays free and open source; no feature that needs a person to babysit it.
 
@@ -206,6 +206,22 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 **The book** is `docs/book/`: a preface, thirteen chapters and a word list. `scripts/book.py` makes `site/book/` from it and fails when a major version isn't in any chapter's `covers:` line; `scripts/book-pdf.swift` prints the PDF.
 
 ### v100 to v1000, eras of a hundred
+
+First, before 101: the first real `jmux ship` (ergot#47, with Joshua's three yeses) and the Apple push key, so the iPhone can give those yeses.
+
+**101 to 200, ship**, in blocks:
+
+- **101 to 110, TestFlight:** archive and sign from a ship, upload with `asc`, wait for processing, add testers, and a flow that runs on the build testers get.
+- **111 to 120, App Store review:** submit from the Ship window, read a rejection, hand it to the agent as an issue, answer the reviewer, resubmit.
+- **121 to 130, release notes and store copy:** written from the diff and the plan, in each store language, checked for length and claims the app can't back up.
+- **131 to 140, staged rollouts:** phased release on the store, crash and hang rates watched from the first day, a pause and a rollback that ask you first.
+- **141 to 150, Mac apps:** the same road for a Mac app: notarize, staple, a GitHub release, the app's own updater, and Sparkle feeds.
+- **151 to 160, web deploys:** Cloudflare, Vercel and Netlify previews per ship, a flow against the preview, promote on your yes.
+- **161 to 170, many apps at once:** one Ship window over every repo, with a queue, a daily digest and a cost per release.
+- **171 to 180, regressions:** a crash after release becomes an issue with a repro flow, and ship starts on it once you say so.
+- **181 to 190, versions and changelogs:** semver from what the diff changed, tags, and a changelog people want to read.
+- **191 to 200, the ship book:** a second book, from issue to App Store, written from real ships.
+
 
 - **100s, ship:** TestFlight and App Store submission, answers to review notes, release notes from the diff, staged rollouts watched for crashes, the same for Mac and web deploys.
 - **200s, organizations:** accounts, roles, audit logs, single sign-on, policies for what agents may touch, shared fleets.
