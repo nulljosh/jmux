@@ -1,4 +1,4 @@
-# jmux loop handoff (2026-12-17)
+# jmux loop handoff (2026-12-17, evening)
 
 ## Where things stand
 
@@ -23,7 +23,8 @@
 ## Waiting on Joshua
 
 - **The Apple push key** for iPhone alerts: the .p8 file and its key ID become the Worker secrets `APNS_KEY` and `APNS_KEY_ID` (see `site/wrangler.toml`). He saves the file on the Mac; it never goes in chat or the repo.
-- **The first real `jmux ship`**: a small issue on a real app, with his three yeses (plan, diff, release). So far it has only run against a stand-in GitHub and agent.
+- **The first real `jmux ship`**: ergot#47 (34 titles end in an ellipsis), with his three yeses (plan, diff, release). So far ship has only run against a stand-in GitHub and agent.
+  It needs v100 running: on 2026-12-17 the iMac's jmux was still 35.1 and in use, and an update relaunches it, so Joshua updates it himself (Settings, Check for Updates). Then, from the ergot folder: `jmux ship 47 --agent "claude --permission-mode acceptEdits"`, so the plan can be written without a prompt nobody answers.
 - **Reddit:** a follow-up to dawedev about `jmux worktree clean` (credited in the guide), posted from his account when he's at Safari.
 - Product Hunt was scheduled for 2026-12-14 (link in `launch/producthunt.md`); not checked since.
 
