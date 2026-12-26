@@ -76,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         state.startPlugins()
         state.startPortScan()
         state.startSchedule()
+        state.startCodexMeter()
         let c = UNUserNotificationCenter.current()
         c.delegate = self
         if !AppState.qa { c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } }
@@ -274,7 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return "hold\t\(PlanMeter.holdAt.map { String(Int($0)) } ?? "off")"
             case "release": return "sent\t\(state.releaseHeld(force: true))"
             case "workspaces": return state.usageByWorkspace
-            case "tick": state.planTick(); return state.usageStatus
+            case "tick": state.planTick(); state.meter.codex = CodexUsage.read(); return state.usageStatus
             default: return state.usageStatus
             }
         case "hooks": // hooks [status|setup|remove] [claude settings path] [codex config path]

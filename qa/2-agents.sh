@@ -417,6 +417,17 @@ printf '{"five_hour":{"used_percentage":61,"resets_at":%s},"seven_day":{"used_pe
 printf 'usage-file = %s\n' "$DIR/usage.json" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
 check "usage-file feeds the meter too" "$($CLI usage tick | head -1 | cut -f1-2)" "^5h	61$"
 printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+# Codex: its limits come from the newest session file, without any setup
+check "no Codex sessions, no Codex meter" "$($CLI usage tick | grep -c '^codex')" "^0$"
+CX="$DIR/codex/sessions/$(date +%Y/%m/%d)"; mkdir -p "$CX" "$DIR/codex/sessions/2025/01/02"
+cx() { printf '{"timestamp":"t","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":%s,"primary":{"used_percent":%s,"window_minutes":300,"resets_at":%s},"secondary":{"used_percent":%s,"window_minutes":10080,"resets_at":%s}}}}\n' "$1" "$2" "$3" "$4" "$5"; }
+cx null 77 $((NOW+60)) 78 $((NOW+60)) > "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"; touch -t 202501020000 "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"
+{ cx null 11 $R5 12 $R7; cx '"codex"' 41.6 $R5 63 $R7; cx '"codex_other"' 99 $R5 99 $R7; echo '{"type":"response_item","payload":{"text":"no \"rate_limits\" here"}}'; } > "$CX/rollout-new.jsonl"
+check "Codex's limits are the plan's last ones in its newest session" "$($CLI usage tick | grep '^codex' | tr '\t\n' '  ')" "^codex-5h 42 $R5 codex-7d 63 $R7 $"
+check "...next to Claude's" "$($CLI usage | head -1 | cut -f1-2)" "^5h	61$"
+$CLI snapshot "$SHOTS/plan-meter-codex.png" >/dev/null
+cx null 88 $((NOW-9000)) 90 $((NOW-60)) > "$CX/rollout-new.jsonl"
+check "...and gone once every window has started again" "$($CLI usage tick | grep -c '^codex')" "^0$"
 for w in plan-a plan-b; do $CLI select "$(wsof $w)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
 
 # 12.0: the session vault: every Claude Code session, searchable; resume, fork, or fork from any prompt
