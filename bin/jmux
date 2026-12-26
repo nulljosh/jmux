@@ -1231,7 +1231,7 @@ EOF_S
     o=$(req cost "$w" "$by") || exit 1
     case "$o" in error*) echo "$o" >&2; exit 1 ;; esac
     printf '%s\n' "$o" | awk -F'\t' -v say="$say" 'NR==1 { printf "$%s %s, at API prices. On a Claude plan this is not a bill.\n", $1, say; next } { printf "%9s  %-28s %s\n", "$" $1, $2, $3 }' ;;
-  usage)   req usage "${1:-}" "${2:-}" ;;   # jmux usage [hold N|off|default] | release | workspaces: the Claude plan meter
+  usage)   req usage "${1:-}" "${2:-}" ;;   # jmux usage [hold N|off|default] | release | workspaces: the Claude and Codex plan meters
   broadcast) req broadcast "${1:-toggle}" "${2:-$JMUX_PANE_ID}" ;;   # jmux broadcast [on|off|toggle|status] [ws]
   swap)    req swap-pane "$JMUX_PANE_ID" "${1:-next}" ;;              # jmux swap [prev]: trade places with the next pane
   break)   req break-pane "${1:-$JMUX_PANE_ID}" ;;                     # jmux break: this pane into a workspace of its own
