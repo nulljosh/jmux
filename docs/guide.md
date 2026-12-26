@@ -291,6 +291,7 @@ tasks-agent = claude --permission-mode acceptEdits   # what each task runs, with
 tasks-budget = 2             # dollars one task may spend before it stops and asks (tasks-total for the run)
 tasks-then = claude --model opus   # who gets a task whose check keeps failing
 usage-file = ~/.claude/usage.json  # or read the plan meter from a file your own status line saves
+codex-home = ~/work/codex          # where Codex lives, if your shell profile sets CODEX_HOME
 font-family = Maple Mono NF  # a Nerd Font, for powerline prompts like starship
 font-size = 14
 ```
