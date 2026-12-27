@@ -2,7 +2,8 @@
 
 ## Where things stand
 
-- **100.0.0 is the public version.** Every major from 36 to 100 is released on GitHub, signed with Developer ID, notarized and stapled, with x86_64 and arm64 in one app. The site and the book (jmux.jaybulb.com/book, 13 chapters and a PDF) say 100.
+- **100.1.0 is the public version** (2026-12-26): Codex's limits in the plan meter. What's New (branch `whats-new`, paused) was planned as 100.1.0, so it now ships as 100.2.0.
+- Every major from 36 to 100 is released on GitHub, signed with Developer ID, notarized and stapled, with x86_64 and arm64 in one app. The site and the book (jmux.jaybulb.com/book, 13 chapters and a PDF) say 100.
 - What each version added is in `versions.md`. What comes next is in `../roadmap.md`, under "v100 to v1000".
 - Main and every release passed all 1,000 checks on GitHub (nine QA files, one Mac each).
 
