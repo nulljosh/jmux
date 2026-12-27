@@ -31,7 +31,7 @@ A
 trap '$CLI quit >/dev/null 2>&1; kill $PID 2>/dev/null; wait $PID 2>/dev/null; rm -rf "$H"' EXIT
 i=0; until $CLI ping 2>/dev/null | grep -q pong || [ $i -gt 60 ]; do sleep 0.1; i=$((i+1)); done
 pane() { printf 'panes\n' | nc -U "$JMUX_SOCKET" | head -1; }
-printf 'qa-size\t780\t410\n' | nc -U "$JMUX_SOCKET" >/dev/null   # small, so the meter is easy to read on the page
+printf 'qa-size\t780\t480\n' | nc -U "$JMUX_SOCKET" >/dev/null   # small, so the meter is easy to read on the page
 $CLI rename "invoices" >/dev/null; A=$(pane)
 $CLI send "cd ~/code/acme-api\n" >/dev/null; sleep 0.8; $CLI send "sh ~/agent.sh\n" >/dev/null
 $CLI new "$H/code/acme-web" "checkout" --cmd clear >/dev/null; B=$(pane)
@@ -43,6 +43,10 @@ use() { # pane, session, its spend, 5h %, 7d %
 }
 use "$A" a 0 20 38; use "$B" b 0 20 38
 use "$A" a 3.8 58 41; use "$B" b 1.9 77 43
+CX="$H/codex/sessions/$(date +%Y/%m/%d)"; mkdir -p "$CX"   # Codex's half comes from its session files
+printf '{"timestamp":"%s","type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","primary":{"used_percent":34,"window_minutes":300,"resets_at":%s},"secondary":{"used_percent":52,"window_minutes":10080,"resets_at":%s}}}}\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" $((NOW + 9000)) $((NOW + 200000)) > "$CX/rollout-demo.jsonl"
+$CLI usage tick >/dev/null
 $CLI agent working "$A" >/dev/null; $CLI status "Updating the API docs" "$A" >/dev/null
 $CLI agent working "$B" >/dev/null; $CLI status "Fixing the coupon field" "$B" >/dev/null
 $CLI agent idle "$C" >/dev/null

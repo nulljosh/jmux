@@ -43,7 +43,7 @@
       <video class="hero-vid" muted loop playsinline preload="none" aria-hidden="true"></video>
       <script>(()=>{const v=document.querySelector('.hero-vid');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;v.addEventListener('playing',()=>v.classList.add('on'),{once:true});v.src=matchMedia('(max-width:734px)').matches?'img/hero-phone.mp4':'img/hero.mp4';v.play().catch(()=>{})})()</script>
       <div class="term-cta">
-        <a class="news" href="https://github.com/nulljosh/jmux/blob/main/docs/dev/versions.md">New in jmux 100.1: Codex&rsquo;s limits in the plan meter <span aria-hidden="true">›</span></a>
+        <a class="news" href="#plan">New in jmux 100.1: Codex&rsquo;s limits in the plan meter <span aria-hidden="true">›</span></a>
         <p><span class="tp">acme-api</span> <span class="ta">❯</span> <span class="typed">get jmux</span><span class="cur" aria-hidden="true"></span></p>
         <div class="term-btns">
           <a class="tb" href="https://github.com/nulljosh/jmux/releases/latest/download/jmux.zip">Download for Mac</a>
@@ -71,9 +71,9 @@
     <div class="wrap">
       <p class="label reveal">Plan meter</p>
       <h2 class="reveal">Know what&rsquo;s left.</h2>
-      <p class="intro reveal">Your Claude plan&rsquo;s 5-hour and weekly limits, live in the sidebar, with the workspaces that used the most. Near the limit, jmux holds new prompts and sends them itself after the reset.</p>
+      <p class="intro reveal">Claude&rsquo;s and Codex&rsquo;s 5-hour and weekly limits, live in the sidebar, with the workspaces that used the most of your Claude plan. Near Claude&rsquo;s limit, jmux holds new prompts and sends them itself after the reset.</p>
       <div class="shot mid reveal">
-        <img src="img/plan.png" width="1560" height="820" alt="jmux with three workspaces in the sidebar and the plan meter below them: the 5-hour limit is 77 percent used, in orange, the weekly limit 43 percent, and the invoices and checkout workspaces are named as the biggest users" loading="lazy">
+        <img src="img/plan.png?v=100.1" width="1560" height="960" alt="jmux with three workspaces in the sidebar and the plan meter below them: Claude&rsquo;s 5-hour limit is 77 percent used, in orange, and its weekly limit 43 percent, with the invoices and checkout workspaces named as the biggest users; under it, Codex&rsquo;s limits are at 34 and 52 percent" loading="lazy">
       </div>
     </div>
   </section>
