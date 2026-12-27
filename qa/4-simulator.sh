@@ -175,6 +175,8 @@ while IFS= read -r l; do
     echo 'ok [{"name":"Notes","bundle":"com.apple.Notes","pid":501,"front":false,"hidden":true},{"name":"TextEdit","bundle":"com.apple.TextEdit","pid":502,"front":true,"hidden":false},{"name":"System Settings","bundle":"com.apple.systempreferences","pid":503,"front":false,"hidden":false},{"name":"jmux","bundle":"com.jaybulb.jmux","pid":504,"front":false,"hidden":false},{"name":"Clock Bar","bundle":"com.example.clockbar","pid":505,"front":false,"hidden":false,"menubar":true}]'
   elif [ "$l" = trusted ]; then
     if [ -f "$Q/UNTRUSTED" ]; then echo "ok no"; else echo "ok yes"; fi
+  elif [ "$l" = screen ]; then
+    if [ -f "$Q/NOSCREEN" ]; then echo "error screen"; else echo ok; fi
   elif [ -f "$Q/UNTRUSTED" ]; then echo "error untrusted"
   else case "$l" in
     "ui 502 menus") echo 'ok [{"role":"MenuBar","label":"","value":"","id":"","frame":[0,0,1440,24],"depth":0},{"role":"MenuBarItem","label":"File","value":"","id":"","frame":[60,0,40,24],"depth":1}]' ;;
@@ -224,7 +226,8 @@ check "an app with no windows" "$($CLI mac ui Notes)" '^error: Notes has no wind
 check "a menu bar app isn't listed, but answers to its name" "$($CLI mac apps | grep -c Clock)|$($CLI mac ui clock bar)|$(ax)" '^0|error: Clock Bar has no windows open|ui 505,$'
 check "mac shot takes a picture of the app's window" "$($CLI mac shot TextEdit "$DIR/te.png")|$(cat "$DIR/te.png")" "^$DIR/te.png|png$"
 touch "$DIR/NOSCREEN"
-check "...and says which permission it needs" "$($CLI mac shot TextEdit "$DIR/te2.png")" '^error: a picture needs Screen Recording access: turn on jmux in System Settings > Privacy & Security > Screen Recording$'
+check "...and says which permission it needs" "$($CLI mac shot TextEdit "$DIR/te2.png")" '^error: a picture needs Screen Recording access: run jmux mac allow$'
+check "...and mac allow asks for it, even with Accessibility on" "$($CLI mac allow)" '^Turn on jmux in System Settings > Privacy & Security > Screen Recording, then try again'
 rm -f "$DIR/NOSCREEN"; touch "$DIR/UNTRUSTED"; AS=$(wc -l < "$DIR/ax-starts.log")
 check "without Accessibility access it says how to get it" "$($CLI mac click TextEdit Save)" '^error: jmux needs Accessibility access to use your Mac apps: run jmux mac allow$'
 check "...mac allow says where" "$($CLI mac allow)" '^Turn on jmux in System Settings > Privacy & Security > Accessibility, then try again'

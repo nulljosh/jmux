@@ -238,6 +238,8 @@ func handle(_ line: String) -> String {
         }
         return "ok " + json(list)
     }
+    // "error", so jmux starts a new helper next time: one that's already running may not see a new grant.
+    if cmd == "screen" { return CGPreflightScreenCaptureAccess() ? "ok" : "error screen" }
     if cmd == "trusted" { return AXIsProcessTrusted() ? "ok yes" : "ok no" }
     guard AXIsProcessTrusted() else { return "error untrusted" }
     // Tabs and newlines arrive as the unit and record separators, so a command stays one line.

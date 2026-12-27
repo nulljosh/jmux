@@ -32,7 +32,7 @@ enum Mac {
     ]
 
     static let untrusted = "jmux needs Accessibility access to use your Mac apps: run jmux mac allow"
-    static let noScreen = "a picture needs Screen Recording access: turn on jmux in System Settings > Privacy & Security > Screen Recording"
+    static let noScreen = "a picture needs Screen Recording access: run jmux mac allow"
 
     /// jmux-ax's `apps` reply as apps.
     static func apps(_ reply: String) -> [MacApp]? {
@@ -326,13 +326,19 @@ extension AppDelegate {
             reply(st.macLog.isEmpty ? "nothing yet" : st.macLog.suffix(50).joined(separator: "\n"))
         case "allow":
             st.macCall(["trusted"]) { r in
-                if case .success(let y) = r, y == "ok yes" { return reply("jmux can use your Mac apps.") }
-                if ProcessInfo.processInfo.environment["JMUX_QA"] == nil {
-                    // Adds jmux to the list (switched off), then opens it there.
-                    _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                let access = (try? r.get()) == "ok yes"
+                st.macCall(["screen"]) { s in
+                    let screen = (try? s.get()) != nil
+                    if access && screen { return reply("jmux can use your Mac apps.") }
+                    if ProcessInfo.processInfo.environment["JMUX_QA"] == nil {
+                        // Each request adds jmux to that list (switched off); then open the first one still missing it.
+                        if !access { _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
+                        if !screen { _ = CGRequestScreenCaptureAccess() }
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + (access ? "ScreenCapture" : "Accessibility"))!)
+                    }
+                    let missing = [access ? nil : "Accessibility", screen ? nil : "Screen Recording"].compactMap { $0 }.joined(separator: " and ")
+                    reply("Turn on jmux in System Settings > Privacy & Security > \(missing), then try again" + ". If it's on already, remove it with the minus button and run jmux mac allow again.")
                 }
-                reply("Turn on jmux in System Settings > Privacy & Security > Accessibility, then try again (if it's on already, switch it off and on). For jmux mac shot, Screen Recording too.")
             }
         default:
             reply("error: mac apps | ui <app> [--menus] [--json] | click <app> <label> | fill <app> <label> <text> | type <app> <text> | key <app> <key> | menu <app> <path> | wait <app> <label> [--timeout N] [--gone] | shot <app> [file] | match <app> <file.png> | log | allow")

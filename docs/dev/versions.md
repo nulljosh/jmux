@@ -190,3 +190,4 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 99 | The merge, and your release command on exactly what was merged |
 | 100 | The Ship window: the whole way, in seven steps, and the book about jmux |
 | 100.1 | Codex's limits in the plan meter, under Claude's; a home folder that is a git repo is never pictured |
+| 100.1.1 | `jmux mac allow` asks for Screen Recording as well as Accessibility |

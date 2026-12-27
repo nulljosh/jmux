@@ -1385,7 +1385,7 @@ jmux — vertical-tab terminal for agents (macOS 13+)
   jmux test flows --devices "iPhone SE, iPad" --appearance light,dark --text default,large
                                every flow on every setup, then a contact sheet of the screens
   jmux flow save login.flow    the sim and mac steps this pane ran, as a flow; Record in the simulator pane makes one from your taps
-  jmux mac apps                the Mac apps that are running; jmux mac allow turns on Accessibility for jmux
+  jmux mac apps                the Mac apps that are running; jmux mac allow asks for Accessibility and Screen Recording
   jmux mac ui <app>            what's in its windows: each element's role, label and frame (--menus for the menu bar)
   jmux mac click <app> "Save"  press a button, tick a box or pick a row by name; also fill, type, key cmd+s, wait
   jmux mac menu <app> "File > Export…"   choose a menu item; jmux mac shot <app> takes a picture; jmux mac log
