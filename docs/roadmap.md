@@ -205,6 +205,17 @@ Rules for the road: every feature has a headless test before it ships; macOS 13 
 
 **The book** is `docs/book/`: a preface, thirteen chapters and a word list. `scripts/book.py` makes `site/book/` from it and fails when a major version isn't in any chapter's `covers:` line; `scripts/book-pdf.swift` prints the PDF.
 
+### 100.1.0, What's New (branch `whats-new`, paused 2026-12-26)
+
+The panel is built: it opens when a check finds an update, once after an update, and from the jmux menu. Left to do:
+
+- [ ] QA: the seven What's New checks passed. Four `restore:` checks in `qa/1-terminal.sh` (name, selected, 3 panes, fractions) failed in the one full pass; the old v100 build passed that section twice. Rerun, and find out whether it's a flake or this branch. Then `qa/9-ship.sh`.
+- [ ] The Mac Mini has no Metal compiler, so `./build.sh` fails there: `xcodebuild -downloadComponent MetalToolchain`. Test builds worked with a copy of SwiftTerm whose `Shaders.metal` is `.copy` instead of `.process`.
+- [ ] `scripts/bump.py 100.1.0`, then the landing page (pill, check count, footer) and versions.md.
+- [ ] Pull request, green CI, merge, `scripts/release.sh`, write real release notes (the panel shows them), deploy the site with the new privacy line.
+- [ ] App Store: Joshua asked to submit. `asc apps list` showed no jmux app on 2026-12-26. The Mac app runs shells and isn't sandboxed, so the iPhone app in `ios/` is the likely one; it needs a store record first.
+- [ ] `/save` after it ships.
+
 ### v100 to v1000, eras of a hundred
 
 First, before 101: the first real `jmux ship` (ergot#47, with Joshua's three yeses) and the Apple push key, so the iPhone can give those yeses.

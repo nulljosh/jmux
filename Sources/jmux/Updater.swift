@@ -5,21 +5,23 @@ import SwiftUI
 @MainActor
 final class Updater: ObservableObject {
     static let shared = Updater()
-    static let repo = "nulljosh/jmux"
+    nonisolated static let repo = "nulljosh/jmux"
 
     enum Status: Equatable {
         case idle, checking, upToDate, available(String), installing, failed(String)
     }
 
     @Published var status: Status = .idle
-    private var zipURL: URL?
+    /// The release an update would install, and the notes What's New shows.
+    @Published private(set) var next: Release?
+    @Published private(set) var notes: [Release] = []
 
-    static var current: String {
+    nonisolated static var current: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
     /// "4.10.0" > "4.9.2"
-    static func isNewer(_ a: String, than b: String) -> Bool {
+    nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
         let p = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "v")).split(separator: ".").map { Int($0) ?? 0 } }
         let x = p(a), y = p(b)
         for i in 0..<max(x.count, y.count) {
@@ -29,21 +31,19 @@ final class Updater: ObservableObject {
         return false
     }
 
+    /// Looks for a newer release. When there is one, What's New opens with everything since this version.
     func check() {
         status = .checking
         Task {
             do {
-                var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest")!)
-                req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-                let (data, _) = try await URLSession.shared.data(for: req)
-                guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let tag = json["tag_name"] as? String else { throw Fail("No release found") }
-                let assets = json["assets"] as? [[String: Any]] ?? []
-                let zip = assets.first { ($0["name"] as? String) == "jmux.zip" }?["browser_download_url"] as? String
-                if Self.isNewer(tag, than: Self.current), let z = zip, let u = URL(string: z) {
-                    zipURL = u
-                    status = .available(tag.trimmingCharacters(in: CharacterSet(charactersIn: "v")))
+                let all = try await Release.fetch()
+                if let r = all.first(where: { $0.zip != nil }), Self.isNewer(r.version, than: Self.current) {
+                    next = r
+                    notes = Release.between(all, after: Self.current, upTo: r.version)
+                    status = .available(r.version)
+                    (NSApp.delegate as? AppDelegate)?.openWhatsNew(key: true)
                 } else {
+                    next = nil
                     status = .upToDate
                 }
             } catch {
@@ -52,8 +52,26 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// The notes of the version that's running, and of the ones skipped since `after`.
+    func loadNotes(after: String?, then: (@MainActor () -> Void)? = nil) {
+        notes = []
+        status = .checking
+        Task {
+            do {
+                let all = try await Release.fetch()
+                guard next == nil else { return }   // a check found an update meanwhile; its notes stay
+                notes = after.map { Release.between(all, after: $0, upTo: Self.current) } ?? all.filter { $0.version == Self.current }
+                status = .idle
+                then?()
+            } catch {
+                // At launch nobody asked, so a missing network isn't an error to show in Settings.
+                status = then == nil ? .failed(error.localizedDescription) : .idle
+            }
+        }
+    }
+
     func install() {
-        guard let url = zipURL else { return }
+        guard let url = next?.zip else { return }
         status = .installing
         Task {
             do {
@@ -114,6 +132,7 @@ struct UpdateSection: View {
             HStack {
                 Text("jmux \(Updater.current)")
                 Spacer()
+                Button("What's New") { NSApp.sendAction(#selector(AppDelegate.showWhatsNew(_:)), to: nil, from: nil) }
                 switch updater.status {
                 case .idle, .upToDate, .failed:
                     Button("Check for Updates") { updater.check() }

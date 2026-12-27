@@ -633,3 +633,26 @@ $CLI agent blocked "$DP" >/dev/null; $CLI reply "$DP" "echo reply-typed" >/dev/n
 check "reply types the answer" "$($CLI read "$DP" --lines 6)" "^reply-typed"
 check "nothing waits after that" "[$($CLI waiting)]" "^\[\]$"
 $CLI select "$($CLI list | grep -n decide | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
+
+# What's New: before an update and once after one
+V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/jmux.app/Contents/Info.plist)
+wn() { i=0; until $CLI whatsnew | grep -q -- "$1" || [ $i -gt 40 ]; do command sleep 0.2; i=$((i+1)); done; $CLI whatsnew; }
+rel() { printf '{"tag_name":"v%s","draft":%s,"prerelease":false,"body":"%s","assets":[{"name":"jmux.zip","browser_download_url":"file:///nowhere.zip"}]}' "$1" "${3:-false}" "$2"; }
+check "a first launch has nothing new to say" "$($CLI whatsnew | cut -f1)|$(cat "$DIR/seen-version")" "^closed|$V$"
+{ printf '['; rel 0.9.0 'Old.'; printf ','; rel "$V" 'This one.\r\n\r\n- **Bold** and `code`\r\n<!-- hidden -->'; printf ','; rel 9998.0.0 'Skipped.'; printf ','; rel 9999.1.0 '## New\n- One\n- Two [link](https://jmux.jaybulb.com)'; printf ','; rel 9999.2.0 'Not out yet.' true; printf ']'; } > "$DIR/releases.json"
+$CLI whatsnew check >/dev/null
+check "a found update shows every version it brings, and no draft" "$(wn '9999.1.0:')" "^open	9999.1.0	9999.1.0:3,9998.0.0:1$"
+sleep 0.5; $CLI snapshot "$SHOTS/whats-new-update.png" whatsnew >/dev/null
+$CLI whatsnew close >/dev/null
+relaunch() { $CLI quit >/dev/null 2>&1; wait $PID 2>/dev/null; launch; }
+echo 0.1.0 > "$DIR/seen-version"; relaunch
+check "after an update it opens by itself, with what was skipped" "$(wn '^open')|$(cat "$DIR/seen-version")" "^open	-	$V:2,0.9.0:1|$V$"
+sleep 0.5; $CLI snapshot "$SHOTS/whats-new.png" whatsnew >/dev/null
+check "...and it draws" "$(test -s "$SHOTS/whats-new.png" && echo yes)" "^yes$"
+relaunch; sleep 1
+check "...only once" "$($CLI whatsnew | cut -f1)" "^closed$"
+$CLI whatsnew show >/dev/null
+check "the menu brings this version's notes back" "$(wn "$V:")" "^open	-	$V:2$"
+$CLI whatsnew close >/dev/null
+mv "$DIR/releases.json" "$DIR/releases.off"; echo 0.1.0 > "$DIR/seen-version"; relaunch; sleep 1
+check "without a network it keeps quiet and asks next time" "$($CLI whatsnew | cut -f1)|$(cat "$DIR/seen-version")" "^closed|0.1.0$"

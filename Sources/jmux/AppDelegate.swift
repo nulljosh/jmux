@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var runsWindow: NSWindow?
     var packsWindow: NSWindow?
     var shipsWindow: NSWindow?
+    var whatsNewWindow: NSWindow?
     var fleetWindow: FleetPaneWindowController?
     lazy var settings = SettingsWindowController { [weak self] in self?.state.reloadConfig(); Keybinds.apply(to: NSApp.mainMenu) }
 
@@ -22,7 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if ProcessInfo.processInfo.environment["JMUX_QA"] != nil {
             window.window?.setFrameOrigin(NSPoint(x: -4000, y: -4000)); window.window?.orderBack(nil)
         } else { window.showWindow(nil) }
+        let returning = FileManager.default.fileExists(atPath: state.sessionURL.path)
         state.restore()
+        MainActor.assumeIsolated { whatsNewAfterUpdate(returning: returning) }
         state.applyQuickHotKey()
         state.planTick()
         state.simResume()
@@ -118,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let arg = { (i: Int) -> String? in f.count > i ? f[i] : nil }
         switch f.first ?? "" {
         case "ping": return "pong"
+        case "whatsnew" where AppState.qa: return MainActor.assumeIsolated { whatsNewCommand(arg(1) ?? "") }
         case "remote": // QA: the listener's port and pairing link, or "off"
             if arg(1) == "new-key" { RemoteServer.shared.resetPairing() }
             let r = RemoteServer.shared
@@ -598,6 +602,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if arg(2) == "runs", AppState.qa { showRuns(nil); target = runsWindow }
             if arg(2) == "ships", AppState.qa { showShips(nil); target = shipsWindow }
             if arg(2) == "packs", AppState.qa { showPacks(nil); target = packsWindow }
+            if arg(2) == "whatsnew", AppState.qa { target = whatsNewWindow }
             guard let path = arg(1), let w = target else { return "error" }
             w.contentView?.subviews.forEach { $0.needsDisplay = true }
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
@@ -816,6 +821,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         sub("jmux", [
             item("About jmux", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("What's New", #selector(showWhatsNew(_:))),
             .separator(),
             item("Settings…", #selector(showSettings(_:)), ","),
             .separator(),

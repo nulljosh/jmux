@@ -105,7 +105,7 @@ notify-after = 30            # a command that runs this many seconds rings when 
 <p align="center"><img src="site/img/palette.png" width="560" alt="Command palette filtering to Split Right and Split Down"></p>
 
 - **Scriptable.** A CLI over a Unix socket drives workspaces, splits and keystrokes. Silent no-op outside jmux.
-- **Updates itself.** Settings → Check for Updates downloads the latest release, swaps it in and relaunches.
+- **Updates itself.** Settings → Check for Updates shows what the new version brings, then downloads it, swaps it in and relaunches. What's New opens once after an update, and from the jmux menu any time.
 - **Runs what you run.** Claude Code, Codex, Aider, Gemini CLI, a plain build. Reads your Ghostty config. No account, no telemetry.
 
 ## Install
