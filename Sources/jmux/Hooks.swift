@@ -11,7 +11,11 @@ enum Hooks {
         let dir = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] ?? Home.path + "/.claude"
         return dir + "/settings.json"
     }
-    static var codexPath: String { (ProcessInfo.processInfo.environment["CODEX_HOME"] ?? Home.path + "/.codex") + "/config.toml" }
+    /// `codex-home = path`: opened from the Dock, jmux can't see a CODEX_HOME that a shell profile sets.
+    static var codexPath: String {
+        let set = ConfigFile.value("codex-home").flatMap { $0.isEmpty ? nil : ($0 as NSString).expandingTildeInPath }
+        return (set ?? ProcessInfo.processInfo.environment["CODEX_HOME"] ?? Home.path + "/.codex") + "/config.toml"
+    }
 
     /// The CLI path to put in hooks: the ~/.local/bin link when there is one (it survives updates), else the bundle's copy.
     static var cli: String {

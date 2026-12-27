@@ -417,6 +417,29 @@ printf '{"five_hour":{"used_percentage":61,"resets_at":%s},"seven_day":{"used_pe
 printf 'usage-file = %s\n' "$DIR/usage.json" > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null; sleep 0.5
 check "usage-file feeds the meter too" "$($CLI usage tick | head -1 | cut -f1-2)" "^5h	61$"
 printf '' > "$DIR/cfg/jmux/config"; $CLI reload >/dev/null
+# Codex: its limits come from the newest session file, without any setup
+check "no Codex sessions, no Codex meter" "$($CLI usage tick | grep -c '^codex')" "^0$"
+CX="$DIR/codex/sessions/$(date +%Y/%m/%d)"; mkdir -p "$CX" "$DIR/codex/sessions/2025/01/02"
+cx() { printf '{"timestamp":"'"${TS:-$(date -u +%Y-%m-%dT%H:%M:%S.000Z)}"'","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":%s,"primary":{"used_percent":%s,"window_minutes":300,"resets_at":%s},"secondary":{"used_percent":%s,"window_minutes":10080,"resets_at":%s}}}}\n' "$1" "$2" "$3" "$4" "$5"; }
+cx null 77 $((NOW+60)) 78 $((NOW+60)) > "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"; touch -t 202501020000 "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"
+{ cx null 11 $R5 12 $R7; cx '"codex"' 41.6 $R5 63 $R7; cx '"codex_other"' 99 $R5 99 $R7; echo '{"type":"response_item","payload":{"text":"no \"rate_limits\" here"}}'; } > "$CX/rollout-new.jsonl"
+check "Codex's limits are the plan's last ones in its newest session" "$($CLI usage tick | grep '^codex' | tr '\t\n' '  ')" "^codex-5h 42 $R5 codex-7d 63 $R7 $"
+check "...next to Claude's" "$($CLI usage | head -1 | cut -f1-2)" "^5h	61$"
+$CLI snapshot "$SHOTS/plan-meter-codex.png" >/dev/null
+cxm() { $CLI usage tick | grep '^codex' | cut -f1,2 | tr '\t\n' '  '; }
+python3 -c 'print("{\"type\":\"response_item\",\"payload\":\"" + "x" * 1300000 + "\"}")' >> "$CX/rollout-new.jsonl"
+check "...found behind a reply of over a megabyte" "$(cxm)" "^codex-5h 42 codex-7d 63 $"
+{ TS=$(date -u -v-3H +%Y-%m-%dT%H:%M:%S.000Z) cx null 30 $R5 31 $R7; echo '{"type":"event_msg","payload":{"type":"user_message"}}'; } > "$CX/rollout-idle.jsonl"; touch -t "$(date -v+1M +%Y%m%d%H%M)" "$CX/rollout-idle.jsonl"
+check "...typing into an idle session doesn't bring back its old limits" "$(cxm)" "^codex-5h 42 codex-7d 63 $"
+for d in 1 2 3 4 5 6 7 8 9; do mkdir -p "$DIR/codex/sessions/2025/02/0$d"; done
+TS=$(date -u -v+1S +%Y-%m-%dT%H:%M:%S.000Z) cx null 51 $R5 64 $R7 >> "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"; touch -t "$(date -v+1M +%Y%m%d%H%M)" "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"
+check "...a session resumed after weeks counts, in the folder of the day it began" "$(cxm)" "^codex-5h 51 codex-7d 64 $"
+mkdir -p "$DIR/codex2/sessions/2025/01/02"; cx null 7 $R5 8 $R7 > "$DIR/codex2/sessions/2025/01/02/rollout-b.jsonl"
+printf 'codex-home = %s\n' "$DIR/codex2" > "$DIR/cfg/jmux/config"
+check "...codex-home says where Codex lives" "$(cxm)" "^codex-5h 7 codex-7d 8 $"
+unset TS; printf '' > "$DIR/cfg/jmux/config"; rm "$CX/rollout-idle.jsonl" "$DIR/codex/sessions/2025/01/02/rollout-old.jsonl"
+cx null 88 $((NOW-9000)) 90 $((NOW-60)) > "$CX/rollout-new.jsonl"
+check "...and gone once every window has started again" "$($CLI usage tick | grep -c '^codex')" "^0$"
 for w in plan-a plan-b; do $CLI select "$(wsof $w)" >/dev/null; $CLI key w cmd,shift >/dev/null; sleep 0.3; done
 
 # 12.0: the session vault: every Claude Code session, searchable; resume, fork, or fork from any prompt

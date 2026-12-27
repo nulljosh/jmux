@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// 11.0: the Claude plan meter.
+/// 11.0: the plan meter. Claude's half is here, Codex's in CodexUsage.swift.
 ///
 /// Claude Code's status line knows how much of the plan's 5-hour and weekly limits is used. `jmux statusline`
 /// passes that to jmux, which shows it at the foot of the sidebar, splits each rise in the 5-hour meter between
@@ -16,6 +16,8 @@ final class PlanMeter: ObservableObject {
 
     @Published var five: Window?
     @Published var seven: Window?
+    /// Codex's own limits, read from its session files (CodexUsage.swift).
+    @Published var codex: [CodexUsage.Limit] = []
     var updated: Date?
     /// Spend from Claude sessions outside jmux: it takes its share of a rise, so workspaces aren't blamed for it.
     static let outside = UUID()
@@ -31,7 +33,7 @@ final class PlanMeter: ObservableObject {
     private let started = Date()
     private var fileStamp: Date?
 
-    var hasData: Bool { five != nil || seven != nil }
+    var hasClaude: Bool { five != nil || seven != nil }
 
     /// `usage-hold = N` holds new prompts once either window reaches N percent (95 by default); `off` never holds.
     static var holdAt: Double? {
@@ -226,6 +228,7 @@ extension AppState {
         if lines.isEmpty { lines.append("none\tnot reported yet: jmux hooks setup adds jmux statusline") }
         lines.append("hold\t\(PlanMeter.holdAt.map { String(Int($0)) } ?? "off")")
         lines.append("held\t\(heldPanes.count)")
+        for l in meter.codex { lines.append("codex-\(l.id)\t\(Int(l.window.now.rounded()))\t\(l.window.resets.map { String(Int($0.timeIntervalSince1970)) } ?? "")") }
         return lines.joined(separator: "\n")
     }
 
@@ -244,11 +247,12 @@ struct PlanMeterView: View {
     @ObservedObject var meter: PlanMeter
 
     var body: some View {
-        if meter.hasData {
+        if meter.hasClaude || !meter.codex.isEmpty {
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 VStack(alignment: .leading, spacing: 6) {
-                    if let f = meter.five { bar("5h", f, note: "Resets \(PlanMeter.until(f.resets))") }
-                    if let s = meter.seven { bar("7d", s, note: "Resets \(PlanMeter.until(s.resets))") }
+                    if meter.hasClaude, !meter.codex.isEmpty { heading("Claude") }
+                    if let f = meter.five { bar("5h", f, plan: "Claude") }
+                    if let s = meter.seven { bar("7d", s, plan: "Claude") }
                     if !top.isEmpty {
                         Text(top).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                             .help("This 5-hour window, split by what each workspace's agents spent")
@@ -261,6 +265,10 @@ struct PlanMeterView: View {
                         }
                         .font(.system(size: 10.5, weight: .medium))
                         .help("jmux sends them by itself when the plan resets. Send one again to go now.")
+                    }
+                    if !meter.codex.isEmpty {
+                        heading("Codex").padding(.top, meter.hasClaude ? 4 : 0)
+                        ForEach(meter.codex) { bar($0.id, $0.window, plan: "Codex") }
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
@@ -284,7 +292,11 @@ struct PlanMeterView: View {
         return .accentColor
     }
 
-    private func bar(_ label: String, _ w: PlanMeter.Window, note: String) -> some View {
+    private func heading(_ s: String) -> some View {
+        Text(s).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
+    }
+
+    private func bar(_ label: String, _ w: PlanMeter.Window, plan: String) -> some View {
         let v = w.now
         return HStack(spacing: 8) {
             Text(label).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(.secondary).frame(width: 18, alignment: .leading)
@@ -299,6 +311,6 @@ struct PlanMeterView: View {
                 .foregroundStyle(v >= (PlanMeter.holdAt ?? 100) ? Color.red : Color.primary.opacity(0.8))
                 .frame(width: 32, alignment: .trailing)
         }
-        .help("\(label == "5h" ? "5-hour" : "Weekly") plan use · \(note.lowercased())")
+        .help("\(plan)'s \(label == "5h" ? "5-hour" : label == "7d" ? "weekly" : label) limit · resets \(PlanMeter.until(w.resets))")
     }
 }

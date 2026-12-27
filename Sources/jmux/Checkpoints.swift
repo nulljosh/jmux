@@ -11,7 +11,7 @@ enum Checkpoints {
     static let queue = DispatchQueue(label: "jmux.checkpoints", qos: .userInitiated)
 
     @discardableResult
-    static func git(_ dir: String, _ args: [String], index: String? = nil, input: Data? = nil) -> (ok: Bool, out: String) {
+    static func git(_ dir: String, _ args: [String], index: String? = nil, input: Data? = nil, limit: Double? = nil) -> (ok: Bool, out: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         p.arguments = ["-C", dir, "-c", "core.hooksPath=/dev/null"] + args
@@ -24,6 +24,9 @@ enum Checkpoints {
         p.standardOutput = out; p.standardError = FileHandle.nullDevice
         p.standardInput = input == nil ? FileHandle.nullDevice : inp
         guard (try? p.run()) != nil else { return (false, "") }
+        let stop = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        if let limit { DispatchQueue.global().asyncAfter(deadline: .now() + limit, execute: stop) }
+        defer { stop.cancel() }
         if let input { DispatchQueue.global().async { try? inp.fileHandleForWriting.write(contentsOf: input); try? inp.fileHandleForWriting.close() } }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
@@ -33,18 +36,32 @@ enum Checkpoints {
     static func root(_ dir: String) -> String? {
         let r = git(dir, ["rev-parse", "--show-toplevel"])
         let s = r.out.trimmingCharacters(in: .newlines)
-        return r.ok && !s.isEmpty ? s : nil
+        return r.ok && !s.isEmpty && !holdsHome(s) ? s : nil
     }
 
+    /// A home folder that is itself a git repo (dotfiles kept that way) is never pictured: `git add` would
+    /// copy everything you own into .git, keys included, and hold up every prompt while it did.
+    static func holdsHome(_ root: String) -> Bool {
+        let real = { (p: String) in URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
+        let home = real(ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()), r = real(root)
+        return r == "/" || home == r || home.hasPrefix(r + "/")
+    }
+
+    /// Claude Code waits for a turn's picture before it starts, and gives its hook 30 seconds. Undo and review have no limit.
+    static let turnLimit = ProcessInfo.processInfo.environment["JMUX_TURN_LIMIT"].flatMap(Double.init) ?? 20
+    /// A turn whose picture couldn't be taken keeps its place in the list under this mark, so undo never
+    /// reaches past it to the turn before.
+    static let missed = "(no picture) "
+
     /// The working tree as a git tree: tracked and untracked files, ignored ones left out.
-    static func tree(_ root: String) -> String? {
+    static func tree(_ root: String, limit: Double? = nil) -> String? {
         let tmp = NSTemporaryDirectory() + "jmux-index-" + UUID().uuidString
         defer { try? FileManager.default.removeItem(atPath: tmp) }
         // Starting from the real index means only changed files are read again.
         let real = git(root, ["rev-parse", "--git-path", "index"]).out.trimmingCharacters(in: .newlines)
         let path = real.hasPrefix("/") ? real : (root as NSString).appendingPathComponent(real)
         try? FileManager.default.copyItem(atPath: path, toPath: tmp)
-        guard git(root, ["add", "-A", "--", "."], index: tmp).ok else { return nil }
+        guard git(root, ["add", "-A", "--", "."], index: tmp, limit: limit).ok else { return nil }
         let t = git(root, ["write-tree"], index: tmp)
         return t.ok ? t.out.trimmingCharacters(in: .newlines) : nil
     }
@@ -62,8 +79,18 @@ enum Checkpoints {
     }
 
     @discardableResult
-    static func take(_ dir: String, session: String, prompt: String) -> Turn? {
-        guard let root = root(dir), let tree = tree(root) else { return nil }
+    static func take(_ dir: String, session: String, prompt: String, limit: Double? = nil) -> Turn? {
+        guard let root = root(dir) else { return nil }
+        if let tree = tree(root, limit: limit) { return record(root, session: session, tree: tree, prompt: prompt) }
+        if limit != nil {
+            let empty = git(root, ["mktree"], input: Data()).out.trimmingCharacters(in: .newlines)
+            if !empty.isEmpty { record(root, session: session, tree: empty, prompt: missed + prompt) }
+        }
+        return nil
+    }
+
+    @discardableResult
+    private static func record(_ root: String, session: String, tree: String, prompt: String) -> Turn? {
         let old = list(root, session: session)
         let n = (old.last?.n ?? 0) + 1
         let title = prompt.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
@@ -87,6 +114,11 @@ enum Checkpoints {
         let turns = list(root, session: session)
         guard let t = n.map({ n in turns.first { $0.n == n } }) ?? turns.last else {
             return .failure(Failed(message: n == nil ? "no turns saved for this pane yet" : "no turn \(n!)"))
+        }
+        if t.prompt.hasPrefix(missed) {
+            let before = turns.last { $0.n < t.n && !$0.prompt.hasPrefix(missed) }
+            return .failure(Failed(message: "turn \(t.n) has no picture (git took too long or failed), so it can't be undone on its own"
+                + (before.map { "; jmux undo \($0.n) goes back further, to before turn \($0.n)" } ?? "")))
         }
         guard let saved = take(root, session: session, prompt: "before undo of turn \(t.n)") else {
             return .failure(Failed(message: "couldn't save the files as they are now, so nothing was changed"))
@@ -118,8 +150,10 @@ extension AppState {
         let dir = p.cwd, session = p.sessionID
         Checkpoints.queue.async {
             let turn = Checkpoints.list(dir, session: session).last { !$0.prompt.hasPrefix("before undo of turn ") }
-            let diff = turn.flatMap { Checkpoints.diff(dir, since: $0) }
+            let gone = turn?.prompt.hasPrefix(Checkpoints.missed) ?? false
+            let diff = gone ? nil : turn.flatMap { Checkpoints.diff(dir, since: $0) }
             DispatchQueue.main.async {
+                if gone, let turn { return reply("error: turn \(turn.n) has no picture (git took too long or failed)") }
                 guard let turn, let diff else { return reply("error: no turns saved for this pane yet (jmux hooks setup turns them on)") }
                 let page = Review.html(Review.parse(diff), title: ws.displayName + " · turn \(turn.n): " + turn.prompt, empty: "This turn changed no files.")
                 reply(self.showReview(page, in: ws).map { $0.id.uuidString } ?? "error: no workspace")
@@ -139,7 +173,7 @@ extension AppDelegate {
             if ConfigFile.value("checkpoints") == "false" { return reply("off") }
             let prompt = arg(2)
             Checkpoints.queue.async {
-                let t = Checkpoints.take(dir, session: session, prompt: prompt)
+                let t = Checkpoints.take(dir, session: session, prompt: prompt, limit: Checkpoints.turnLimit)
                 DispatchQueue.main.async { reply(t.map { String($0.n) } ?? "none") }
             }
         case "turns":

@@ -12,7 +12,7 @@ export JMUX_APPEARANCE=dark   # light:/dark: themes pick the dark half, whatever
 # The session vault reads Claude Code's sessions from here, never the real ~/.claude, and runs a stand-in claude.
 export CLAUDE_CONFIG_DIR="$DIR/claude" JMUX_CLAUDE="$DIR/fake-claude"
 # Flows read Keychain secrets through a stand-in security: items are files in $DIR/keychain.
-export GEMINI_CLI_HOME="$DIR/gemini" JMUX_DETECT_QUIET=1.5
+export GEMINI_CLI_HOME="$DIR/gemini" CODEX_HOME="$DIR/codex" JMUX_DETECT_QUIET=1.5
 export JMUX_SECURITY="$DIR/security"
 export JMUX_PACK_KEY="$DIR/pack-key" JMUX_PACK_HOST="file://$DIR/host" JMUX_CATALOG="file://$DIR/cat/index.json"   # packs: a key, a GitHub and a catalog of its own
 export JMUX_RUNS="$DIR/runs"   # the history of test runs, also for the hidden jmux that jmux test starts

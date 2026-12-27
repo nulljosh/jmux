@@ -68,6 +68,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     /// TUIs on the right of the main window (SidePanel.swift).
     lazy var sidePanel = SidePanel(file: supportDir.appendingPathComponent("side.json"))
     var planTimer: Timer?
+    var codexTimer: Timer?
     /// Scripts that add badges and actions to rows (Plugins.swift).
     let plugins = PluginHost()
     var pluginTimer: Timer?

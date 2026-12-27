@@ -424,6 +424,23 @@ check "undo again brings it back" "$($CLI undo --pane "$RVW")|$(ls "$RV" | tr '\
 check "undo 1 goes back before the first turn" "$($CLI undo 1 --pane "$RVW" >/dev/null; ls "$RV" | tr '\n' ' ')$(sed -n 2p "$RV/a.txt")" "^a.txt loose.txt new.txt s.txt TWO <b>$"
 check "undo leaves HEAD and the index alone" "$(git -C "$RV" rev-parse HEAD) $(git -C "$RV" diff --cached | cksum)" "^$H0 $I0$"
 check "undo of a turn that isn't there says so" "$($CLI undo 99 --pane "$RVW" 2>&1)" "no turn 99"
+# A home folder that is a git repo is never pictured: it would copy everything into .git and hold up each prompt
+HR="$DIR/homerepo"; mkdir -p "$HR/qa" "$HR/cfg" "$HR/code/app"; git init -q "$HR"; git init -q "$HR/code/app"; git -C "$HR/code/app" -c user.name=qa -c user.email=qa@example.invalid commit -q --allow-empty -m init; echo secret > "$HR/key"; echo x > "$HR/code/app/x.txt"
+( HOME="$HR" JMUX_TURN_LIMIT=2 JMUX_QA_DIR="$HR/qa" JMUX_SOCKET="$HR/qa/jmux.sock" XDG_CONFIG_HOME="$HR/cfg" "$APP" >>"$HR/log" 2>&1 & )
+hr() { JMUX_SOCKET="$HR/qa/jmux.sock" $CLI "$@"; }
+hrpane() { hr list --json | python3 -c "import json,sys; print([w['panes'][0]['id'] for w in json.load(sys.stdin) if w['name']=='$1'][0])"; }
+hrgo() { printf 'turn\t%s\tgo\n' "$(hrpane "$1")" | nc -U "$HR/qa/jmux.sock"; }
+hrturn() { hr new "$1" "$2" >/dev/null; sleep 1; hrgo "$2"; }
+i=0; until hr ping 2>/dev/null | grep -q pong || [ $i -gt 60 ]; do sleep 0.1; i=$((i+1)); done
+check "a home folder that's a git repo is never pictured" "$(hrturn "$HR" athome)|$(git -C "$HR" count-objects | cut -d' ' -f1)" "^none|0$"
+check "...a repo inside it still is" "$(hrturn "$HR/code/app" inapp)" "^1$"
+# A picture that takes too long (a slow git filter here) is given up, and undo never reaches past it to the turn before
+echo kept > "$HR/code/app/x.txt"; git -C "$HR/code/app" config filter.slow.clean 'sleep 7; cat'; echo '*.txt filter=slow' > "$HR/code/app/.gitattributes"
+check "a picture that takes too long is given up" "$(T0=$(date +%s); echo "$(hrgo inapp)|$(($(date +%s) - T0 < 6))")" "^none|1$"
+check "...undo says so instead of undoing the turn before" "$(hr undo --pane "$(hrpane inapp)" 2>&1)|$(cat "$HR/code/app/x.txt")" "turn 2 has no picture.*jmux undo 1 .*|kept$"
+check "...review --last-turn says so too" "$(hr review inapp --last-turn 2>&1)" "turn 2 has no picture"
+check "...and undo itself has no time limit" "$(hr undo 1 --pane "$(hrpane inapp)" 2>&1)|$(cat "$HR/code/app/x.txt")" "turn 1 undone.*|x$"
+hr quit >/dev/null 2>&1
 # Hibernation: an idle agent quits and comes back with its session (38.0)
 $CLI send "sh -c 'trap \"exit 0\" TERM; while :; do sleep 0.2; done' # agent\n" "$RVW" >/dev/null; sleep 1
 $CLI agent working "$RVW" >/dev/null
