@@ -157,6 +157,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 98.0.0 | GitHub's checks, back to the agent when they fail | done |
 | 99.0.0 | The third yes: merge and release | done |
 | 100.0.0 | Window → Ship, and the book | done |
+| 100.1.0 | Codex's limits in the plan meter | done |
 
 ## Toward v100 (big bets)
 
