@@ -309,3 +309,10 @@ body{overflow-x:clip}
   .foot-dir a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
   .term-cta .news{display:inline-flex;align-items:center;min-height:44px;padding-top:0;padding-bottom:0}
 }
+
+/* footer, after Joshua Tree's: three columns, centred legal line, the engraving last */
+.foot-dir{grid-template-columns:repeat(3,1fr)}
+.foot-legal{text-align:center}
+footer .glyphs{margin:var(--s48) 0 0}
+@media (max-width:700px){.foot-dir{grid-template-columns:repeat(2,1fr)}}
+footer .foot-story{padding-top:var(--s64)}
