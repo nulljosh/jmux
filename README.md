@@ -8,16 +8,27 @@
 
 ## What it does
 
-- **Agent state at a glance.** Each workspace shows whether its agent is working, idle or needs you, and rings when it does.
-- **Answer from anywhere.** Allow, deny or reply from the notifications panel, the CLI, another Mac, or the iPhone app.
-- **Browser, diff and preview panes.** Your dev server, the agent's diff and rendered files, right beside the shell.
-- **An iPhone beside the agent.** A live iOS Simulator pane the agent can see, tap and type into by label.
-- **Flows.** Plain-text tests across the simulator, Mac apps and web pages, run locally or in CI, on every device, in light and dark.
-- **Tasks.** A checklist becomes agents in their own git worktrees, a few at a time. Give each one a spending limit and a test to pass, and what passes can merge itself.
-- **Plan meter.** Claude's and Codex's 5-hour and weekly limits in the sidebar. Near Claude's limit, new prompts wait and go out after the reset.
-- **Shells that outlive the app.** Quit, crash or update, and your agents keep running.
+**Watch and answer**
+- Each workspace shows whether its agent is working, idle or needs you, and rings when it does.
+- Allow, deny or reply from the panel, the CLI, the iPhone app or another Mac. Agents on ssh hosts report in too.
+- Claude's and Codex's plan limits and what each session cost. Near Claude's limit, prompts wait for the reset.
 
-The full list is in the [guide](docs/guide.md).
+**Run many at once**
+- A checklist becomes agents in their own git worktrees, with budgets, tests to pass and merges.
+- Race several agents on one task, or bench models on work you've already merged.
+- Search, resume or fork any past Claude session. Schedule prompts. Get a standup of what got done.
+
+**See the work**
+- Browser, diff review and file preview panes. Comment on lines and send them to the agent.
+- A live iOS Simulator and your Mac apps, which the agent can read, tap and type into.
+- Plain-text flows that test iPhone, Mac and web, with visual, accessibility and speed checks, locally or in CI.
+
+**A real terminal**
+- Tabs, splits, a side panel, a quick terminal, themes and a command palette.
+- Shells can outlive the app, and your layout comes back.
+- Plugins, shareable packs, events, automations and a CLI for all of it.
+
+Every feature, with its commands, is in the [guide](docs/guide.md).
 
 ## Install
 
@@ -35,6 +46,8 @@ jmux hooks setup        # let Claude Code report to jmux
 jmux new ~/code/api     # a workspace
 jmux browse 3000        # localhost:3000 beside the shell
 jmux sim open           # an iPhone beside it
+jmux ssh build-box      # a workspace on another machine
+jmux tasks start TODO.md  # an agent per checklist line
 jmux test               # run every flow in flows/
 ```
 

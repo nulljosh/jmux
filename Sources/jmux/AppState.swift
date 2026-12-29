@@ -416,7 +416,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             guard let self, let p else { return }
             _ = self.openLink(link, from: p)
         }
-        t.onShellPid = { [weak p] pid in p?.detachedPid = pid }
+        // Anything printed in a terminal can claim a pid, and hibernate signals its children: only jmuxd's own count.
+        t.onShellPid = { [weak p] pid in if AppState.detach, AppState.isJmuxdChild(pid) { p?.detachedPid = pid } }
         t.onProgress = { [weak self, weak p] v in
             guard let self, let p else { return }
             self.setStatus(nil, progress: .some(v), pane: p)

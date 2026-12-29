@@ -197,4 +197,4 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 
 | Version | What it added |
 |---|---|
-| 10.1 | A new icon; saved files that will not decode are kept |
+| 10.1 | A new icon; saved files that will not decode are kept; tighter security for ssh hosts, previews and updates |

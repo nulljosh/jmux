@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let state = AppState()
     var window: MainWindowController!
     var server: SocketServer!
+    /// What `jmux ssh` forwards to a host: a few status commands, never the whole socket.
+    var hostServer: SocketServer!
     let palette = PaletteController()
     var vaultWindow: VaultWindowController?
     var tasksWindow: NSWindow?
@@ -60,6 +62,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             else { reply(self.handle(f)) }
         }
         server.start()
+        hostServer = SocketServer(path: state.sshSocketPath) { [weak self] f, reply in
+            // A refused plan-limit question gets no answer: Claude's hook would read an error as something to say.
+            guard let self, self.state.allowsFromHost(f) else { return reply(f.first == "usage-gate" ? "" : "error: not from another machine") }
+            reply(self.handle(f))
+        }
+        hostServer.start()
         // The iPhone app: same commands, through the remote allowlist.
         RemoteServer.shared.supportDir = state.supportDir
         Pack.supportDir = state.supportDir.path
@@ -83,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if ProcessInfo.processInfo.environment["JMUX_QA"] == nil { NSApp.activate(ignoringOtherApps: true) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { state.save(full: true); state.costs.save(); server.stop() }
+    func applicationWillTerminate(_ n: Notification) { state.save(full: true); state.costs.save(); server.stop(); hostServer.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {

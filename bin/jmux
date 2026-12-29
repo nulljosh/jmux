@@ -394,6 +394,26 @@ case "$cmd" in
   hooks)   # jmux hooks [setup|remove] [--claude settings.json] [--codex config.toml]
     act=""; cf=""; xf=""
     while [ $# -gt 0 ]; do case "$1" in --claude) cf=$2; shift 2 ;; --codex) xf=$2; shift 2 ;; *) act=$1; shift ;; esac; done
+    case "$SOCK" in /tmp/jmux-????????.sock)  # a `jmux ssh` host: the app would edit the Mac's files, so do it here
+      [ "$act" = setup ] || { echo "error: on this machine only \`jmux hooks setup\` works" >&2; exit 1; }
+      python3 - <<'PY'
+import json, os, shutil
+p = os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'), 'settings.json')
+o = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
+hooks, added = o.setdefault('hooks', {}), 0
+for event in ['UserPromptSubmit', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd']:  # Hooks.events
+    groups = hooks.setdefault(event, [])
+    if 'jmux claude-hook' not in json.dumps(groups):
+        groups.append({'hooks': [{'type': 'command', 'command': '$HOME/.local/bin/jmux claude-hook || true'}]})
+        added += 1
+if added:
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    if os.path.exists(p): shutil.copy(p, p + '.jmux-backup')
+    with open(p, 'w') as f: json.dump(o, f, indent=2)
+print('claude: added %d hooks' % added if added else 'claude: already set up')
+PY
+      exit ;;
+    esac
     req hooks "$act" "$cf" "$xf" ;;
   codex-hook)  # Codex `notify`: JSON in $1 after each turn
     [ -n "$JMUX_PANE_ID" ] || exit 0

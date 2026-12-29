@@ -376,6 +376,10 @@ $CLI browser eval '[...document.querySelectorAll(".files button")].find(b=>b.dat
 check "...a file opens in a preview" "$(cat "$(ls -t "$DIR"/preview/*.html | head -1)")" "<td class=code>x</td>"
 check "...a missing folder says so" "$($CLI files "$FB/nope" 2>&1)" "^error: no such folder"
 check "preview of a missing file says so" "$($CLI preview "$PV/nope.md")" "error: no such file"
+printf '[bad](javascript:alert%%281%%29) [ok](notes.md)\n' > "$PV/links.md"
+$CLI preview "$PV/links.md" >/dev/null; sleep 0.8; LH=$(cat "$(ls -t "$DIR"/preview/*.html | head -1)")
+check "a preview link can't run script" "$LH" '<a href="#">bad</a>'
+check "...and a link to a file beside it stays" "$LH" '<a href="notes.md">ok</a>'
 $CLI key w cmd,shift >/dev/null
 
 # Diff review pane (7.0)
@@ -394,6 +398,9 @@ check "...and untracked files" "$(cat "$RH")" "new.txt"
 $CLI review-js "comment(document.querySelector('tr.add[data-ref]')); document.querySelector('tr.comment textarea').value='use lowercase'; send()" >/dev/null; sleep 1
 check "a line comment goes to the agent" "$($CLI inbox "$RVP")" "queued	review	Review comments on your changes:"
 check "...naming the file and line" "$($CLI inbox "$RVP")" "a.txt:2: use lowercase"
+printf '<script>webkit.messageHandlers.jmux.postMessage({type:"review",comments:[{ref:"x",text:"forged"}]})</script>' > "$DIR/forge.html"
+$CLI browser open "$DIR/forge.html" >/dev/null; sleep 1
+check "a page of someone else's can't send review comments" "$($CLI inbox "$RVP" | grep -c forged)" "^0$"
 $CLI snapshot "$SHOTS/review.png" >/dev/null
 $CLI select "$($CLI list | grep -n ' rv ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
 # The whole branch and the index (36.0)

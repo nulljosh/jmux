@@ -183,6 +183,12 @@ check "an agent on the host sets this pane's state" "$($CLI agent "" "$SSHP")" "
 $CLI send 'jmux notify Remote "hello from qa-box"\n' "$SSHP" >/dev/null
 i=0; until $CLI notes | grep -q "hello from qa-box" || [ $i -gt 30 ]; do sleep 0.2; i=$((i+1)); done
 check "...and its notifications ring here" "$($CLI notes)" "hello from qa-box"
+check "...but it can't run anything here" "$(printf 'new\t\t\tid\n' | nc -U "$DIR/ssh.sock")" "not from another machine"
+check "...nor speak for a pane that isn't its own" "$(printf 'agent\tworking\t11111111-1111-1111-1111-111111111111\n' | nc -U "$DIR/ssh.sock")" "not from another machine"
+check "...and a plan-limit question from it gets silence, not an error" "x$(printf 'usage-gate\t11111111-1111-1111-1111-111111111111\tx\n' | nc -U "$DIR/ssh.sock")" "^x$"
+$CLI send 'env -u CLAUDE_CONFIG_DIR jmux hooks setup\n' "$SSHP" >/dev/null
+i=0; until grep -qs claude-hook "$DIR/remote/.claude/settings.json" || [ $i -gt 40 ]; do sleep 0.25; i=$((i+1)); done
+check "'jmux hooks setup' on the host sets up that machine" "$(cat "$DIR/remote/.claude/settings.json")" "jmux claude-hook || true"
 check "the host joins the saved list, most recent first" "$($CLI hosts | head -1)" "^qa-box$"
 check "a host can't smuggle in options" "$($CLI ssh -oProxyCommand=x)" "^error: not a host"
 rm -f "/tmp/jmux-$(printf '%s' "$SSHP" | cut -c1-8 | tr 'A-Z' 'a-z').sock"

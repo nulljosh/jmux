@@ -225,6 +225,8 @@ enum Preview {
         }
         sub(#"!\[([^\]]*)\]\(([^)\s]+)\)"#, "<img alt=\"$1\" src=\"$2\">")
         sub(#"\[([^\]]+)\]\(([^)\s]+)\)"#, "<a href=\"$2\">$1</a>")
+        // A link may be web, mail or a file beside this one, never javascript: or data:.
+        sub(#"(?i)<a href="(?!https?:|mailto:)[^"/?#]*:[^"]*">"#, "<a href=\"#\">")
         sub(#"(?<![\"=>])\b(https?://[^\s<]+[^\s<.,;:!?)])"#, "<a href=\"$1\">$1</a>")
         sub(#"\*\*([^*]+)\*\*"#, "<strong>$1</strong>")
         sub(#"__([^_]+)__"#, "<strong>$1</strong>")

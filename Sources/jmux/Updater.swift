@@ -71,6 +71,9 @@ final class Updater: ObservableObject {
                 let need = NSBundleExecutableArchitectureARM64
                 #endif
                 guard archs.contains(need) else { throw Fail("This release doesn't run on this Mac's chip") }
+                // Only an app signed by the same developer replaces this one.
+                try run("/usr/bin/codesign", ["--verify", "--deep", "--strict",
+                        #"-R=anchor apple generic and certificate leaf[subject.OU] = "QMM486NPYC""#, newApp.path])
                 try? run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
                 relaunch(replacingWith: newApp)
             } catch {
@@ -85,7 +88,8 @@ final class Updater: ObservableObject {
         let pid = ProcessInfo.processInfo.processIdentifier
         let script = """
         while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
-        rm -rf "$1" && /usr/bin/ditto "$2" "$1" && /usr/bin/open "$1"
+        rm -rf "$1.new"; /usr/bin/ditto "$2" "$1.new" && rm -rf "$1" && mv "$1.new" "$1"
+        /usr/bin/open "$1"
         """
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")

@@ -45,6 +45,18 @@ extension AppState {
         return .success(ws)
     }
 
+    /// What a host may say, and where in the line its pane id sits. A host is not this Mac: nothing that runs,
+    /// types, reads or saves a command.
+    static let fromHost = ["agent": 2, "notify": 3, "status": 2, "progress": 2, "log": 2, "inbox-take": 1]
+    var sshSocketPath: String { supportDir.appendingPathComponent("ssh.sock").path }
+
+    /// Only for panes `jmux ssh` opened (each has a script here).
+    func allowsFromHost(_ f: [String]) -> Bool {
+        if f == ["ping"] { return true }
+        guard let i = f.first.flatMap({ Self.fromHost[$0] }), f.count > i, let id = UUID(uuidString: f[i]) else { return false }
+        return FileManager.default.fileExists(atPath: supportDir.appendingPathComponent("ssh/\(id.uuidString).sh").path)
+    }
+
     /// The script a pane runs to reach the host. A file rather than a typed line, so it works the same under any shell.
     private func sshScript(for p: Pane, host: String, command: String?) -> String? {
         let dir = supportDir.appendingPathComponent("ssh")
@@ -65,7 +77,7 @@ extension AppState {
         opts="-o ControlMaster=auto -o ControlPath=/tmp/jmux-ssh-$(id -u)-%C -o ControlPersist=30"
         \(Self.shq(ssh)) $opts \(Self.shq(host)) \(Self.shq(install)) < \(Self.shq(cli)) \\
           || echo "jmux: couldn't copy the jmux CLI to \(host), so its agents won't show here." >&2
-        exec \(Self.shq(ssh)) $opts -R \(Self.shq(remoteSock + ":" + socketPath)) -t \(Self.shq(host)) \(Self.shq(session))
+        exec \(Self.shq(ssh)) $opts -R \(Self.shq(remoteSock + ":" + sshSocketPath)) -t \(Self.shq(host)) \(Self.shq(session))
 
         """
         let url = dir.appendingPathComponent("\(p.id.uuidString).sh")
