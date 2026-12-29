@@ -1,5 +1,7 @@
 # Every version of jmux
 
+Versions 11.0 to 100.1 were numbered one major per feature. From 10.1.0 the numbering is semver again: the numbers below 10.1.0 in this list are history, not the current line.
+
 What each release added, in plain words, oldest first. The git log has the details; `docs/roadmap.md` has what comes next.
 
 The first commit was on 29 November 2026, when jmux was still called vmux.
@@ -190,3 +192,9 @@ The first commit was on 29 November 2026, when jmux was still called vmux.
 | 99 | The merge, and your release command on exactly what was merged |
 | 100 | The Ship window: the whole way, in seven steps, and the book about jmux |
 | 100.1 | Codex's limits in the plan meter, under Claude's; a home folder that is a git repo is never pictured |
+
+## Back to honest numbers
+
+| Version | What it added |
+|---|---|
+| 10.1 | A new icon; saved files that will not decode are kept |

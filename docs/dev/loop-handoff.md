@@ -2,6 +2,8 @@
 
 ## Where things stand
 
+- **10.1.0 is the public version** (2026-12-29). The 100.x numbers were inflated; see CLAUDE.md, Versioning. The old restart prompt aims at a version number: aim at roadmap rows instead.
+
 - **100.1.0 is the public version** (2026-12-26): Codex's limits in the plan meter. What's New (branch `whats-new`, paused) was planned as 100.1.0, so it now ships as 100.2.0.
 - Every major from 36 to 100 is released on GitHub, signed with Developer ID, notarized and stapled, with x86_64 and arm64 in one app. The site and the book (jmux.jaybulb.com/book, 13 chapters and a PDF) say 100.
 - What each version added is in `versions.md`. What comes next is in `../roadmap.md`, under "v100 to v1000".
@@ -32,5 +34,5 @@
 ## Restart prompt
 
 ```
-/loop toward v110 of jmux (the 100s on the roadmap: ship); start from docs/dev/loop-handoff.md; slow QA here before every push; stop at 90% usage then /save
+/loop on jmux roadmap rows 101 to 110 (ship), semver per CLAUDE.md; start from docs/dev/loop-handoff.md; slow QA here before every push; stop at 90% usage then /save
 ```

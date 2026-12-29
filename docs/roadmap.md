@@ -158,6 +158,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 99.0.0 | The third yes: merge and release | done |
 | 100.0.0 | Window → Ship, and the book | done |
 | 100.1.0 | Codex's limits in the plan meter | done |
+| 10.1.0 | New icon; saved files that will not decode are kept. Version numbers reset: 11.0 to 100.1 were minor releases | done |
 
 ## Toward v100 (big bets)
 
@@ -171,7 +172,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 
 ## Roadmap to v1000 (updated 2026-12-17)
 
-jmux is a terminal where agents can see, touch, run and test what they build. Each major release is one feature that ships with headless checks, a landing chapter and green CI. v100 shipped on 2026-12-16. Past it the numbers mark eras, not dates: each era is ten blocks of ten, and the first block of each is written out below before work on it starts.
+jmux is a terminal where agents can see, touch, run and test what they build. Each major release is one feature that ships with headless checks, a landing chapter and green CI. v100 shipped on 2026-12-16. The numbers below are roadmap steps, not app versions: each era is ten blocks of ten, and the first block of each is written out below before work on it starts.
 
 Rules for the road: every feature has a headless test before it ships; macOS 13 on Intel keeps working as long as Apple allows; local first, cloud optional; the core stays free and open source; no feature that needs a person to babysit it.
 
