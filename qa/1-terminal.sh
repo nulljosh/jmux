@@ -110,6 +110,7 @@ $CLI key w cmd >/dev/null
 check "⇧⌘P opens it" "$($CLI key p cmd,shift >/dev/null; $CLI palette-close)" ok
 
 # Layout + names survive a relaunch
+check "before the relaunch: workspace 2 is selected, with 3 panes" "$($CLI list | sed -n 2p | cut -c3) $(field 2)" "* 3"
 R=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","session_id":"abc-123"}' | JMUX_PANE_ID=$R $CLI claude-hook
 check "a prompt saves how to resume the session" "$($CLI list --json)" '"resume":"claude --resume abc-123"'
