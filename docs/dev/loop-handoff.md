@@ -1,4 +1,4 @@
-# jmux loop handoff (2026-12-29, afternoon)
+# jmux loop handoff (2026-12-29, evening)
 
 ## Where things stand
 
@@ -8,6 +8,7 @@
 - Packs made for 11.0 to 100.1 still install.
 - **Open test failures** (also in `../roadmap.md`, top section): the last full run was 999 passed, 3 failed. Two are open: the side panel width test, and the help check at the end of the tasks file. The third (old catalog packs asking for jmux 90) was fixed in the app afterwards.
 - Fixes made after that run were not fully retested, and the last QA file did not finish. Nothing after the run is proven yet.
+- **On main, not in 10.1.0 yet** (2026-12-29, evening): Settings split into five tabs (Appearance, Terminal, Agents, Devices, General). The site's hero is an interactive working demo with the headline and download inside it, a phone-first pass, a plan meter that moves, and a footer you can play with. Site is deployed; the 10.1.0 release is not rebuilt.
 
 ## Next, in order
 
