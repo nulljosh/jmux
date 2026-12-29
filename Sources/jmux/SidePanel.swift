@@ -27,7 +27,12 @@ final class SidePanel: ObservableObject {
 
     init(file: URL) {
         self.file = file
-        guard let d = try? Data(contentsOf: file), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        guard let d = try? Data(contentsOf: file) else { return }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+            // Keep a copy of a file we cannot read, so the next save cannot destroy it.
+            try? FileManager.default.copyItem(at: file, to: file.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
+            return
+        }
         items = (o["items"] as? [[String: Any]] ?? []).compactMap { i in
             guard let c = i["command"] as? String, !c.isEmpty else { return nil }
             return SideItem(name: i["name"] as? String ?? c, command: c, follow: i["follow"] as? Bool ?? false)

@@ -99,7 +99,12 @@ extension AppState {
 
     /// After the workspaces are back. What jmux was doing itself starts over; an agent that was cut off waits for a person.
     func restoreShips() {
-        guard let d = try? Data(contentsOf: shipsFile), let l = try? JSONDecoder().decode([Ship].self, from: d) else { return }
+        guard let d = try? Data(contentsOf: shipsFile) else { return }
+        guard let l = try? JSONDecoder().decode([Ship].self, from: d) else {
+            // Keep a copy of a file we cannot read, so the next save cannot destroy it.
+            try? FileManager.default.copyItem(at: shipsFile, to: shipsFile.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
+            return
+        }
         ships = l
         let real = { (p: String) in URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
         for s in ships where !s.over {

@@ -56,6 +56,10 @@ extension AppState {
     func restore() {
         if Self.detach { Self.liveSessions = Self.jmuxdList() }
         var sel = 0
+        // Keep a copy of a file we cannot read, so the next save cannot destroy it.
+        if let data = try? Data(contentsOf: sessionURL), (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] == nil {
+            try? FileManager.default.copyItem(at: sessionURL, to: sessionURL.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
+        }
         if let data = try? Data(contentsOf: sessionURL),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             sel = obj["selected"] as? Int ?? 0

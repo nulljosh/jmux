@@ -35,7 +35,12 @@ extension AppState {
 
     /// After the workspaces are back.
     func restoreTasks() {
-        guard let d = try? Data(contentsOf: tasksFile), let s = try? JSONDecoder().decode(SavedRun.self, from: d) else { return }
+        guard let d = try? Data(contentsOf: tasksFile) else { return }
+        guard let s = try? JSONDecoder().decode(SavedRun.self, from: d) else {
+            // Keep a copy of a file we cannot read, so the next save cannot destroy it.
+            try? FileManager.default.copyItem(at: tasksFile, to: tasksFile.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
+            return
+        }
         let r = TaskRun(plan: s.plan, repo: s.repo, base: s.base, agent: s.agent, max: s.max)
         r.label = s.label; r.limits = s.limits; r.race = s.race; r.bench = s.bench; r.tests = s.tests
         let real = { (p: String) in URL(fileURLWithPath: p).resolvingSymlinksInPath().path }

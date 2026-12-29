@@ -93,8 +93,13 @@ final class Fleet: ObservableObject {
 
     init(file: URL) {
         self.file = file
-        if let d = try? Data(contentsOf: file), let list = try? JSONDecoder().decode([Pairing].self, from: d) {
-            machines = list.map(FleetMachine.init)
+        if let d = try? Data(contentsOf: file) {
+            if let list = try? JSONDecoder().decode([Pairing].self, from: d) {
+                machines = list.map(FleetMachine.init)
+            } else {
+                // Keep a copy of a file we cannot read, so the next save cannot destroy it.
+                try? FileManager.default.copyItem(at: file, to: file.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
+            }
         }
     }
 
