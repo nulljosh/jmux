@@ -214,6 +214,7 @@ The panel is built: it opens when a check finds an update, once after an update,
 - [ ] `scripts/bump.py 100.1.0`, then the landing page (pill, check count, footer) and versions.md.
 - [ ] Pull request, green CI, merge, `scripts/release.sh`, write real release notes (the panel shows them), deploy the site with the new privacy line.
 - [ ] App Store: Joshua asked to submit. `asc apps list` showed no jmux app on 2026-12-26. The Mac app runs shells and isn't sandboxed, so the iPhone app in `ios/` is the likely one; it needs a store record first.
+- [ ] Signing split: `build.sh` signs with the local "jmux Signing" certificate, while notarized builds use Developer ID. macOS ties the Screen Recording and Accessibility grants to the certificate, so switching between the two builds breaks both grants. Pick one signing identity for every build, then re-grant once.
 - [ ] `/save` after it ships.
 
 ### v100 to v1000, eras of a hundred
