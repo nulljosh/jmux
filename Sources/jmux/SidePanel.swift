@@ -232,6 +232,8 @@ extension MainWindowController {
             box.postsFrameChangedNotifications = true
             NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: box, queue: .main) { [weak self, weak box, weak item] _ in
                 guard let self, let box, let item, !item.isCollapsed, box.frame.width >= 200 else { return }
+                // Only a drag is your choice of width. Layout also moves the frame, and must not replace it.
+                guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
                 if abs(self.state.sidePanel.width - box.frame.width) >= 1 {
                     self.state.sidePanel.width = box.frame.width
                     self.sideWidth?.constant = box.frame.width
