@@ -11,7 +11,7 @@
 
 1. Build it on a branch named for the version (`v101`). CI tests that branch; when the same commit lands on main, the `seen` job skips the Macs.
 2. Run the QA files here first, slowly, the way GitHub's Macs run them: `JMUX_SLOW=2 SHELL=/bin/bash ./qa.sh "" qa/<file>.sh`. Push nothing that hasn't passed here. Joshua gets an email for every red run.
-3. `scripts/bump.py <version> <roadmap line> <landing pill> <guide bullet>`, then the landing page's check count. A new major version needs a place in a book chapter's `covers:` line, or `python3 scripts/book.py --check` fails.
+3. `scripts/bump.py <version> <roadmap line> <landing pill> <guide bullet>`, then the landing page's check count. A new major version needs a place in a book chapter's `covers:` line, or `python3 scripts/book.py --check` fails. Write the release notes in `docs/releases/<version>.md`, in plain English: `scripts/release.sh` publishes that file and stops without it.
 4. Merge to main, then `scripts/release.sh` from a clean checkout. It builds, notarizes and publishes. Deploy the site with `npx wrangler deploy -c site/wrangler.toml`.
 5. Download the release and check it: the version, both chips, `spctl` says Notarized Developer ID, `stapler validate` passes.
 
