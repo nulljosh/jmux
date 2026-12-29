@@ -106,7 +106,8 @@ struct Pack {
         guard info.name.range(of: nameRule, options: .regularExpression) != nil else { return no("the name is lowercase letters, numbers and dashes, 40 at most") }
         guard info.version.range(of: "^[0-9]+(\\.[0-9]+){0,2}$", options: .regularExpression) != nil else { return no("the version is numbers, like 1.0.0") }
         guard plain(info.about), plain(info.by), (info.about ?? "").count <= 120, (info.by ?? "").count <= 60 else { return no("\"about\" is one line of at most 120 letters, \"by\" of 60") }
-        if let v = info.jmux, newer(v, than: appVersion) { return no("\(info.name) needs jmux \(v) or newer (this is \(appVersion))") }
+        // 11.0 to 100.1 were minor releases under inflated numbers (10.1.0 resumed the line): packs asking for them are fine.
+        if let v = info.jmux, newer(v, than: appVersion), !(11...100).contains(Int(v.prefix { $0 != "." }) ?? 0) { return no("\(info.name) needs jmux \(v) or newer (this is \(appVersion))") }
         for (ext, cmd) in info.runners ?? [:] {
             guard ext.range(of: "^\\.[A-Za-z0-9_+-]{1,12}$", options: .regularExpression) != nil, plain(cmd), ["$file", "$dir", "$name"].contains(where: cmd.contains) else { return no("a runner is like \".zig\": \"zig run $file\"") }
         }
