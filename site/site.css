@@ -196,7 +196,7 @@ thead th{font-weight:600}tbody th{font-weight:400;color:var(--text-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* parallax: screenshots drift a little against the page */
-.shot:not(.hero-shot) img{transform:translate3d(0,var(--py,0),0);will-change:transform}
+.shot:not(.live) img{transform:translate3d(0,var(--py,0),0);will-change:transform}
 
 /* footer: icons draw in, then each keeps a small motion of its own */
 .foot-dir{grid-template-columns:repeat(5,1fr)}
@@ -237,11 +237,13 @@ body{overflow-x:clip}
 }
 
 /* phones: screenshots sit still, so they never cover the text around them */
-@media (max-width:734px){.shot:not(.hero-shot) img{transform:none;will-change:auto}}
-/* phones: every link is at least 44 points tall to tap */
-@media (max-width:734px){
-  .nav nav a.pill-sm{display:inline-flex;align-items:center;min-height:44px}
+@media (max-width:734px){.shot:not(.live) img{transform:none;will-change:auto}}
+/* phones and touch screens: every link is at least 44 points tall to tap */
+@media (max-width:734px),(pointer:coarse){
+  .brand{min-height:44px}
+  .nav nav a{display:inline-flex;align-items:center;min-height:44px}
   .foot-dir a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+  .tn a,.foot-legal a{padding:15px 0}   /* links inside a sentence: a taller hit area, same layout */
 }
 
 /* footer, after Joshua Tree's: three columns, centred legal line, the engraving last */
@@ -262,11 +264,11 @@ footer .foot-story{padding-top:var(--s64)}
 .btn.ghost{background:transparent;border-color:#4a5060;color:#f5f5f7}
 .btn.ghost:hover{background:#2a2f3c}
 .tn{font-size:12px;color:#7d8498}.tn a{color:#8ab4ff}
-.news{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0 var(--s16);border-radius:var(--radius-pill);background:rgba(77,155,255,.14);color:#8ab4ff;font-size:14px}
+.news{display:inline-flex;align-items:center;min-height:44px;gap:.35em;margin:0;padding:0 var(--s16);border-radius:var(--radius-pill);background:rgba(77,155,255,.14);color:#8ab4ff;font-size:14px}
 .news:hover{background:rgba(77,155,255,.24);text-decoration:none}
 .hero .shot{width:min(1180px,94vw);margin:var(--s48) auto 0;padding-bottom:var(--s48);overflow:visible}
 .hero .shot img{width:100%;max-width:100%;margin:0;border-radius:12px;box-shadow:0 30px 60px rgba(0,0,0,.4);filter:none}
-.hero-shot{position:relative}.hero-shot .hero-vid{position:absolute;left:0;top:0;width:100%;height:auto;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none}.hero-shot .hero-vid.on{opacity:1}
+.shot.live{position:relative}.shot .vid{position:absolute;left:0;top:0;width:100%;height:auto;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none}.shot .vid.on{opacity:1}
 @keyframes rise{from{opacity:0;translate:0 48px}to{opacity:1;translate:0 0}}
 .nav{transition:background .3s,border-color .3s}
 .nav.on-dark{background:#262a36;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -274,3 +276,20 @@ footer .foot-story{padding-top:var(--s64)}
 .nav.on-dark nav a.pill-sm{color:#fff}
 @media (max-width:734px){.faces{gap:var(--s32)}.hero .shot{margin-top:var(--s32)}}
 @media (prefers-reduced-motion:reduce){.hero-icon{animation:none}}
+
+.shot.live img{border-radius:12px}   /* the sharp redraws have square corners */
+
+/* headlines never leave one word on its own line */
+.hero h1,.chapter h2,.foot-story h2{text-wrap:balance}
+
+/* phones: each picture is its own crop that fits the screen, so nothing needs a sideways swipe */
+@media (max-width:734px){
+  .shot.fit{width:min(360px,90vw);margin-inline:auto;overflow:visible;padding-bottom:0}
+  .shot.fit.live{width:min(300px,82vw)}
+  .shot.fit img{width:100%;max-width:100%;margin:0;border-radius:14px}
+  .shot.fit .vid{border-radius:14px}
+  .install pre{white-space:pre-wrap}
+  .phones img{width:min(300px,43vw)}
+  .nav nav,.foot-dir h3{font-size:14px}
+  .tn,.foot-legal{font-size:13px}
+}

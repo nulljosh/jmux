@@ -612,6 +612,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
             if let v = w.contentView { dirty(v) }
             w.display()   // off-screen windows are occluded and skip redraws; capture a fresh frame
+            // Site pictures stay sharp on a 1x screen: redraw the window's views into a 2x bitmap.
+            if AppState.qa, ProcessInfo.processInfo.environment["JMUX_QA_2X"] != nil, let v = w.contentView?.superview,
+               let big = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width) * 2, pixelsHigh: Int(v.bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+                big.size = v.bounds.size
+                v.cacheDisplay(in: v.bounds, to: big)
+                NSGraphicsContext.saveGraphicsState()   // terminals paint their background on the layer, which this skips
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: big)
+                Theme.background.setFill(); NSRect(origin: .zero, size: big.size).fill(using: .destinationOver)
+                NSGraphicsContext.restoreGraphicsState()
+                try? big.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                return "ok"
+            }
             guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber), [.boundsIgnoreFraming, .bestResolution]) else { return "error" }
             let rep = NSBitmapImageRep(cgImage: cg)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
