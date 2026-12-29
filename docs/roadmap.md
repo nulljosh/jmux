@@ -1,5 +1,14 @@
 # jmux roadmap
 
+## Open test failures (2026-12-29)
+
+Last full run: 999 passed, 3 failed. Two are still open:
+
+- [ ] Side panel width test fails.
+- [ ] Help check at the end of the tasks file fails.
+
+The third failure (old catalog packs asking for jmux 90) was fixed in the app after that run. Fixes made after the run were not fully retested, and the last test file did not finish. Rerun the whole suite before calling 10.1.0 clean.
+
 ## Gap matrix (2026-11-30)
 
 Compared against cmux (direct rival, macOS 14+), herdr, Termius, Prompt 3, Core Shell and Secure ShellFish (Mac App Store).
