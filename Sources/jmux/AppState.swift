@@ -514,6 +514,12 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         save(); objectWillChange.send()
     }
 
+    /// An empty name goes back to the automatic one.
+    func rename(_ ws: Workspace, _ name: String) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        ws.customName = n.isEmpty ? nil : n
+        save(); objectWillChange.send()
+    }
     func setPinned(_ ws: Workspace, _ on: Bool) { ws.pinned = on; ws.objectWillChange.send(); arrange() }
     func setColor(_ ws: Workspace, _ c: String?) { ws.color = c; ws.objectWillChange.send(); save(); objectWillChange.send() }
     func setGroup(_ ws: Workspace, _ g: String?) {

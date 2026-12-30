@@ -245,7 +245,7 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⇧⌘U | Jump to latest unread |
 | ⇧⌘I | Notifications |
 | ⇧⌘K | Mark all read |
-| ⇧⌘R | Rename workspace |
+| ⇧⌘R | Rename workspace (in the sidebar, or in a prompt at the top when it is hidden) |
 | ⌘⌫ | Delete to line start |
 | ⌘F / ⌘G / ⇧⌘G | Find / next / previous |
 | ⌥⌘F | Search every pane, scrollback included |

@@ -135,7 +135,19 @@ check "⌘N new workspace" "$($CLI key n cmd >/dev/null; $CLI list | wc -l | tr 
 check "⌘W closes last pane → closes workspace" "$($CLI key w cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "2"
 $CLI select 2 >/dev/null
 check "⌘B hides sidebar" "$($CLI key b cmd >/dev/null; sleep 0.5; $CLI sidebar)" collapsed
+# With no sidebar to type in, ⇧⌘R asks in a small prompt at the top
+WAS=$($CLI list --json | python3 -c "import json,sys; print(next(w['name'] for w in json.load(sys.stdin) if w['selected']))")
+$CLI key r cmd,shift >/dev/null; sleep 0.5; $CLI palette-snapshot "$SHOTS/rename.png" >/dev/null
+check "⇧⌘R with the sidebar hidden opens a prompt" "$($CLI palette-type "  renamed up top ")" "^ok$"
+$CLI palette-run >/dev/null; sleep 0.3
+check "...and return renames the workspace" "$($CLI list --json)" '"name":"renamed up top"'
+check "...and closes it" "$($CLI palette-type x)" "^closed$"
+$CLI key r cmd,shift >/dev/null; sleep 0.3; $CLI palette-close >/dev/null
+check "...and closing it keeps the name" "$($CLI list --json)" '"name":"renamed up top"'
+$CLI rename "$WAS" >/dev/null
 $CLI key b cmd >/dev/null; sleep 0.5
+$CLI key r cmd,shift >/dev/null; sleep 0.3
+check "with the sidebar showing, ⇧⌘R edits the name there" "$($CLI palette-type x)" "^closed$"
 check "⌘D splits" "$($CLI key d cmd >/dev/null; field 2)" "4"
 check "⇧⌘↩ zooms" "$($CLI key '\r' cmd,shift >/dev/null; field 7)" "true"
 $CLI key '\r' cmd,shift >/dev/null
@@ -601,6 +613,15 @@ check "group shows in json" "$($CLI list --json)" '"group":"api"'
 $CLI color teal gB >/dev/null
 check "colour shows in json" "$($CLI list --json)" '"color":"teal"'
 check "an unknown colour is refused" "$($CLI color plaid gB)" "error"
+# The top tab's right-click menu: the tick has to follow each pick, not stay where it first was
+check "no colour: None is ticked" "$($CLI qa-menu Colour)" "Gray, None ✓"
+$CLI qa-menu Colour Red >/dev/null; sleep 0.3
+check "picking a colour from the menu sets it" "$($CLI list --json)" '"color":"red"'
+check "...and ticks it" "$($CLI qa-menu Colour)" "^Red ✓, Orange, .*Gray, None$"
+$CLI qa-menu Colour Blue >/dev/null; sleep 0.3
+check "...and the tick moves with the next pick" "$($CLI qa-menu Colour)" "^Red, .*Blue ✓, .*None$"
+$CLI qa-menu Colour None >/dev/null; sleep 0.3
+check "...and None clears it" "$($CLI qa-menu Colour)" "^Red, .*None ✓$"
 $CLI snapshot "$SHOTS/groups.png" >/dev/null
 for w in gA gB gC; do $CLI select "$($CLI list | grep -n " $w " | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; done
 check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$GN"

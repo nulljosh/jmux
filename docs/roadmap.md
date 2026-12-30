@@ -168,6 +168,7 @@ Skipped on purpose: cloud VMs, billing and teams, MDM, localization, importing b
 | 100.0.0 | Window → Ship, and the book | done |
 | 100.1.0 | Codex's limits in the plan meter | done |
 | 10.1.0 | New icon; saved files that will not decode are kept; security fixes (ssh hosts, preview links, review comments, update signatures). Version numbers reset: 11.0 to 100.1 were minor releases | done |
+| 10.2.0 | Settings in five tabs; ⇧⌘R renames in a small prompt at the top when the sidebar is hidden; a colour shows on the selected workspace, and the Colour and Group menus tick the current choice | done |
 | 10.1.x | Ask before an iPhone swaps its paired Mac; quote the wrapped status line and CLI path in hooks; jmuxd hello survives a tab in the environment | open |
 
 ## Toward v100 (big bets)
