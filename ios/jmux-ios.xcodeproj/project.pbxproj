@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		32121D37ED37F6AF3778B1AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E3027F338E5D17470B0B48F7 /* Assets.xcassets */; };
 		36779060DD3DC4EDE8C8B5A0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC4064E6A23AAEB908344D7F /* Assets.xcassets */; };
 		53D67B01E5E3E83DCA4DFBD6 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33335C92E09E93CB55A6C93C /* Model.swift */; };
 		56A0A401130836E0401B6197 /* Alert.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE86F0333E3701C707D253A8 /* Alert.swift */; };
@@ -15,13 +16,23 @@
 		78BA87E80DBA43A0191816E9 /* AlertService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3BD798EF48155FC4A45049FC /* AlertService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8AB2562EFDD6C238A651F399 /* AlertService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 176446AA80BEAC7357945C73 /* AlertService.swift */; };
 		9EBBDA838ADE301E6718F7A0 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5985143C8794AEA83FDBEE93 /* Views.swift */; };
+		C4F3A2E384B3E610A1EAE075 /* JmuxWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B61EDD70EFBF07060F354494 /* JmuxWatchApp.swift */; };
 		C7B0DCB6D7C597EA3D176C01 /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B593596E6C264E3D79D248 /* RemoteClient.swift */; };
+		CD49456CD96BCE683247F341 /* jmuxWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 735C0AF97FF7300A5E8AAAA0 /* jmuxWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F096CF9779A7B88A6BA18492 /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AFF4CEAA8DF522ED41B19B /* WatchRelay.swift */; };
 		F7B01B86111043EEAE9106A1 /* JmuxApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D430B6775744A00B917362AF /* JmuxApp.swift */; };
 		FB8D0E587FD0EB181FCAB387 /* Alert.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE86F0333E3701C707D253A8 /* Alert.swift */; };
 		FBA8F23AC67890CC5FE57717 /* Alerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FCB3A00E9098BC65D3F1EE /* Alerts.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		CC9836F62ADB3CD9842886E4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B9970A922393C852C64C67AE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 395AA56E0D677CF923DE40C0;
+			remoteInfo = jmuxWatch;
+		};
 		FBB2B305D1ED87A5BD63EC89 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B9970A922393C852C64C67AE /* Project object */;
@@ -32,6 +43,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		4D29A93A9B7CF51157A63873 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				CD49456CD96BCE683247F341 /* jmuxWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FD2B6406A7D3A92476EB0733 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -50,12 +72,16 @@
 		33335C92E09E93CB55A6C93C /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
 		3BD798EF48155FC4A45049FC /* AlertService.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AlertService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5985143C8794AEA83FDBEE93 /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		735C0AF97FF7300A5E8AAAA0 /* jmuxWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = jmuxWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		74B593596E6C264E3D79D248 /* RemoteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteClient.swift; sourceTree = "<group>"; };
 		7DA95708246406AD69F8ED9F /* jmux.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = jmux.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9507FF5E71D794792539FAB5 /* AlertKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertKey.swift; sourceTree = "<group>"; };
+		B61EDD70EFBF07060F354494 /* JmuxWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JmuxWatchApp.swift; sourceTree = "<group>"; };
+		B7AFF4CEAA8DF522ED41B19B /* WatchRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
 		BC4064E6A23AAEB908344D7F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D430B6775744A00B917362AF /* JmuxApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JmuxApp.swift; sourceTree = "<group>"; };
 		D9FCB3A00E9098BC65D3F1EE /* Alerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alerts.swift; sourceTree = "<group>"; };
+		E3027F338E5D17470B0B48F7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FE86F0333E3701C707D253A8 /* Alert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alert.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -67,6 +93,7 @@
 				D430B6775744A00B917362AF /* JmuxApp.swift */,
 				33335C92E09E93CB55A6C93C /* Model.swift */,
 				5985143C8794AEA83FDBEE93 /* Views.swift */,
+				B7AFF4CEAA8DF522ED41B19B /* WatchRelay.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -77,6 +104,15 @@
 				176446AA80BEAC7357945C73 /* AlertService.swift */,
 			);
 			path = AlertService;
+			sourceTree = "<group>";
+		};
+		40F032CDF2E0D364EE162F65 /* watchos */ = {
+			isa = PBXGroup;
+			children = (
+				E3027F338E5D17470B0B48F7 /* Assets.xcassets */,
+				B61EDD70EFBF07060F354494 /* JmuxWatchApp.swift */,
+			);
+			path = watchos;
 			sourceTree = "<group>";
 		};
 		990241BB52A7F36480B2855F /* Shared */ = {
@@ -96,6 +132,7 @@
 				3C6372588FF8AEB9320FCE8F /* AlertService */,
 				990241BB52A7F36480B2855F /* Shared */,
 				38382B23CC529C557B0BDDC4 /* Sources */,
+				40F032CDF2E0D364EE162F65 /* watchos */,
 				FF994661AEFEBE765C9CF00D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -105,6 +142,7 @@
 			children = (
 				3BD798EF48155FC4A45049FC /* AlertService.appex */,
 				7DA95708246406AD69F8ED9F /* jmux.app */,
+				735C0AF97FF7300A5E8AAAA0 /* jmuxWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -129,6 +167,24 @@
 			productReference = 3BD798EF48155FC4A45049FC /* AlertService.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		395AA56E0D677CF923DE40C0 /* jmuxWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A980382B4AA3549EE9795A08 /* Build configuration list for PBXNativeTarget "jmuxWatch" */;
+			buildPhases = (
+				7810B1129C2A4DEEC810D903 /* Sources */,
+				966EACCD9DE7243638C0BD4F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = jmuxWatch;
+			packageProductDependencies = (
+			);
+			productName = jmuxWatch;
+			productReference = 735C0AF97FF7300A5E8AAAA0 /* jmuxWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 		D7D8584BC319E43CC846607A /* jmux */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 643758C580191F3192D45013 /* Build configuration list for PBXNativeTarget "jmux" */;
@@ -136,10 +192,12 @@
 				67FF2657F666A39981F2B711 /* Sources */,
 				EABB17297D00415952D2EFBD /* Resources */,
 				FD2B6406A7D3A92476EB0733 /* Embed Foundation Extensions */,
+				4D29A93A9B7CF51157A63873 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5F9CE400F5D6D7D276C7975A /* PBXTargetDependency */,
 				2020AB51535564FCD55C89A1 /* PBXTargetDependency */,
 			);
 			name = jmux;
@@ -161,6 +219,10 @@
 					295475CF3D1F28F2D2CD7AF6 = {
 						DevelopmentTeam = QMM486NPYC;
 					};
+					395AA56E0D677CF923DE40C0 = {
+						DevelopmentTeam = QMM486NPYC;
+						ProvisioningStyle = Automatic;
+					};
 					D7D8584BC319E43CC846607A = {
 						DevelopmentTeam = QMM486NPYC;
 					};
@@ -180,6 +242,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				395AA56E0D677CF923DE40C0 /* jmuxWatch */,
 				D7D8584BC319E43CC846607A /* jmux */,
 				295475CF3D1F28F2D2CD7AF6 /* AlertService */,
 			);
@@ -187,6 +250,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		966EACCD9DE7243638C0BD4F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				32121D37ED37F6AF3778B1AB /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EABB17297D00415952D2EFBD /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -209,6 +280,15 @@
 				53D67B01E5E3E83DCA4DFBD6 /* Model.swift in Sources */,
 				C7B0DCB6D7C597EA3D176C01 /* RemoteClient.swift in Sources */,
 				9EBBDA838ADE301E6718F7A0 /* Views.swift in Sources */,
+				F096CF9779A7B88A6BA18492 /* WatchRelay.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7810B1129C2A4DEEC810D903 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C4F3A2E384B3E610A1EAE075 /* JmuxWatchApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -230,6 +310,11 @@
 			target = 295475CF3D1F28F2D2CD7AF6 /* AlertService */;
 			targetProxy = FBB2B305D1ED87A5BD63EC89 /* PBXContainerItemProxy */;
 		};
+		5F9CE400F5D6D7D276C7975A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 395AA56E0D677CF923DE40C0 /* jmuxWatch */;
+			targetProxy = CC9836F62ADB3CD9842886E4 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -249,6 +334,27 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		608E1321D59FDEB475C3AD4F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = QMM486NPYC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = jmux;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.jaybulb.jmux.ios;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				OTHER_LDFLAGS = "";
+				PRODUCT_BUNDLE_IDENTIFIER = com.jaybulb.jmux.ios.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
 		};
 		6BEF0A3D3BB0789F9EE537DE /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -303,7 +409,6 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -370,7 +475,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -393,6 +497,27 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		BF11F4A6424D1BB67417192F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = QMM486NPYC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = jmux;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.jaybulb.jmux.ios;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				OTHER_LDFLAGS = "";
+				PRODUCT_BUNDLE_IDENTIFIER = com.jaybulb.jmux.ios.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
 		};
 		E52E1071F8465C7B3CF3154B /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -449,6 +574,15 @@
 			buildConfigurations = (
 				6DB3656442A0F11DF1A0A8F2 /* Debug */,
 				6BEF0A3D3BB0789F9EE537DE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A980382B4AA3549EE9795A08 /* Build configuration list for PBXNativeTarget "jmuxWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				608E1321D59FDEB475C3AD4F /* Debug */,
+				BF11F4A6424D1BB67417192F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
