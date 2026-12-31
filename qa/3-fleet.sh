@@ -132,6 +132,11 @@ check "a failing plugin says why, and shows no badge" "$($CLI plugins | grep '^b
 printf '#!/bin/sh\nsleep 5\necho late\n' > "$PD/slow.1s.sh"; chmod +x "$PD/slow.1s.sh"; printf 'plugin-timeout = 1\n' >> "$DIR/cfg/jmux/config"
 $CLI plugins run slow plugrepo >/dev/null
 check "a plugin that hangs is stopped" "$($CLI plugins | grep '^slow' | cut -f4)" "^timed out after 1s$"
+# 60 s of background sleep holds the plugin's output open; its badge must not wait for that
+printf '#!/bin/sh\necho left one running\nsleep 60 &\n' > "$PD/bg.1s.sh"; chmod +x "$PD/bg.1s.sh"
+i=0; until pbadges plugrepo | grep -q "left one running" || [ $i -gt 20 ]; do sleep 0.25; i=$((i+1)); done
+check "a plugin that leaves something running still shows its badge" "$(pbadges plugrepo)" "left one running"
+rm -f "$PD/bg.1s.sh"
 rm -f "$PD/slow.1s.sh"; sed -i '' '/^plugin-timeout/d' "$DIR/cfg/jmux/config"
 $CLI select "$($CLI list --json | python3 -c "import json,sys; print([w['id'] for w in json.load(sys.stdin) if w['name']=='plugrepo'][0])")" >/dev/null; sleep 0.8
 check "a row's actions are in the palette" "$($CLI palette 'list them' | head -1)" "^List them"

@@ -136,13 +136,32 @@ final class PluginHost {
                 return DispatchQueue.main.async { done("", "can't run: \(error.localizedDescription)", 0) }
             }
             let limit = Self.timeout
-            let killer = DispatchWorkItem { if proc.isRunning { timedOut = true; proc.terminate() } }
+            let killer = DispatchWorkItem {
+                guard proc.isRunning else { return }
+                timedOut = true; proc.terminate()
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1) { if proc.isRunning { kill(proc.processIdentifier, SIGKILL) } }
+            }
             DispatchQueue.global().asyncAfter(deadline: .now() + limit, execute: killer)
-            // Read before waiting, so a chatty plugin can't fill the pipe and stall.
-            let data = out.fileHandleForReading.readDataToEndOfFile()
-            let edata = err.fileHandleForReading.readDataToEndOfFile()
+            // Both pipes are read as they fill, so a chatty plugin can't stall, and only what's used is kept.
+            let lock = NSLock(), ended = DispatchSemaphore(value: 0) // not a DispatchGroup: letting one go before it empties crashes
+            var data = Data(), edata = Data()
+            func drain(_ pipe: Pipe, _ keep: @escaping (Data) -> Void) {
+                pipe.fileHandleForReading.readabilityHandler = { h in
+                    let d = h.availableData
+                    guard !d.isEmpty else { h.readabilityHandler = nil; ended.signal(); return }
+                    lock.lock(); keep(d); lock.unlock()
+                }
+            }
+            drain(out) { if data.count < 65536 { data.append($0) } }
+            drain(err) { edata = Data((edata + $0).suffix(2048)) }
             proc.waitUntilExit()
             killer.cancel()
+            // Something it left running in the background can hold the pipes open for good: don't wait for that.
+            let until = DispatchTime.now() + 0.5
+            if ended.wait(timeout: until) == .timedOut || ended.wait(timeout: until) == .timedOut {
+                out.fileHandleForReading.readabilityHandler = nil; err.fileHandleForReading.readabilityHandler = nil
+            }
+            lock.lock(); defer { lock.unlock() }
             let ms = Int(Date().timeIntervalSince(t0) * 1000)
             let text = String(decoding: data.prefix(65536), as: UTF8.self)
             var error: String?

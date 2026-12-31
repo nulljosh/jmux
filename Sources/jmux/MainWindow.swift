@@ -34,19 +34,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // A plain item (not `sidebarWithViewController`) so the sidebar is a solid cool tone,
         // not vibrancy tinted by whatever wallpaper is behind the window.
         sidebarItem = NSSplitViewItem(viewController: host)
-        sidebarItem.minimumThickness = 220
-        sidebarItem.maximumThickness = 380
+        sidebarItem.minimumThickness = Self.sidebarWidths.first!.1
+        sidebarItem.maximumThickness = Self.sidebarWidths.last!.1
         sidebarItem.canCollapse = true
-        sidebarItem.holdingPriority = .defaultHigh + 10
+        // Above the side panel's width (400), so opening the panel never shrinks the sidebar, but under 490
+        // (dragThatCannotResizeWindow): any higher and the divider won't drag.
+        sidebarItem.holdingPriority = .init(450)
 
         let vc = NSViewController()
         content.wantsLayer = true
         content.layer?.backgroundColor = Theme.background.cgColor
         vc.view = content
         let contentItem = NSSplitViewItem(viewController: vc)
+        contentItem.minimumThickness = Self.contentMin
 
         let toolbar = NSTitlebarAccessoryViewController()
-        let buttons = NSHostingView(rootView: TitleButtons(state: state, toggleSidebar: { [weak self] in self?.toggleSidebar() }))
+        let buttons = NSHostingView(rootView: TitleButtons(state: state, toggleSidebar: { [weak self] in self?.toggleSidebar() },
+                                                         setWidth: { [weak self] in self?.setSidebarWidth($0) }))
         buttons.frame = NSRect(x: 0, y: 0, width: 112, height: 28)
         toolbar.view = buttons
         toolbar.layoutAttribute = .left
@@ -72,7 +76,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         if !AppState.qa { w.setFrameAutosaveName("jmux.main") }
         if UserDefaults.standard.object(forKey: "NSSplitView Subview Frames jmux.split") == nil || AppState.qa {
-            split.splitView.setPosition(252, ofDividerAt: 0)
+            split.splitView.setPosition(Self.sidebarWidths[1].1, ofDividerAt: 0)
         }
 
         state.onLayoutChange = { [weak self] in self?.rebuild() }
@@ -80,6 +84,44 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     func toggleSidebar() { sidebarItem.animator().isCollapsed.toggle() }
+
+    /// The sidebar's set widths. Dragging its edge gives anything in between; the split view remembers it.
+    static let sidebarWidths: [(String, CGFloat)] = [("Narrow", 190), ("Normal", 252), ("Wide", 340), ("Extra Wide", 460)]
+    /// The terminals always keep this much.
+    private static let contentMin: CGFloat = 200
+    var sidebarWidth: CGFloat { sidebarItem.viewController.view.frame.width }
+
+    func setSidebarWidth(_ w: CGFloat) {
+        if sidebarItem.isCollapsed { sidebarItem.isCollapsed = false; split.view.layoutSubtreeIfNeeded() }
+        split.splitView.setPosition(min(w, widestSidebar), ofDividerAt: 0)
+    }
+
+    private var widestSidebar: CGFloat {
+        let sv = split.splitView, d = sv.dividerThickness
+        return sv.bounds.width - Self.contentMin - d - (sideItem.isCollapsed ? 0 : sideBox.frame.width + d)
+    }
+
+    /// The next set width up or down from where it is now.
+    func stepSidebar(_ up: Bool) {
+        let all = Self.sidebarWidths.map(\.1), now = sidebarWidth
+        // Not animated: a second press reads the width, and mid-animation that would be too small.
+        guard !sidebarItem.isCollapsed else { if up { sidebarItem.isCollapsed = false } else { NSSound.beep() }; return }
+        guard let w = up ? all.first(where: { $0 > now + 1 }) : all.last(where: { $0 < now - 1 }), !up || widestSidebar > now + 1 else { return NSSound.beep() }
+        setSidebarWidth(w)
+    }
+
+    /// QA: drag the sidebar's edge with real mouse events.
+    func dragSidebar(to x: CGFloat) {
+        guard let w = window else { return }
+        let sv = split.splitView, y = sv.bounds.midY
+        func ev(_ t: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: t, location: sv.convert(NSPoint(x: x, y: y), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        let from = sidebarWidth + 0.5
+        for e in [ev(.leftMouseDragged, (from + x) / 2), ev(.leftMouseDragged, x), ev(.leftMouseUp, x)] { NSApp.postEvent(e, atStart: false) }
+        sv.mouseDown(with: ev(.leftMouseDown, from))
+    }
 
     /// Rebuild the split tree for the selected workspace, reusing terminal views.
     /// Divider positions live in the model (`Node.fractions`), so they survive rebuilds and relaunches.

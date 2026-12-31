@@ -732,6 +732,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.selected?.focused.id.uuidString ?? "ok"
         case "web": // debug: browser panes in the selected workspace, url and page title
             return state.selected?.panes.compactMap { p in p.url.map { "\($0.absoluteString)\t\(p.webTitle)" } }.joined(separator: "\n") ?? ""
+        case "qa-drag-sidebar": // QA: drag the sidebar's edge to x
+            guard AppState.qa, let x = Double(arg(1) ?? "") else { return "error" }
+            window.dragSidebar(to: x); return "ok"
+        case "sidebar-width": return String(Int(window.sidebarWidth.rounded())) // debug
         case "sidebar": return window.sidebarItem.isCollapsed ? "collapsed" : "shown" // debug
         case "panes": return state.selected?.panes.map { $0.id.uuidString }.joined(separator: "\n") ?? ""
         case "fractions": // debug: top-level split fractions of the selected workspace; "column": the focused pane's split
@@ -786,6 +790,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func prevPane(_ s: Any?) { state.focusNeighbour(-1) }
     @objc func jumpUnread(_ s: Any?) { state.jumpToLatestUnread() }
     @objc func clearNotes(_ s: Any?) { state.clearNotes() }
+    @objc func widerSidebar(_ s: Any?) { window.stepSidebar(true) }
+    @objc func narrowerSidebar(_ s: Any?) { window.stepSidebar(false) }
     @objc func toggleJmuxSidebar(_ s: Any?) { window.toggleSidebar() } // not toggleSidebar(_:): NSSplitViewController takes that selector and swallows ⌘B
     /// In the sidebar when it's showing; otherwise (hidden, or the workspace has its own window) in a small prompt at the top.
     @objc func rename(_ s: Any?) {
@@ -903,6 +909,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sub("View", [
             item("Hibernate or Wake Agent", #selector(hibernateAgent(_:)), "h", [.command, .option, .control]),
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),
+            item("Wider Sidebar", #selector(widerSidebar(_:)), "=", [.command, .option]),
+            item("Narrower Sidebar", #selector(narrowerSidebar(_:)), "-", [.command, .option]),
             item("Toggle Side Panel", #selector(toggleSidePanel(_:)), "b", [.command, .option]),
             item("Add to Side Panel…", #selector(addSideAction(_:))),
             item("Zoom Pane", #selector(zoomPane(_:)), "\r", [.command, .shift]),

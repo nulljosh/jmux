@@ -524,12 +524,16 @@ struct NotesPanel: View {
 struct TitleButtons: View {
     @ObservedObject var state: AppState
     let toggleSidebar: () -> Void
+    let setWidth: (CGFloat) -> Void
     @State private var showNotes = false
 
     var body: some View {
         let unread = state.workspaces.reduce(0) { $0 + $1.unreadCount }
         HStack(spacing: 4) {
-            ToolButton(symbol: "sidebar.left", help: "Toggle Sidebar (⌘B)", action: toggleSidebar)
+            ToolButton(symbol: "sidebar.left", help: "Toggle Sidebar (⌘B). Right-click for its width", action: toggleSidebar)
+                .contextMenu {
+                    ForEach(MainWindowController.sidebarWidths, id: \.0) { name, w in Button(name) { setWidth(w) } }
+                }
             ToolButton(symbol: unread > 0 ? "bell.fill" : "bell", help: "Notifications (⇧⌘I)", tint: unread > 0 ? .accentColor : nil) {
                 showNotes.toggle()
             }

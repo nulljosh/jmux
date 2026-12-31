@@ -12,6 +12,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var inbox: [Message] = []
     var onLayoutChange: (() -> Void)?
     var portTimer: Timer?
+    var portScanning = false
     // Used by Git.swift and Pages.swift; an extension can't hold them.
     var gitJobs: [ObjectIdentifier: DispatchWorkItem] = [:]
     var prCache: [String: (Date, PullRequest?)] = [:]

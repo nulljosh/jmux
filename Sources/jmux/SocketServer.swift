@@ -30,7 +30,7 @@ final class SocketServer {
         let ok = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
-        guard ok == 0, listen(fd, 16) == 0 else { close(fd); return }
+        guard ok == 0, listen(fd, 128) == 0 else { close(fd); return }
         chmod(path, 0o600)
         let s = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         s.setEventHandler { [weak self] in self?.accept() }

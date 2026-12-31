@@ -135,6 +135,7 @@ check "⌘N new workspace" "$($CLI key n cmd >/dev/null; $CLI list | wc -l | tr 
 check "⌘W closes last pane → closes workspace" "$($CLI key w cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "2"
 $CLI select 2 >/dev/null
 check "⌘B hides sidebar" "$($CLI key b cmd >/dev/null; sleep 0.5; $CLI sidebar)" collapsed
+check "⌥⌘- leaves a hidden sidebar hidden" "$($CLI key - cmd,opt >/dev/null; sleep 0.5; $CLI sidebar)" collapsed
 # With no sidebar to type in, ⇧⌘R asks in a small prompt at the top
 WAS=$($CLI list --json | python3 -c "import json,sys; print(next(w['name'] for w in json.load(sys.stdin) if w['selected']))")
 $CLI key r cmd,shift >/dev/null; sleep 0.5; $CLI palette-snapshot "$SHOTS/rename.png" >/dev/null
@@ -148,6 +149,23 @@ $CLI rename "$WAS" >/dev/null
 $CLI key b cmd >/dev/null; sleep 0.5
 $CLI key r cmd,shift >/dev/null; sleep 0.3
 check "with the sidebar showing, ⇧⌘R edits the name there" "$($CLI palette-type x)" "^closed$"
+# The sidebar's width: four set widths by key, anything in between by dragging its edge
+check "⌥⌘= makes the sidebar wider" "$($CLI key = cmd,opt >/dev/null; sleep 0.3; $CLI sidebar-width)" "^340$"
+check "...and wider again, then it stops" "$($CLI key = cmd,opt >/dev/null; $CLI key = cmd,opt >/dev/null; sleep 0.3; $CLI sidebar-width)" "^460$"
+$CLI snapshot "$SHOTS/sidebar-wide.png" >/dev/null
+check "dragging its edge sets any width" "$($CLI qa-drag-sidebar 300 >/dev/null; sleep 0.3; $CLI sidebar-width)" "^30[01]$"
+check "⌥⌘- goes down to the next set width" "$($CLI key - cmd,opt >/dev/null; sleep 0.3; $CLI sidebar-width)" "^252$"
+$CLI key - cmd,opt >/dev/null; sleep 0.3; $CLI snapshot "$SHOTS/sidebar-narrow.png" >/dev/null
+check "...and to the narrowest" "$($CLI sidebar-width)" "^190$"
+# In a small window the terminals keep 200 points, however wide the sidebar is asked to be
+$CLI qa-size 600 500 >/dev/null; sleep 0.3
+for _ in 1 2 3 4; do $CLI key = cmd,opt >/dev/null; done; sleep 0.3
+check "a wide sidebar leaves the terminals room in a small window" "$($CLI sidebar-width)" "^\(39[0-9]\|400\)$"
+$CLI qa-size 1200 760 >/dev/null; $CLI key b cmd >/dev/null; sleep 0.6
+$CLI key = cmd,opt >/dev/null; $CLI key = cmd,opt >/dev/null; sleep 0.3
+check "a quick double press on a hidden sidebar opens it, then widens it" "$($CLI sidebar-width)" "^460$"
+$CLI key - cmd,opt >/dev/null; $CLI key - cmd,opt >/dev/null; $CLI key - cmd,opt >/dev/null; sleep 0.3
+$CLI key = cmd,opt >/dev/null
 check "⌘D splits" "$($CLI key d cmd >/dev/null; field 2)" "4"
 check "⇧⌘↩ zooms" "$($CLI key '\r' cmd,shift >/dev/null; field 7)" "true"
 $CLI key '\r' cmd,shift >/dev/null
