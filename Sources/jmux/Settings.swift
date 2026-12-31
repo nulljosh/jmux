@@ -77,8 +77,13 @@ struct SettingsView: View {
     @State private var notifyAfter = Double(ConfigFile.value("notify-after") ?? "") ?? Double(AppState.longRun)
     @State private var hold = PlanMeter.holdAt.map { String(Int($0)) } ?? "off"
 
+    private func tab(_ name: String, _ icon: String, @ViewBuilder _ content: () -> some View) -> some View {
+        Form(content: content).formStyle(.grouped).tabItem { Label(name, systemImage: icon) }
+    }
+
     var body: some View {
-        Form {
+        TabView {
+          tab("Appearance", "paintpalette") {
             Section {
                 Picker("Font", selection: $font) {
                     ForEach(Array(Set(ConfigFile.monoFonts + [font])).sorted(), id: \.self) { Text($0).tag($0) }
@@ -95,6 +100,8 @@ struct SettingsView: View {
                     }
                 }
             } header: { Text("Appearance") }
+          }
+          tab("Terminal", "terminal") {
             Section {
                 TextField("Command", text: $command, prompt: Text("Login shell"))
                     .onSubmit { ConfigFile.set("command", command.isEmpty ? nil : command); apply() }
@@ -109,6 +116,9 @@ struct SettingsView: View {
                 Stepper(value: $notifyAfter, in: 5...600, step: 5) { Text("Ring when a command runs \(Int(notifyAfter)) s or longer") }
                     .onChange(of: notifyAfter) { ConfigFile.set("notify-after", String(Int($0))); apply() }
             } header: { Text("Panes") }
+          }
+          tab("Agents", "sparkles") {
+            HooksSection()
             Section {
                 Picker("Hold new prompts at", selection: $hold) {
                     ForEach(["80", "85", "90", "95"], id: \.self) { Text("\($0)% of the plan").tag($0) }
@@ -118,6 +128,14 @@ struct SettingsView: View {
             } header: { Text("Claude plan") } footer: {
                 Text("The sidebar shows how much of the 5-hour and weekly limits is used. Past the line, new prompts wait and go by themselves after the reset; send one twice to go now.").font(.caption)
             }
+            if let s = (NSApp.delegate as? AppDelegate)?.state { PluginsSection(state: s) }
+          }
+          tab("Devices", "iphone") {
+            RemoteSection()
+            if let f = (NSApp.delegate as? AppDelegate)?.state.fleet { FleetSection(fleet: f) }
+          }
+          tab("General", "gearshape") {
+            UpdateSection()
             Section {
                 HStack {
                     Text(ConfigFile.path.replacingOccurrences(of: Home.path, with: "~"))
@@ -132,15 +150,10 @@ struct SettingsView: View {
             } header: { Text("Config file") } footer: {
                 Text("jmux reads ~/.config/ghostty/config first, then this file. Settings writes here.").font(.caption)
             }
-            HooksSection()
-            RemoteSection()
-            if let f = (NSApp.delegate as? AppDelegate)?.state.fleet { FleetSection(fleet: f) }
-            if let s = (NSApp.delegate as? AppDelegate)?.state { PluginsSection(state: s) }
-            UpdateSection()
+          }
         }
-        .formStyle(.grouped)
-        // A fixed height that fits a small screen; the form scrolls.
-        .frame(width: 480, height: 660)
+        // A fixed height that fits a small screen; a long tab scrolls.
+        .frame(width: 520, height: 620)
     }
 }
 

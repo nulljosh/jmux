@@ -26,9 +26,8 @@ struct Sidebar: View {
                         }
                         Row(ws: ws, index: i, selected: state.selected === ws, shared: state.shares.share(of: ws), renaming: renaming === ws, draft: $draft,
                             openPort: { state.openPort($0, in: ws) }) {
-                            ws.customName = draft.trimmingCharacters(in: .whitespaces).isEmpty ? nil : draft
                             renaming = nil
-                            state.save(); state.objectWillChange.send()
+                            state.rename(ws, draft)
                             if state.selected === ws { state.focus(ws.focused) }
                         }
                         .contentShape(Rectangle())
@@ -54,20 +53,7 @@ struct Sidebar: View {
                                 Divider()
                             }
                             Button(ws.pinned ? "Unpin" : "Pin to Top") { state.setPinned(ws, !ws.pinned) }
-                            Menu("Colour") {
-                                ForEach(Workspace.colors, id: \.self) { c in
-                                    Button { state.setColor(ws, c) } label: { Text(c.capitalized) + Text(ws.color == c ? "  ✓" : "") }
-                                }
-                                Divider()
-                                Button("None") { state.setColor(ws, nil) }
-                            }
-                            Menu("Group") {
-                                ForEach(state.groups, id: \.self) { g in
-                                    Button { state.setGroup(ws, g) } label: { Text(g) + Text(ws.group == g ? "  ✓" : "") }
-                                }
-                                Button("New Group…") { if let g = Self.askGroupName() { state.setGroup(ws, g) } }
-                                if ws.group != nil { Divider(); Button("Remove from Group") { state.setGroup(ws, nil) } }
-                            }
+                            ColorAndGroupMenus(ws: ws, state: state, groups: state.groups)
                             Button("Split Right") { state.select(ws); state.split(vertical: false) }
                             Button("Split Down") { state.select(ws); state.split(vertical: true) }
                             if let s = state.shares.share(of: ws) {
@@ -98,6 +84,32 @@ struct Sidebar: View {
         .background(Color(nsColor: Theme.sidebar))
         .onReceive(NotificationCenter.default.publisher(for: .renameWorkspace)) { _ in
             if let s = state.selected { draft = s.displayName; renaming = s }
+        }
+    }
+}
+
+/// The Colour and Group submenus. The current choice is read here, in `body`, and passed down as a value:
+/// read inside the ForEach, SwiftUI never sees it change, and the tick stays where it first was.
+struct ColorAndGroupMenus: View {
+    @ObservedObject var ws: Workspace
+    let state: AppState
+    let groups: [String]
+
+    var body: some View {
+        let color = ws.color, group = ws.group
+        Menu("Colour") {
+            ForEach(Workspace.colors, id: \.self) { c in
+                Toggle(c.capitalized, isOn: Binding(get: { color == c }, set: { _ in state.setColor(ws, c) }))
+            }
+            Divider()
+            Toggle("None", isOn: Binding(get: { color == nil }, set: { _ in state.setColor(ws, nil) }))
+        }
+        Menu("Group") {
+            ForEach(groups, id: \.self) { g in
+                Toggle(g, isOn: Binding(get: { group == g }, set: { _ in state.setGroup(ws, g) }))
+            }
+            Button("New Group…") { if let g = Sidebar.askGroupName() { state.setGroup(ws, g) } }
+            if group != nil { Divider(); Button("Remove from Group") { state.setGroup(ws, nil) } }
         }
     }
 }
@@ -174,6 +186,9 @@ private struct Row: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(badgeFill)
+                    // A ring keeps the colour readable on the accent card, even blue on blue.
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(.white.opacity(selected && ws.color != nil && ws.unreadCount == 0 ? 0.9 : 0), lineWidth: 1.5))
                 Text(index < 9 ? "\(index + 1)" : "·")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .foregroundStyle(badgeText)
@@ -318,7 +333,10 @@ private struct Row: View {
 
     private var blocked: Bool { ws.panes.contains { $0.agent == .blocked } }
     private var badgeFill: Color {
-        if selected { return Color.white.opacity(ws.unreadCount > 0 ? 1 : 0.22) }
+        if selected {
+            if ws.unreadCount > 0 { return .white }
+            return ws.color.map(Color.named) ?? Color.white.opacity(0.22)
+        }
         if blocked { return Color.orange }
         if ws.unreadCount > 0 { return Color.accentColor }
         return ws.color.map { Color.named($0).opacity(0.85) } ?? Color.primary.opacity(0.07)
@@ -506,12 +524,16 @@ struct NotesPanel: View {
 struct TitleButtons: View {
     @ObservedObject var state: AppState
     let toggleSidebar: () -> Void
+    let setWidth: (CGFloat) -> Void
     @State private var showNotes = false
 
     var body: some View {
         let unread = state.workspaces.reduce(0) { $0 + $1.unreadCount }
         HStack(spacing: 4) {
-            ToolButton(symbol: "sidebar.left", help: "Toggle Sidebar (⌘B)", action: toggleSidebar)
+            ToolButton(symbol: "sidebar.left", help: "Toggle Sidebar (⌘B). Right-click for its width", action: toggleSidebar)
+                .contextMenu {
+                    ForEach(MainWindowController.sidebarWidths, id: \.0) { name, w in Button(name) { setWidth(w) } }
+                }
             ToolButton(symbol: unread > 0 ? "bell.fill" : "bell", help: "Notifications (⇧⌘I)", tint: unread > 0 ? .accentColor : nil) {
                 showNotes.toggle()
             }

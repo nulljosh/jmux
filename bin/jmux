@@ -17,8 +17,8 @@ case "${1:-}" in
       set -- new "$d" "$@"
     else echo "jmux: no such folder: $1" >&2; exit 1; fi ;;
 esac
-# The status line is the exception: it has to print something with or without the app.
-[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || [ "${1:-}" = doctor ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
+# The exceptions have to print something with or without the app: the status line, tests, doctor and the help.
+case "${1:-}" in statusline|test|doctor|""|help|-h|--help) ;; *) false ;; esac || [ -S "$SOCK" ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
 flowenv() { # this shell's variables for a flow's ${NAME}: NAME=value, one per \037, none with a tab
   env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -v "$(printf '\t')" | tr '\n' '\037'
@@ -394,6 +394,26 @@ case "$cmd" in
   hooks)   # jmux hooks [setup|remove] [--claude settings.json] [--codex config.toml]
     act=""; cf=""; xf=""
     while [ $# -gt 0 ]; do case "$1" in --claude) cf=$2; shift 2 ;; --codex) xf=$2; shift 2 ;; *) act=$1; shift ;; esac; done
+    case "$SOCK" in /tmp/jmux-????????.sock)  # a `jmux ssh` host: the app would edit the Mac's files, so do it here
+      [ "$act" = setup ] || { echo "error: on this machine only \`jmux hooks setup\` works" >&2; exit 1; }
+      python3 - <<'PY'
+import json, os, shutil
+p = os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'), 'settings.json')
+o = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
+hooks, added = o.setdefault('hooks', {}), 0
+for event in ['UserPromptSubmit', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd']:  # Hooks.events
+    groups = hooks.setdefault(event, [])
+    if 'jmux claude-hook' not in json.dumps(groups):
+        groups.append({'hooks': [{'type': 'command', 'command': '$HOME/.local/bin/jmux claude-hook || true'}]})
+        added += 1
+if added:
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    if os.path.exists(p): shutil.copy(p, p + '.jmux-backup')
+    with open(p, 'w') as f: json.dump(o, f, indent=2)
+print('claude: added %d hooks' % added if added else 'claude: already set up')
+PY
+      exit ;;
+    esac
     req hooks "$act" "$cf" "$xf" ;;
   codex-hook)  # Codex `notify`: JSON in $1 after each turn
     [ -n "$JMUX_PANE_ID" ] || exit 0

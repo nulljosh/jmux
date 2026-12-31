@@ -12,6 +12,7 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
     var inbox: [Message] = []
     var onLayoutChange: (() -> Void)?
     var portTimer: Timer?
+    var portScanning = false
     // Used by Git.swift and Pages.swift; an extension can't hold them.
     var gitJobs: [ObjectIdentifier: DispatchWorkItem] = [:]
     var prCache: [String: (Date, PullRequest?)] = [:]
@@ -416,7 +417,8 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
             guard let self, let p else { return }
             _ = self.openLink(link, from: p)
         }
-        t.onShellPid = { [weak p] pid in p?.detachedPid = pid }
+        // Anything printed in a terminal can claim a pid, and hibernate signals its children: only jmuxd's own count.
+        t.onShellPid = { [weak p] pid in if AppState.detach, AppState.isJmuxdChild(pid) { p?.detachedPid = pid } }
         t.onProgress = { [weak self, weak p] v in
             guard let self, let p else { return }
             self.setStatus(nil, progress: .some(v), pane: p)
@@ -513,6 +515,12 @@ final class AppState: NSObject, ObservableObject, LocalProcessTerminalViewDelega
         save(); objectWillChange.send()
     }
 
+    /// An empty name goes back to the automatic one.
+    func rename(_ ws: Workspace, _ name: String) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        ws.customName = n.isEmpty ? nil : n
+        save(); objectWillChange.send()
+    }
     func setPinned(_ ws: Workspace, _ on: Bool) { ws.pinned = on; ws.objectWillChange.send(); arrange() }
     func setColor(_ ws: Workspace, _ c: String?) { ws.color = c; ws.objectWillChange.send(); save(); objectWillChange.send() }
     func setGroup(_ ws: Workspace, _ g: String?) {

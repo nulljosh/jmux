@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let state = AppState()
     var window: MainWindowController!
     var server: SocketServer!
+    /// What `jmux ssh` forwards to a host: a few status commands, never the whole socket.
+    var hostServer: SocketServer!
     let palette = PaletteController()
     var vaultWindow: VaultWindowController?
     var tasksWindow: NSWindow?
@@ -31,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self?.state.reloadConfig() }
         }
-        palette.onClosed = { [weak self] in if let p = self?.state.selected?.focused { self?.state.focus(p) } }
+        palette.onClosed = { [weak self] in self?.palette.parent = self?.window.window; if let p = self?.state.selected?.focused { self?.state.focus(p) } }
         server = SocketServer(path: state.socketPath) { [weak self] f, reply in
             guard let self else { return reply("error") }
             if f.first == "browser" { self.browserCommand(f) { r in self.state.flowNote(f, reply: r); reply(r) } }
@@ -60,6 +62,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             else { reply(self.handle(f)) }
         }
         server.start()
+        hostServer = SocketServer(path: state.sshSocketPath) { [weak self] f, reply in
+            // A refused plan-limit question gets no answer: Claude's hook would read an error as something to say.
+            guard let self, self.state.allowsFromHost(f) else { return reply(f.first == "usage-gate" ? "" : "error: not from another machine") }
+            reply(self.handle(f))
+        }
+        hostServer.start()
         // The iPhone app: same commands, through the remote allowlist.
         RemoteServer.shared.supportDir = state.supportDir
         Pack.supportDir = state.supportDir.path
@@ -83,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if ProcessInfo.processInfo.environment["JMUX_QA"] == nil { NSApp.activate(ignoringOtherApps: true) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { state.save(full: true); state.costs.save(); server.stop() }
+    func applicationWillTerminate(_ n: Notification) { state.save(full: true); state.costs.save(); server.stop(); hostServer.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
@@ -199,6 +207,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case "qa-size": // QA: qa-size <w> <h>: the main window's content size, for screenshots
             guard AppState.qa, let w = Double(arg(1) ?? ""), let h = Double(arg(2) ?? "") else { return "error" }
             window.window?.setContentSize(NSSize(width: w, height: h)); return "ok"
+        case "qa-menu": // QA: qa-menu <submenu> [item]: the top tab's right-click menu, read (and picked from) without opening it
+            guard AppState.qa, let v = window.sidebarItem?.viewController.view, let w = v.window,
+                  let e = NSEvent.mouseEvent(with: .rightMouseDown, location: v.convert(NSPoint(x: 100, y: v.isFlipped ? 85 : v.bounds.height - 85), to: nil), modifierFlags: [],
+                                             timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return "error" }
+            var hit = v.hitTest(v.superview?.convert(e.locationInWindow, from: nil) ?? .zero), menu: NSMenu?
+            while let h = hit, menu == nil { menu = h.menu(for: e); hit = h.superview }
+            menu?.delegate?.menuNeedsUpdate?(menu!)
+            guard let sub = menu?.items.first(where: { $0.title == arg(1) })?.submenu else { return "error: no such menu" }
+            sub.delegate?.menuNeedsUpdate?(sub)
+            if let pick = arg(2) {
+                guard let i = sub.items.firstIndex(where: { $0.title == pick }) else { return "error: no such item" }
+                sub.performActionForItem(at: i)
+                return "ok"
+            }
+            return sub.items.filter { !$0.isSeparatorItem }.map { $0.title + ($0.state == .on ? " ✓" : "") }.joined(separator: ", ")
         case "tasks": // tasks [status] | start <plan> [agent] [max] [supervisor] | merge N | discard N | stop | exited [pane]
             switch arg(1) ?? "" {
             case "start":
@@ -578,8 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return "ok"
         case "rename": // rename <name> [workspace-id]
             let ws = arg(2).flatMap { id in state.workspaces.first { $0.id.uuidString == id } } ?? state.selected
-            ws?.customName = (arg(1) ?? "").isEmpty ? nil : arg(1)
-            state.save(); state.objectWillChange.send()
+            if let ws { state.rename(ws, arg(1) ?? "") }
             return "ok"
         case "clear": state.clearNotes(); return "ok"
         case "snapshot": // snapshot <png path> [settings|quick]  (headless QA)
@@ -604,6 +626,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             func dirty(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(dirty) }
             if let v = w.contentView { dirty(v) }
             w.display()   // off-screen windows are occluded and skip redraws; capture a fresh frame
+            // Site pictures stay sharp on a 1x screen: redraw the window's views into a 2x bitmap.
+            if AppState.qa, ProcessInfo.processInfo.environment["JMUX_QA_2X"] != nil, let v = w.contentView?.superview,
+               let big = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width) * 2, pixelsHigh: Int(v.bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+                big.size = v.bounds.size
+                v.cacheDisplay(in: v.bounds, to: big)
+                NSGraphicsContext.saveGraphicsState()   // terminals paint their background on the layer, which this skips
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: big)
+                Theme.background.setFill(); NSRect(origin: .zero, size: big.size).fill(using: .destinationOver)
+                NSGraphicsContext.restoreGraphicsState()
+                try? big.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                return "ok"
+            }
             guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber), [.boundsIgnoreFraming, .bestResolution]) else { return "error" }
             let rep = NSBitmapImageRep(cgImage: cg)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
@@ -621,6 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             openSearch(query: arg(1) ?? "")
             return palette.model?.filtered.prefix(3).map { "\($0.title) · \($0.subtitle ?? "")" }.joined(separator: "|") ?? ""
         case "palette-run": palette.model?.runSelected(); return "ok"
+        case "palette-type": palette.model?.query = arg(1) ?? ""; return palette.isOpen ? "ok" : "closed" // QA
         case "palette-close": palette.close(); return "ok"
         case "palette-snapshot":
             guard let path = arg(1), let n = palette.windowNumber,
@@ -696,6 +732,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return state.selected?.focused.id.uuidString ?? "ok"
         case "web": // debug: browser panes in the selected workspace, url and page title
             return state.selected?.panes.compactMap { p in p.url.map { "\($0.absoluteString)\t\(p.webTitle)" } }.joined(separator: "\n") ?? ""
+        case "qa-drag-sidebar": // QA: drag the sidebar's edge to x
+            guard AppState.qa, let x = Double(arg(1) ?? "") else { return "error" }
+            window.dragSidebar(to: x); return "ok"
+        case "sidebar-width": return String(Int(window.sidebarWidth.rounded())) // debug
         case "sidebar": return window.sidebarItem.isCollapsed ? "collapsed" : "shown" // debug
         case "panes": return state.selected?.panes.map { $0.id.uuidString }.joined(separator: "\n") ?? ""
         case "fractions": // debug: top-level split fractions of the selected workspace; "column": the focused pane's split
@@ -750,8 +790,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func prevPane(_ s: Any?) { state.focusNeighbour(-1) }
     @objc func jumpUnread(_ s: Any?) { state.jumpToLatestUnread() }
     @objc func clearNotes(_ s: Any?) { state.clearNotes() }
+    @objc func widerSidebar(_ s: Any?) { window.stepSidebar(true) }
+    @objc func narrowerSidebar(_ s: Any?) { window.stepSidebar(false) }
     @objc func toggleJmuxSidebar(_ s: Any?) { window.toggleSidebar() } // not toggleSidebar(_:): NSSplitViewController takes that selector and swallows ⌘B
-    @objc func rename(_ s: Any?) { NotificationCenter.default.post(name: .renameWorkspace, object: nil) }
+    /// In the sidebar when it's showing; otherwise (hidden, or the workspace has its own window) in a small prompt at the top.
+    @objc func rename(_ s: Any?) {
+        guard let ws = state.selected else { return }
+        let own = state.windows[ObjectIdentifier(ws)]?.window
+        if own == nil, !window.sidebarItem.isCollapsed { return NotificationCenter.default.post(name: .renameWorkspace, object: nil) }
+        if palette.isOpen { palette.close() }
+        palette.parent = own ?? window.window
+        palette.open(items: [], query: ws.displayName, placeholder: "Workspace name", submit: { [weak self] in self?.state.rename(ws, $0) })
+    }
     @objc func renameTab(_ s: Any?) {
         guard let p = state.selected?.focused else { return }
         let a = NSAlert(); a.messageText = "Rename Tab"; a.informativeText = "Leave empty to follow the shell title."
@@ -859,6 +909,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sub("View", [
             item("Hibernate or Wake Agent", #selector(hibernateAgent(_:)), "h", [.command, .option, .control]),
             item("Toggle Sidebar", #selector(toggleJmuxSidebar(_:)), "b"),
+            item("Wider Sidebar", #selector(widerSidebar(_:)), "=", [.command, .option]),
+            item("Narrower Sidebar", #selector(narrowerSidebar(_:)), "-", [.command, .option]),
             item("Toggle Side Panel", #selector(toggleSidePanel(_:)), "b", [.command, .option]),
             item("Add to Side Panel…", #selector(addSideAction(_:))),
             item("Zoom Pane", #selector(zoomPane(_:)), "\r", [.command, .shift]),

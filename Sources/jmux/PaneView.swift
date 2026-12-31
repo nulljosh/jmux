@@ -16,7 +16,8 @@ final class BrowserView: WKWebView, WKNavigationDelegate {
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             // Only jmux's own file pages may talk to it, never a dev server or the web.
             guard m.frameInfo.request.url?.isFileURL == true, let body = m.body as? [String: Any] else { return }
-            view?.onScript?(body)
+            // Which page is talking is ours to say, not the page's.
+            view?.onScript?(body.merging(["from": m.frameInfo.request.url?.path ?? ""]) { _, real in real })
         }
     }
 

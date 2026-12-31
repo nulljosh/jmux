@@ -42,7 +42,9 @@ case "${JMUX_SLOW:-1}" in 1) ;; *) sleep() { command sleep "$(awk -v s="$1" -v k
 # A server started in the background is there once its port answers.
 answers() { i=0; until nc -z 127.0.0.1 "$1" 2>/dev/null || [ $i -gt 150 ]; do command sleep 0.1; i=$((i+1)); done; }
 fails=0; ran=0; PID=
-check() { ran=$((ran+1)); if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); fi; }
+failed=   # every FAIL so far: qa.sh says them again at the end, where a long log is still whole
+check() { ran=$((ran+1)); if [ "$2" = "$3" ] || printf '%s' "$2" | grep -q -- "$3"; then echo "PASS $1"; else echo "FAIL $1 (got: $2 | want: $3)"; fails=$((fails+1)); failed="${failed}FAIL $1 (got: $2 | want: $3)
+"; fi; }
 field() { $CLI state | cut -f"$1"; }
 launch() {
   "$APP" >>"$DIR/log" 2>&1 & PID=$!

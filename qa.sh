@@ -18,4 +18,4 @@ $CLI quit >/dev/null 2>&1; sleep 0.5; kill $PID 2>/dev/null
 grep -i "error\|exception\|ambiguous" "$DIR/log" | head -3
 echo "shots: $SHOTS"
 [ $ran -gt 0 ] || { echo "FAIL no checks ran"; exit 1; }
-[ $fails -eq 0 ] && echo "ALL PASS ($ran checks)" || { echo "$fails of $ran FAILED"; exit 1; }
+[ $fails -eq 0 ] && echo "ALL PASS ($ran checks)" || { printf '%s' "$failed"; echo "$fails of $ran FAILED"; exit 1; }

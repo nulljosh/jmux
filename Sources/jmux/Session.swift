@@ -28,6 +28,15 @@ extension AppState {
     /// jmuxd sessions alive right now (read once at restore).
     static var liveSessions: Set<String> = []
 
+    static func isJmuxdChild(_ pid: pid_t) -> Bool {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard pid > 1, proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return false }
+        var name = [CChar](repeating: 0, count: 64)
+        proc_name(Int32(info.pbi_ppid), &name, UInt32(name.count))
+        return String(cString: name) == "jmuxd"
+    }
+
     static func jmuxdList() -> Set<String> {
         guard let d = PaneView.jmuxd else { return [] }
         let out = run(d, ["list"]) ?? ""

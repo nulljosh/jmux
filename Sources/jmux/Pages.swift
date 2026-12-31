@@ -86,7 +86,11 @@ extension AppState {
     func handleScript(_ body: [String: Any], from p: Pane) {
         if body["type"] as? String == "sim", let a = body["action"] as? String, let u = simUDID(p) { return simAction(a, udid: u, from: p, body: body) }
         if body["type"] as? String == "files", let path = body["path"] as? String { return openFromFiles(path, in: p) }
+        // Comments are typed into an agent, so only jmux's own review pages may send them. By folder, not by
+        // workspace id: ids change at every launch and a restored page keeps its old name.
+        let real = { (u: String) in URL(fileURLWithPath: u).resolvingSymlinksInPath().path }
         guard body["type"] as? String == "review", let ws = p.workspace,
+              real(body["from"] as? String ?? "").hasPrefix(real(supportDir.appendingPathComponent("review").path) + "/"),
               let list = body["comments"] as? [[String: Any]] else { return }
         let comments = list.compactMap { c -> (ref: String, text: String)? in
             guard let r = c["ref"] as? String, let t = c["text"] as? String, !t.isEmpty else { return nil }

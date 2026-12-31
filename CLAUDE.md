@@ -9,3 +9,7 @@ Swift/AppKit terminal for coding agents, macOS 13+. `./build.sh` builds, `./qa.s
 ## The loop
 
 State and restart prompt: `docs/dev/loop-handoff.md`. How each release was built: `docs/dev/loop-notes.md`.
+
+## Versioning
+
+Fix is a patch, feature is a minor, major only on Joshua's call. Roadmap steps (v101 to v1000) are not versions. 11.0 to 100.1 were inflated; 10.1.0 resumes the line.

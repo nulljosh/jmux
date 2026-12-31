@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		36779060DD3DC4EDE8C8B5A0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC4064E6A23AAEB908344D7F /* Assets.xcassets */; };
+		4A1E7C9B2D5F8A3C6E0B9D14 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8C3B5D2E9F1A4C7B0E6D2A85 /* PrivacyInfo.xcprivacy */; };
 		53D67B01E5E3E83DCA4DFBD6 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33335C92E09E93CB55A6C93C /* Model.swift */; };
 		56A0A401130836E0401B6197 /* Alert.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE86F0333E3701C707D253A8 /* Alert.swift */; };
 		5F9F06904F18D3A8CF468921 /* AlertKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9507FF5E71D794792539FAB5 /* AlertKey.swift */; };
@@ -52,6 +53,7 @@
 		5985143C8794AEA83FDBEE93 /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
 		74B593596E6C264E3D79D248 /* RemoteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteClient.swift; sourceTree = "<group>"; };
 		7DA95708246406AD69F8ED9F /* jmux.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = jmux.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8C3B5D2E9F1A4C7B0E6D2A85 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9507FF5E71D794792539FAB5 /* AlertKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertKey.swift; sourceTree = "<group>"; };
 		BC4064E6A23AAEB908344D7F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D430B6775744A00B917362AF /* JmuxApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JmuxApp.swift; sourceTree = "<group>"; };
@@ -93,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				BC4064E6A23AAEB908344D7F /* Assets.xcassets */,
+				8C3B5D2E9F1A4C7B0E6D2A85 /* PrivacyInfo.xcprivacy */,
 				3C6372588FF8AEB9320FCE8F /* AlertService */,
 				990241BB52A7F36480B2855F /* Shared */,
 				38382B23CC529C557B0BDDC4 /* Sources */,
@@ -192,6 +195,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				36779060DD3DC4EDE8C8B5A0 /* Assets.xcassets in Resources */,
+				4A1E7C9B2D5F8A3C6E0B9D14 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

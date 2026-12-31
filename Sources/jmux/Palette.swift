@@ -19,6 +19,8 @@ final class PaletteModel: ObservableObject {
     /// Set for search mode (⌥⌘F): results come from this instead of fuzzy-matching `items`.
     var search: ((String) -> [PaletteItem])?
     var placeholder = "Search actions and workspaces"
+    /// Set for a plain text prompt (rename): return hands over the text, and there is no list.
+    var submit: ((String) -> Void)?
 
     var filtered: [PaletteItem] {
         if let search { return query.trimmingCharacters(in: .whitespaces).count < 2 ? [] : search(query) }
@@ -54,6 +56,7 @@ final class PaletteModel: ObservableObject {
     }
 
     func runSelected() {
+        if let submit { let text = query; onClose(); return submit(text) }
         let list = filtered
         guard list.indices.contains(selection) else { return }
         let item = list[selection]
@@ -70,7 +73,7 @@ struct PaletteView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: model.submit == nil ? "magnifyingglass" : "pencil").foregroundStyle(.secondary)
                 TextField(model.placeholder, text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
@@ -79,34 +82,42 @@ struct PaletteView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 46)
-            Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
-            let list = Array(model.filtered.prefix(60).enumerated())
-            if list.isEmpty {
-                Text("No matches").font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 18)
-            } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: 1) {
-                            ForEach(list, id: \.element.id) { i, item in
-                                row(item, selected: i == model.selection)
-                                    .id(i)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { model.selection = i; model.runSelected() }
-                            }
-                        }
-                        .padding(6)
-                    }
-                    .frame(maxHeight: 340)
-                    .onChange(of: model.selection) { proxy.scrollTo($0) }
-                }
-            }
+            if model.submit == nil { results }
         }
-        .frame(width: 560)
+        .frame(width: model.submit == nil ? 560 : 380)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: Theme.sidebar)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.09)))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 30, y: 12)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // The old name starts selected, so typing replaces it.
+            if model.submit != nil { DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) } }
+        }
+    }
+
+    @ViewBuilder private var results: some View {
+        Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
+        let list = Array(model.filtered.prefix(60).enumerated())
+        if list.isEmpty {
+            Text("No matches").font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 18)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 1) {
+                        ForEach(list, id: \.element.id) { i, item in
+                            row(item, selected: i == model.selection)
+                                .id(i)
+                                .contentShape(Rectangle())
+                                .onTapGesture { model.selection = i; model.runSelected() }
+                        }
+                    }
+                    .padding(6)
+                }
+                .frame(maxHeight: 340)
+                .onChange(of: model.selection) { proxy.scrollTo($0) }
+            }
+        }
     }
 
     private func row(_ item: PaletteItem, selected: Bool) -> some View {
@@ -161,11 +172,12 @@ final class PaletteController: NSObject, NSWindowDelegate {
 
     var isOpen: Bool { panel != nil }
 
-    func open(items: [PaletteItem], query: String = "", search: ((String) -> [PaletteItem])? = nil, placeholder: String? = nil) {
+    func open(items: [PaletteItem], query: String = "", search: ((String) -> [PaletteItem])? = nil, placeholder: String? = nil, submit: ((String) -> Void)? = nil) {
         guard let parent, panel == nil else { return }
         let m = PaletteModel()
         m.items = items
         m.search = search
+        m.submit = submit
         if let placeholder { m.placeholder = placeholder }
         m.query = query
         m.onClose = { [weak self] in self?.close() }

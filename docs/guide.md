@@ -47,7 +47,7 @@ Everything jmux does, how to set it up, and how to build it. The short version i
 - **Splits that remember.** Layout, sizes, folders and recent text restore on relaunch, and Claude Code picks its session back up (`claude --resume`). Zoom any pane.
 - **Type into every pane at once.** ⌥⌘I (or `jmux broadcast on`) sends what you type to every pane in the workspace, each ringed in orange while it's on. Text jmux sends for you, like `jmux send`, still goes to one pane.
 - **Move panes and workspaces around.** Swap a pane with its neighbour, move it into a workspace of its own (`jmux break`) or into another one (`jmux join api`), and give a workspace its own window (Window → Move Workspace to New Window, or `jmux window`). Shells keep running through every move.
-- **Agents on other machines.** `jmux ssh build-box` (or "SSH to build-box" in the palette, which lists your ssh config's hosts and the ones you've opened) opens a workspace there. jmux forwards its socket over the connection and copies its CLI across, so once you run `jmux hooks setup` on that machine, its agents show working, blocked or done in your sidebar and ring like local ones. One sign-in covers both steps.
+- **Agents on other machines.** `jmux ssh build-box` (or "SSH to build-box" in the palette, which lists your ssh config's hosts and the ones you've opened) opens a workspace there. jmux forwards its socket over the connection and copies its CLI across, so once you run `jmux hooks setup` on that machine, its agents show working, blocked or done in your sidebar and ring like local ones. The machine can only report: it can't open, type into or read anything on your Mac. One sign-in covers both steps.
 - **Themes, light and dark.** Settings shows twelve themes as swatches (Catppuccin, Tokyo Night, GitHub, Dracula, Nord and more, plus any Ghostty theme by name). Light themes get a light window. Turn on "Match the Mac's light and dark mode" and jmux switches with the system (`theme = light:jmux Light,dark:jmux`).
 - **Quick terminal.** `quick-terminal = ctrl+grave` (or the switch in Settings) drops a terminal down from the top of the screen over any app, and the same key hides it. Window → Quick Terminal and `jmux quick` work without a hotkey.
 - **Stays awake for your agents.** While any agent is working, jmux keeps the Mac from idle-sleeping (the display can still sleep), and lets go when they're done. `keep-awake = false` turns it off; `jmux awake` says whether it's on.
@@ -245,7 +245,7 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⇧⌘U | Jump to latest unread |
 | ⇧⌘I | Notifications |
 | ⇧⌘K | Mark all read |
-| ⇧⌘R | Rename workspace |
+| ⇧⌘R | Rename workspace (in the sidebar, or in a prompt at the top when it is hidden) |
 | ⌘⌫ | Delete to line start |
 | ⌘F / ⌘G / ⇧⌘G | Find / next / previous |
 | ⌥⌘F | Search every pane, scrollback included |
@@ -253,6 +253,7 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⌘↑ / ⌘↓ | Previous / next prompt or agent turn |
 | ⌘K | Clear scrollback |
 | ⌘B | Toggle sidebar |
+| ⌥⌘= / ⌥⌘- | Wider or narrower sidebar (or drag its edge, or right-click its button) |
 | ⌘, | Settings |
 | ⌘= / ⌘- / ⌘0 | Text size |
 

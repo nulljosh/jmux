@@ -1,36 +1,32 @@
-# jmux loop handoff (2026-12-17, evening)
+# jmux loop handoff (2026-12-29, evening)
 
 ## Where things stand
 
-- **100.1.0 is the public version** (2026-12-26): Codex's limits in the plan meter. What's New (branch `whats-new`, paused) was planned as 100.1.0, so it now ships as 100.2.0.
-- Every major from 36 to 100 is released on GitHub, signed with Developer ID, notarized and stapled, with x86_64 and arm64 in one app. The site and the book (jmux.jaybulb.com/book, 13 chapters and a PDF) say 100.
-- What each version added is in `versions.md`. What comes next is in `../roadmap.md`, under "v100 to v1000".
-- Main and every release passed all 1,000 checks on GitHub (nine QA files, one Mac each).
+- **10.1.0 is the public version** (2026-12-29): GitHub release, Developer ID signed, notarized and stapled, x86_64 and arm64 in one app. The landing page (jmux.jaybulb.com) is rebuilt around the new icon and deployed. The old 100.x numbers were inflated; 100.x installs need one manual download to get 10.1.0.
+- Security fixes are in: ssh hosts can only report status, preview links can't run script, only jmux's own review pages send comments, and an update must carry the same Developer ID.
+- `jmux hooks setup` works on an ssh host. README refreshed.
+- Packs made for 11.0 to 100.1 still install.
+- **Open test failures** (also in `../roadmap.md`, top section): the last full run was 999 passed, 3 failed. Two are open: the side panel width test, and the help check at the end of the tasks file. The third (old catalog packs asking for jmux 90) was fixed in the app afterwards.
+- Fixes made after that run were not fully retested, and the last QA file did not finish. Nothing after the run is proven yet.
+- **10.2.0** (2026-12-30): colour shows on the selected workspace, Colour and Group menus tick the current choice, ⇧⌘R renames in a prompt at the top when the sidebar is hidden, plus the Settings tabs below. **Released** 2026-12-30, notarized, both chips; it is the public version. Local QA: terminal (310) and agents (213) files pass; fleet has one failure, the known side panel width one (#21, PR 23 has a one-line fix, untested on this Mac). Files 4 to 9 were not finished here. It shipped before GitHub CI run 52757904774 finished: check that run, and patch if it is red. Never run QA files side by side on the Mac Mini, or next to a build: it overloaded the machine.
+- **10.3.0** (2026-12-31): sidebar widths, memory, plugin and port scan fixes, side panel width (#21). Terminal and fleet QA ran here (one timing flake, rechecked); the other files are left to CI: check its run on main, patch if red.
+- **On main, not in 10.1.0 yet** (2026-12-29, evening): Settings split into five tabs (Appearance, Terminal, Agents, Devices, General). The site's hero is an interactive working demo with the headline and download inside it, a phone-first pass, a plan meter that moves, and a footer you can play with. Site is deployed; the 10.1.0 release is not rebuilt.
 
-## How a release goes
+## Next, in order
 
-1. Build it on a branch named for the version (`v101`). CI tests that branch; when the same commit lands on main, the `seen` job skips the Macs.
-2. Run the QA files here first, slowly, the way GitHub's Macs run them: `JMUX_SLOW=2 SHELL=/bin/bash ./qa.sh "" qa/<file>.sh`. Push nothing that hasn't passed here. Joshua gets an email for every red run.
-3. `scripts/bump.py <version> <roadmap line> <landing pill> <guide bullet>`, then the landing page's check count. A new major version needs a place in a book chapter's `covers:` line, or `python3 scripts/book.py --check` fails. Write the release notes in `docs/releases/<version>.md`, in plain English: `scripts/release.sh` publishes that file and stops without it.
-4. Merge to main, then `scripts/release.sh` from a clean checkout. It builds, notarizes and publishes. Deploy the site with `npx wrangler deploy -c site/wrangler.toml`.
-5. Download the release and check it: the version, both chips, `spctl` says Notarized Developer ID, `stapler validate` passes.
-
-## CI lessons
-
-- The Macs are `macos-15-intel`, at most two at a time. "The job was not acquired by Runner" means GitHub had no Mac for 15 minutes: `gh run rerun <id> --failed`, not a bug.
-- The runners have an 80-letter host name. A check that reads the screen can see a wrapped prompt, so checks read files where they can, and CI sets a short `PS1`.
-- `JMUX_SLOW=2` doubles every `sleep` in the checks. A wait that must not stretch uses `command sleep`. A stand-in agent that must still be running uses `sleep 600`.
+1. Rerun the full QA here, slowly: `JMUX_SLOW=2 SHELL=/bin/bash ./qa.sh "" qa/<file>.sh` for each file. Start with the side panel width and tasks help checks, then the file that did not finish.
+2. Fix the two open failures, then push nothing that hasn't passed here.
+3. Once green, check the GitHub run on main and the release download (version, both chips, `spctl` Notarized, `stapler validate`).
+4. Then the next roadmap rows, starting at 101 (ship), semver per CLAUDE.md.
 
 ## Waiting on Joshua
 
 - **The Apple push key** for iPhone alerts: the .p8 file and its key ID become the Worker secrets `APNS_KEY` and `APNS_KEY_ID` (see `site/wrangler.toml`). He saves the file on the Mac; it never goes in chat or the repo.
-- **The first real `jmux ship`**: ergot#47 (34 titles end in an ellipsis), with his three yeses (plan, diff, release). So far ship has only run against a stand-in GitHub and agent.
-  It needs v100 running: on 2026-12-17 the iMac's jmux was still 35.1 and in use, and an update relaunches it, so Joshua updates it himself (Settings, Check for Updates). Then, from the ergot folder: `jmux ship 47 --agent "claude --permission-mode acceptEdits"`, so the plan can be written without a prompt nobody answers.
-- **Reddit:** a follow-up to dawedev about `jmux worktree clean` (credited in the guide), posted from his account when he's at Safari.
-- Product Hunt was scheduled for 2026-12-14 (link in `launch/producthunt.md`); not checked since.
+- **The first real `jmux ship`**: ergot#47, with his three yeses (plan, diff, release). So far ship has only run against a stand-in GitHub and agent.
+- **Reddit:** a follow-up to dawedev about `jmux worktree clean`, posted from his account when he's at Safari.
 
 ## Restart prompt
 
 ```
-/loop toward v110 of jmux (the 100s on the roadmap: ship); start from docs/dev/loop-handoff.md; slow QA here before every push; stop at 90% usage then /save
+/loop on jmux: rerun the full QA slowly (JMUX_SLOW=2 SHELL=/bin/bash ./qa.sh "" qa/<file>.sh) and fix the two open failures in docs/roadmap.md ("Open test failures"); start from docs/dev/loop-handoff.md; push nothing that hasn't passed here; stop at 90% usage then /save
 ```

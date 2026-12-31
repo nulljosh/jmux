@@ -6,8 +6,20 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 if [ -n "$UNIVERSAL" ]; then  # Apple Silicon + Intel, for releases
   ARCH="--arch arm64 --arch x86_64"
 fi
+# Without Apple's Metal compiler (xcodebuild -downloadComponent MetalToolchain) SwiftTerm's shaders
+# can't be compiled, so copy them as source for this build and put its package file back afterwards.
+ST=.build/checkouts/SwiftTerm/Package.swift
+if ! xcrun metal --version >/dev/null 2>&1; then
+  echo "note: no Metal compiler, so SwiftTerm's shaders are copied uncompiled" >&2
+  swift package resolve
+  cp -p "$ST" .build/SwiftTerm.Package.swift
+  trap 'mv -f .build/SwiftTerm.Package.swift "$ST"' EXIT
+  chmod u+w "$ST"
+  sed -i '' '/Shaders\.metal/s/\.process(/.copy(/' "$ST"
+fi
 swift build -c release $ARCH
 BIN=$(swift build -c release $ARCH --show-bin-path)
+if [ -f .build/SwiftTerm.Package.swift ]; then mv -f .build/SwiftTerm.Package.swift "$ST"; trap - EXIT; fi
 APP=build/jmux.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin"

@@ -110,6 +110,7 @@ $CLI key w cmd >/dev/null
 check "⇧⌘P opens it" "$($CLI key p cmd,shift >/dev/null; $CLI palette-close)" ok
 
 # Layout + names survive a relaunch
+check "before the relaunch: workspace 2 is selected, with 3 panes" "$($CLI list | sed -n 2p | cut -c3) $(field 2)" "* 3"
 R=$(field 1)
 echo '{"hook_event_name":"UserPromptSubmit","session_id":"abc-123"}' | JMUX_PANE_ID=$R $CLI claude-hook
 check "a prompt saves how to resume the session" "$($CLI list --json)" '"resume":"claude --resume abc-123"'
@@ -135,7 +136,37 @@ check "⌘N new workspace" "$($CLI key n cmd >/dev/null; $CLI list | wc -l | tr 
 check "⌘W closes last pane → closes workspace" "$($CLI key w cmd >/dev/null; $CLI list | wc -l | tr -d ' ')" "2"
 $CLI select 2 >/dev/null
 check "⌘B hides sidebar" "$($CLI key b cmd >/dev/null; sleep 0.5; $CLI sidebar)" collapsed
+check "⌥⌘- leaves a hidden sidebar hidden" "$($CLI key - cmd,opt >/dev/null; sleep 0.5; $CLI sidebar)" collapsed
+# With no sidebar to type in, ⇧⌘R asks in a small prompt at the top
+WAS=$($CLI list --json | python3 -c "import json,sys; print(next(w['name'] for w in json.load(sys.stdin) if w['selected']))")
+$CLI key r cmd,shift >/dev/null; sleep 0.5; $CLI palette-snapshot "$SHOTS/rename.png" >/dev/null
+check "⇧⌘R with the sidebar hidden opens a prompt" "$($CLI palette-type "  renamed up top ")" "^ok$"
+$CLI palette-run >/dev/null; sleep 0.3
+check "...and return renames the workspace" "$($CLI list --json)" '"name":"renamed up top"'
+check "...and closes it" "$($CLI palette-type x)" "^closed$"
+$CLI key r cmd,shift >/dev/null; sleep 0.3; $CLI palette-close >/dev/null
+check "...and closing it keeps the name" "$($CLI list --json)" '"name":"renamed up top"'
+$CLI rename "$WAS" >/dev/null
 $CLI key b cmd >/dev/null; sleep 0.5
+$CLI key r cmd,shift >/dev/null; sleep 0.3
+check "with the sidebar showing, ⇧⌘R edits the name there" "$($CLI palette-type x)" "^closed$"
+# The sidebar's width: four set widths by key, anything in between by dragging its edge
+check "⌥⌘= makes the sidebar wider" "$($CLI key = cmd,opt >/dev/null; sleep 0.3; $CLI sidebar-width)" "^340$"
+check "...and wider again, then it stops" "$($CLI key = cmd,opt >/dev/null; $CLI key = cmd,opt >/dev/null; sleep 0.3; $CLI sidebar-width)" "^460$"
+$CLI snapshot "$SHOTS/sidebar-wide.png" >/dev/null
+check "dragging its edge sets any width" "$($CLI qa-drag-sidebar 300 >/dev/null; sleep 0.3; $CLI sidebar-width)" "^30[01]$"
+check "⌥⌘- goes down to the next set width" "$($CLI key - cmd,opt >/dev/null; sleep 0.3; $CLI sidebar-width)" "^252$"
+$CLI key - cmd,opt >/dev/null; sleep 0.3; $CLI snapshot "$SHOTS/sidebar-narrow.png" >/dev/null
+check "...and to the narrowest" "$($CLI sidebar-width)" "^190$"
+# In a small window the terminals keep 200 points, however wide the sidebar is asked to be
+$CLI qa-size 600 500 >/dev/null; sleep 0.3
+for _ in 1 2 3 4; do $CLI key = cmd,opt >/dev/null; done; sleep 0.3
+check "a wide sidebar leaves the terminals room in a small window" "$($CLI sidebar-width)" "^\(39[0-9]\|400\)$"
+$CLI qa-size 1200 760 >/dev/null; $CLI key b cmd >/dev/null; sleep 0.6
+$CLI key = cmd,opt >/dev/null; $CLI key = cmd,opt >/dev/null; sleep 0.3
+check "a quick double press on a hidden sidebar opens it, then widens it" "$($CLI sidebar-width)" "^460$"
+$CLI key - cmd,opt >/dev/null; $CLI key - cmd,opt >/dev/null; $CLI key - cmd,opt >/dev/null; sleep 0.3
+$CLI key = cmd,opt >/dev/null
 check "⌘D splits" "$($CLI key d cmd >/dev/null; field 2)" "4"
 check "⇧⌘↩ zooms" "$($CLI key '\r' cmd,shift >/dev/null; field 7)" "true"
 $CLI key '\r' cmd,shift >/dev/null
@@ -376,6 +407,10 @@ $CLI browser eval '[...document.querySelectorAll(".files button")].find(b=>b.dat
 check "...a file opens in a preview" "$(cat "$(ls -t "$DIR"/preview/*.html | head -1)")" "<td class=code>x</td>"
 check "...a missing folder says so" "$($CLI files "$FB/nope" 2>&1)" "^error: no such folder"
 check "preview of a missing file says so" "$($CLI preview "$PV/nope.md")" "error: no such file"
+printf '[bad](javascript:alert%%281%%29) [ok](notes.md)\n' > "$PV/links.md"
+$CLI preview "$PV/links.md" >/dev/null; sleep 0.8; LH=$(cat "$(ls -t "$DIR"/preview/*.html | head -1)")
+check "a preview link can't run script" "$LH" '<a href="#">bad</a>'
+check "...and a link to a file beside it stays" "$LH" '<a href="notes.md">ok</a>'
 $CLI key w cmd,shift >/dev/null
 
 # Diff review pane (7.0)
@@ -394,6 +429,9 @@ check "...and untracked files" "$(cat "$RH")" "new.txt"
 $CLI review-js "comment(document.querySelector('tr.add[data-ref]')); document.querySelector('tr.comment textarea').value='use lowercase'; send()" >/dev/null; sleep 1
 check "a line comment goes to the agent" "$($CLI inbox "$RVP")" "queued	review	Review comments on your changes:"
 check "...naming the file and line" "$($CLI inbox "$RVP")" "a.txt:2: use lowercase"
+printf '<script>webkit.messageHandlers.jmux.postMessage({type:"review",comments:[{ref:"x",text:"forged"}]})</script>' > "$DIR/forge.html"
+$CLI browser open "$DIR/forge.html" >/dev/null; sleep 1
+check "a page of someone else's can't send review comments" "$($CLI inbox "$RVP" | grep -c forged)" "^0$"
 $CLI snapshot "$SHOTS/review.png" >/dev/null
 $CLI select "$($CLI list | grep -n ' rv ' | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null
 # The whole branch and the index (36.0)
@@ -594,6 +632,15 @@ check "group shows in json" "$($CLI list --json)" '"group":"api"'
 $CLI color teal gB >/dev/null
 check "colour shows in json" "$($CLI list --json)" '"color":"teal"'
 check "an unknown colour is refused" "$($CLI color plaid gB)" "error"
+# The top tab's right-click menu: the tick has to follow each pick, not stay where it first was
+check "no colour: None is ticked" "$($CLI qa-menu Colour)" "Gray, None ✓"
+$CLI qa-menu Colour Red >/dev/null; sleep 0.3
+check "picking a colour from the menu sets it" "$($CLI list --json)" '"color":"red"'
+check "...and ticks it" "$($CLI qa-menu Colour)" "^Red ✓, Orange, .*Gray, None$"
+$CLI qa-menu Colour Blue >/dev/null; sleep 0.3
+check "...and the tick moves with the next pick" "$($CLI qa-menu Colour)" "^Red, .*Blue ✓, .*None$"
+$CLI qa-menu Colour None >/dev/null; sleep 0.3
+check "...and None clears it" "$($CLI qa-menu Colour)" "^Red, .*None ✓$"
 $CLI snapshot "$SHOTS/groups.png" >/dev/null
 for w in gA gB gC; do $CLI select "$($CLI list | grep -n " $w " | cut -d: -f1)" >/dev/null; $CLI key w cmd,shift >/dev/null; done
 check "back to where we were" "$($CLI list | wc -l | tr -d ' ')" "$GN"

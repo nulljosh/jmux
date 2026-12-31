@@ -19,6 +19,7 @@ targets:
       - path: Sources
       - path: Shared
       - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
     info:
       path: Info.plist
       properties:
