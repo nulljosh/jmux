@@ -126,6 +126,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Alerts.shared.setUp(model)
+        WatchRelay.shared.start()
         return true
     }
     func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken d: Data) { Alerts.shared.gotToken(d) }
