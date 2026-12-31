@@ -17,8 +17,8 @@ case "${1:-}" in
       set -- new "$d" "$@"
     else echo "jmux: no such folder: $1" >&2; exit 1; fi ;;
 esac
-# The status line is the exception: it has to print something with or without the app.
-[ -S "$SOCK" ] || [ "${1:-}" = statusline ] || [ "${1:-}" = test ] || [ "${1:-}" = doctor ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
+# The exceptions have to print something with or without the app: the status line, tests, doctor and the help.
+case "${1:-}" in statusline|test|doctor|""|help|-h|--help) ;; *) false ;; esac || [ -S "$SOCK" ] || { [ -n "$JMUX_SOCKET" ] && echo "jmux: app not running" >&2; exit 0; }
 
 flowenv() { # this shell's variables for a flow's ${NAME}: NAME=value, one per \037, none with a tab
   env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' | grep -v "$(printf '\t')" | tr '\n' '\037'
