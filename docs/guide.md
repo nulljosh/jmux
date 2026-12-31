@@ -253,6 +253,7 @@ Wire up Claude Code and Codex in one step: `jmux hooks setup`, or Settings → A
 | ⌘↑ / ⌘↓ | Previous / next prompt or agent turn |
 | ⌘K | Clear scrollback |
 | ⌘B | Toggle sidebar |
+| ⌥⌘= / ⌥⌘- | Wider or narrower sidebar (or drag its edge, or right-click its button) |
 | ⌘, | Settings |
 | ⌘= / ⌘- / ⌘0 | Text size |
 

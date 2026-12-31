@@ -9,7 +9,8 @@ extension AppState {
         let key = ObjectIdentifier(ws)
         gitJobs[key]?.cancel()
         let dir = ws.focused.cwd
-        let job = DispatchWorkItem { [weak self] in
+        // Weak: the job stays in gitJobs, and would keep a closed workspace and its terminals in memory.
+        let job = DispatchWorkItem { [weak self, weak ws] in
             let out = Self.run("/usr/bin/git", ["-C", dir, "status", "--porcelain", "-b"]) ?? ""
             let (branch, dirty) = Self.parseStatus(out)
             // A linked worktree has its own git dir, separate from the shared one.
@@ -18,6 +19,8 @@ extension AppState {
             let linked = dirs.count > 1 && dirs[0] != dirs[1]
             DispatchQueue.main.async {
                 guard let self else { return }
+                self.gitJobs = self.gitJobs.filter { k, _ in self.workspaces.contains { ObjectIdentifier($0) == k } }
+                guard let ws else { return }
                 ws.repo = dirs.count > 2 ? dirs[1] : nil; ws.repoTop = dirs.count > 2 ? dirs[2] : nil
                 if ws.branch != branch || ws.dirty != dirty || ws.worktree != linked {
                     ws.branch = branch; ws.dirty = dirty; ws.worktree = linked; self.objectWillChange.send()
@@ -55,7 +58,7 @@ extension AppState {
             return
         }
         prCache[key] = (Date(), ws.pr)
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak ws] in
             let out = Self.run(gh, ["pr", "view", branch, "--json", "number,state,isDraft"], cwd: dir) ?? ""
             var pr: PullRequest?
             if let obj = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any],
@@ -65,7 +68,7 @@ extension AppState {
             }
             DispatchQueue.main.async {
                 self.prCache[key] = (Date(), pr)
-                if ws.branch == branch, ws.pr != pr { ws.pr = pr; self.objectWillChange.send() }
+                if let ws, ws.branch == branch, ws.pr != pr { ws.pr = pr; self.objectWillChange.send() }
             }
         }
     }

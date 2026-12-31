@@ -37,10 +37,7 @@ extension AppState {
     }
 
     static func children(of pid: pid_t) -> [pid_t] {
-        (run("/bin/ps", ["-axo", "pid=,ppid="]) ?? "").split(separator: "\n").compactMap { line in
-            let f = line.split(separator: " ").compactMap { pid_t($0) }
-            return f.count == 2 && f[1] == pid ? f[0] : nil
-        }
+        Procs.children(of: pid)
     }
 
     /// `hibernate-after = 30`: minutes an agent may sit idle, out of sight, before it goes to sleep. Off by default.
