@@ -143,13 +143,12 @@ final class PluginHost {
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + limit, execute: killer)
             // Both pipes are read as they fill, so a chatty plugin can't stall, and only what's used is kept.
-            let lock = NSLock(), ended = DispatchGroup()
+            let lock = NSLock(), ended = DispatchSemaphore(value: 0) // not a DispatchGroup: letting one go before it empties crashes
             var data = Data(), edata = Data()
             func drain(_ pipe: Pipe, _ keep: @escaping (Data) -> Void) {
-                ended.enter()
                 pipe.fileHandleForReading.readabilityHandler = { h in
                     let d = h.availableData
-                    guard !d.isEmpty else { h.readabilityHandler = nil; ended.leave(); return }
+                    guard !d.isEmpty else { h.readabilityHandler = nil; ended.signal(); return }
                     lock.lock(); keep(d); lock.unlock()
                 }
             }
@@ -158,7 +157,8 @@ final class PluginHost {
             proc.waitUntilExit()
             killer.cancel()
             // Something it left running in the background can hold the pipes open for good: don't wait for that.
-            if ended.wait(timeout: .now() + 0.5) == .timedOut {
+            let until = DispatchTime.now() + 0.5
+            if ended.wait(timeout: until) == .timedOut || ended.wait(timeout: until) == .timedOut {
                 out.fileHandleForReading.readabilityHandler = nil; err.fileHandleForReading.readabilityHandler = nil
             }
             lock.lock(); defer { lock.unlock() }
