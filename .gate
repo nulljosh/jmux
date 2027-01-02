@@ -1,0 +1,4 @@
+# Runs before every push (dotfiles/git/hooks/pre-push). The slow half stays in CI.
+for f in bin/jmux qa.sh build.sh qa/*.sh; do sh -n "$f"; done
+node --test qa/push.test.mjs
+python3 scripts/book.py --check
