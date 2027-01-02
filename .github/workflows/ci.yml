@@ -1,56 +1,28 @@
 name: CI
 on:
-  push: {branches: [main, "v*"]}  # v36, v37…: a release is tested on a branch of its own before it is tagged
+  push: {branches: [main, "v*"]}
   pull_request:
 concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.ref != 'refs/heads/main' }}"}
 defaults: {run: {shell: bash}}  # bash with pipefail: a script that dies behind a pipe is a failure
-permissions: {contents: read, actions: read}
+permissions: {contents: read}
 jobs:
-  seen:  # a version is tested on its own branch, then the same commit lands on main: no need for six more Macs
-    runs-on: ubuntu-latest
-    outputs: {passed: "${{ steps.look.outputs.passed }}"}
-    steps:
-      - id: look
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
-          echo "this commit has passed $n times"; [ "$n" -gt 0 ] && echo "passed=yes" >> "$GITHUB_OUTPUT" || true
-  build:
-    needs: seen
-    if: needs.seen.outputs.passed != 'yes'
-    runs-on: macos-15-intel  # the Apple Silicon ones are often all taken
-    outputs: {files: "${{ steps.files.outputs.files }}"}
+  # One Mac does all of it. A Mac per QA file meant eleven places in GitHub's queue for each run, and hours of waiting.
+  check:
+    runs-on: macos-15  # Apple Silicon: builds four times as fast as macos-15-intel, and the queue for it is shorter
     steps:
       - uses: actions/checkout@v4
       - run: for f in bin/jmux qa.sh build.sh qa/*.sh; do sh -n "$f"; done
       - run: node --test qa/push.test.mjs
       - run: python3 scripts/book.py --check  # a big version needs a page in the book
+      - id: mac  # what another Swift built, or for another chip, is no use: both are in the key
+        run: echo "key=$(uname -m)-$(swift --version 2>/dev/null | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        with: {path: .build, key: "spm-${{ hashFiles('Package.resolved') }}"}
+        with: {path: .build, key: "spm-${{ steps.mac.outputs.key }}-${{ hashFiles('Package.resolved') }}"}
       - run: ./build.sh
-      - run: tar -czf app.tgz build/jmux.app  # a plain upload loses symlinks and the executable bit
-      - uses: actions/upload-artifact@v4
-        with: {name: app, path: app.tgz, retention-days: 1, compression-level: 0}
-      - id: files  # every qa/[0-9]*.sh gets a Mac, so a new file can't be left out
-        run: echo "files=$(ls qa/[0-9]*.sh | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
-  qa:
-    needs: build
-    runs-on: macos-15-intel
-    strategy:
-      fail-fast: false
-      max-parallel: 2  # GitHub drops a job that waits 15 minutes for a Mac, and rarely lends more than a few at once
-      matrix: {file: "${{ fromJSON(needs.build.outputs.files) }}"}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: {name: app}
-      - run: tar -xzf app.tgz
-      # These Macs have an 80-letter name, and it's in the prompt: it wraps, and bash redraws over what a check reads.
+      # These Macs have a long name, and it's in the prompt: it wraps, and bash redraws over what a check reads.
       - run: printf '%s\n' "PS1='\\W \\\$ '" >> ~/.bash_profile
-      - env: {JMUX_SLOW: "2"}
-        run: ./qa.sh "$RUNNER_TEMP/shots" "${{ matrix.file }}"  # the runner's $SHELL is bash: this covers bash
-      - if: failure()
-        run: echo "name=qa-shots-$(basename "${{ matrix.file }}" .sh)" >> "$GITHUB_ENV"
+      - env: {JMUX_SLOW: "2", JMUX_JOBS: "4"}
+        run: ./qa.sh "$RUNNER_TEMP/shots"  # the runner's $SHELL is bash: this covers bash
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: {name: "${{ env.name }}", path: "${{ runner.temp }}/shots"}
+        with: {name: qa-shots, path: "${{ runner.temp }}/shots"}

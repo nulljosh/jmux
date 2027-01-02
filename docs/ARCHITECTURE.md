@@ -50,6 +50,6 @@ To reach a phone that is not on the network, the Mac posts a sealed message to a
 
 `./build.sh` runs `swift build` and assembles the app bundle with the helpers, the script and the themes. `./qa.sh` launches an off-screen copy with its own socket and stand-in tools, and drives it through the command line.
 
-CI (`ci.yml`) builds once and runs each file in `qa/` on its own Mac. `release.yml` builds a universal zip and disk image for a version tag, unless notarized copies were already attached by `scripts/release.sh`. `flows.yml` runs the iPhone app's flows on a simulator by hand.
+CI (`ci.yml`) builds once and runs the files in `qa/` four at a time on the same Mac. `release.yml` builds a universal zip and disk image for a version tag, unless notarized copies were already attached by `scripts/release.sh`. `flows.yml` runs the iPhone app's flows on a simulator by hand.
 
 The site is deployed with Wrangler using `site/wrangler.toml`.
