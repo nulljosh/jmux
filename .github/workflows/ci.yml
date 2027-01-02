@@ -21,7 +21,7 @@ jobs:
       - run: ./build.sh
       # These Macs have a long name, and it's in the prompt: it wraps, and bash redraws over what a check reads.
       - run: printf '%s\n' "PS1='\\W \\\$ '" >> ~/.bash_profile
-      - env: {JMUX_SLOW: "2", JMUX_JOBS: "4"}
+      - env: {JMUX_SLOW: "2", JMUX_JOBS: "6"}
         run: ./qa.sh "$RUNNER_TEMP/shots"  # the runner's $SHELL is bash: this covers bash
       - if: failure()
         uses: actions/upload-artifact@v4
