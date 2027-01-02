@@ -1,7 +1,7 @@
 # Reviewing what agents did: the diff pane, checkpoints, hibernation, Gemini hooks, jmux top.
 # Run by qa.sh, which sources qa/setup.sh and starts a fresh jmux first.
 
-$CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5
+$CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5; mkdir -p "$DIR/cfg/jmux"
 
 # Diff review pane (7.0)
 RV="$DIR/rv"; git init -q -b main "$RV"; printf 'one\ntwo\nthree\n' > "$RV/a.txt"

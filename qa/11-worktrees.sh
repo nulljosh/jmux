@@ -1,7 +1,9 @@
 # Worktrees, GitHub issues, pins and groups, search, saved layouts.
 # Run by qa.sh, which sources qa/setup.sh and starts a fresh jmux first.
 
-$CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5
+$CLI send 'cd /tmp && clear\n' >/dev/null; sleep 1.5; mkdir -p "$DIR/cfg/jmux"
+git init -q -b main "$DIR/repo" && git -C "$DIR/repo" -c user.name=qa -c user.email=qa@example.invalid commit -q --allow-empty -m init
+$CLI new "$DIR/repo" agents >/dev/null; sleep 1.5
 
 # A workspace per git worktree (6.3)
 WN=$($CLI list | wc -l | tr -d ' ')
