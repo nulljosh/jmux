@@ -1,6 +1,6 @@
 # jmux
 
-Swift/AppKit terminal for coding agents, macOS 13+. `./build.sh` builds, `./qa.sh` runs the headless checks in `qa/` (CI runs each file on its own Mac; `./qa.sh "" qa/3-fleet.sh` runs one).
+Swift/AppKit terminal for coding agents, macOS 13+. `./build.sh` builds, `./qa.sh` runs the headless checks in `qa/` (CI runs the files four at a time on one Mac, `JMUX_JOBS=4`; on your own Mac leave them in turn. `./qa.sh "" qa/3-fleet.sh` runs one).
 
 - `Sources/jmux`: the app. `bin/jmux`: the CLI. `ios/`: the iPhone app (xcodegen, `ios/qa.sh`). `site/`: jmux.jaybulb.com (`npx wrangler deploy -c site/wrangler.toml`). `examples/`: plugins to copy.
 - `docs/`: the guide, roadmap and brand notes. `docs/dev/loop-handoff.md` holds the release loop's state.

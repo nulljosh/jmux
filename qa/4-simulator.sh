@@ -320,11 +320,12 @@ check "...and writes a JUnit report CI can read" "$(python3 -c 'import xml.etree
 check "on GitHub Actions a failure is an annotation on its line" "$(cd "$DIR" && GITHUB_ACTIONS=true "$OLDPWD/$CLI" test t/bad.flow | grep '^::error')" '^::error file=t/bad.flow,line=2,title=jmux flow failed::after 1s, nothing called "Nope"'
 check "all passing exits 0" "$(cd "$DIR" && "$OLDPWD/$CLI" test t/ok.flow t/sub | tail -1)|$(cd "$DIR" && "$OLDPWD/$CLI" test t/ok.flow >/dev/null; echo $?)" '^PASS 2/2 flows in [0-9.]*s|0$'
 check "no flows, or a path that isn't there, says so" "$(cd "$DIR" && "$OLDPWD/$CLI" test t0 2>&1)|$(cd "$DIR" && "$OLDPWD/$CLI" test t0 >/dev/null 2>&1; echo $?)|$(cd "$DIR" && "$OLDPWD/$CLI" test nope 2>&1)" "^error: no .flow files to run (looked in: t0)|2|error: no such file or folder: $DIR/nope$"
-NP=$(pgrep -f "jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' '); NT=$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')
-HO=$(cd "$DIR" && QA_STUBS="$DIR" JMUX_SOCKET="$DIR/nothing-here.sock" "$OLDPWD/$CLI" test t 2>&1); HS=$?
+ln -s "$PWD/build" "$DIR/build"  # a path of its own, so the count below is never another file's jmux
+NP=$(pgrep -f "^$DIR/build/jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' '); NT=$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')
+HO=$(cd "$DIR" && QA_STUBS="$DIR" JMUX_APP="$DIR/build/jmux.app/Contents/MacOS/jmux" JMUX_SOCKET="$DIR/nothing-here.sock" "$OLDPWD/$CLI" test t 2>&1); HS=$?
 check "with no jmux running it starts a hidden one, and failure screenshots land in ./jmux-results" "$(printf '%s' "$HO" | head -1)|$(printf '%s' "$HO" | tail -1)|$HS|$(ls "$DIR/jmux-results" | grep -c 'bad-.*png')" '^started a hidden jmux for the flows|FAIL 2/3 flows passed in [0-9.]*s|1|1$'
 sleep 1
-check "...then quits it and leaves nothing behind" "$(pgrep -f "jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' ')|$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')" "^$NP|$NT$"
+check "...then quits it and leaves nothing behind" "$(pgrep -f "^$DIR/build/jmux.app/Contents/MacOS/jmux$" | wc -l | tr -d ' ')|$(ls -d "${TMPDIR:-/tmp}"/jmux-test.* 2>/dev/null | wc -l | tr -d ' ')" "^$NP|$NT$"
 
 # 25.0: jmux run <file> picks its language's tool (extension, jmux.json, shebang) in a pane beside you; jmux repl keeps a REPL pane
 RD="$DIR/runs"; mkdir -p "$RD"
@@ -461,7 +462,7 @@ check "sim mock answers a route from a file, as JSON" "$($CLI sim mock GET /api/
 check "...or from JSON in quotes, with a status, for any method" "$(cd "$DIR" && "$JC" sim mock POST /api/login '{"ok":false}' 401 >/dev/null; curl -s -m 5 -X POST -d 'a=1' -w ' %{http_code}' "$U/api/login")" '^{"ok":false} 401$'
 check "...and a path ending in * covers everything under it" "$($CLI sim mock GET '/img/*' "$DIR/frame.png" >/dev/null; curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' "$U/img/a/b.png")|$($CLI sim mock list | wc -l | tr -d ' ')" '^200 image/png|3$'
 check "...and a bad method or a missing file is an error" "$($CLI sim mock FETCH /x '{}')|$($CLI sim mock GET /x "$DIR/nofile.json")" "^error: FETCH isn't an HTTP method (GET, POST, PUT, PATCH, DELETE or \* for any)|error: no file at $DIR/nofile.json (or give the JSON itself, in quotes)\$"
-mkdir -p "$DIR/up"; printf 'hi from upstream' > "$DIR/up/hello.txt"; UP=$((20000 + $$ % 20000))
+mkdir -p "$DIR/up"; printf 'hi from upstream' > "$DIR/up/hello.txt"; UP=$((39000 + $$ % 1000))
 python3 -m http.server "$UP" --bind 127.0.0.1 --directory "$DIR/up" >/dev/null 2>&1 & UPID=$!; answers "$UP"
 check "sim net --upstream sends routes with no mock on to the real API" "$($CLI sim net --upstream "http://127.0.0.1:$UP" --port 0 | grep -c "the rest go to http://127.0.0.1:$UP")|$(curl -s -m 5 -w ' %{http_code}' "$U/hello.txt")|$(curl -s -m 5 "$U/api/user")" '^1|hi from upstream 200|{"name":"Ada"}$'
 kill $UPID 2>/dev/null

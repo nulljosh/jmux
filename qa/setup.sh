@@ -3,7 +3,9 @@
 APP=build/jmux.app/Contents/MacOS/jmux
 DIR=$(mktemp -d /tmp/jmuxqa.XXXX)
 SHOTS=${1:-$DIR}
-mkdir -p "$SHOTS" "$DIR/cfg/ghostty"
+mkdir -p "$SHOTS" "$DIR/cfg/ghostty" "$DIR/tmp"
+export TMPDIR="$DIR/tmp"  # files running side by side never see each other's leftovers
+# Ports: every listener has a range of its own (10000, 20000, 30000, 39000, 40000 up), for the same reason.
 unset JMUX_PANE_ID JMUX_WORKSPACE_ID  # when QA runs inside jmux, never aim at the real app's panes
 export JMUX_LONG_RUN=2 JMUX_QA=1 JMUX_QA_DIR="$DIR" JMUX_SOCKET="$DIR/jmux.sock" XDG_CONFIG_HOME="$DIR/cfg"
 # jmux ssh talks to a stand-in ssh: the "remote" is a folder here, and -R becomes a symlink to the socket.

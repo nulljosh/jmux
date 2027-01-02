@@ -201,7 +201,7 @@ check "closing tabs collapses the stack" "$($CLI tabs)" "0"
 
 # Browser pane (port chips open in it)
 mkdir -p "$DIR/www"; printf '<title>jmuxqa</title><h1>ok</h1>' > "$DIR/www/index.html"
-WPORT=$((40000 + $$ % 20000))
+WPORT=$((10000 + $$ % 9000))
 (cd "$DIR/www" && exec python3 -m http.server $WPORT >/dev/null 2>&1) & WPID=$!
 answers $WPORT
 $CLI select 1 >/dev/null
